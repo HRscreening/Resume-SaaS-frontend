@@ -1,4 +1,5 @@
 import type { PoolEntry } from "../types";
+import { formatScore } from "../scoreExplain";
 import { FreshnessBadge } from "./FreshnessBadge";
 import { ProspectAvatar } from "./ProspectAvatar";
 
@@ -38,7 +39,7 @@ export function PoolTable({ entries, onOpen }: PoolTableProps) {
               </td>
               <td className="px-3 py-3 text-[#3D3D3D]">{e.current_company ?? ""}</td>
               <td className="px-3 py-3 text-[#3D3D3D]">{e.location ?? ""}</td>
-              <td className="px-3 py-3 tabular-nums">{e.score != null ? `${e.score}%` : ""}</td>
+              <td className="px-3 py-3 tabular-nums">{e.score != null ? `${formatScore(e.score)}%` : ""}</td>
               <td className="px-3 py-3"><FreshnessBadge freshness={e.freshness} /></td>
               <td className="px-3 py-3 text-xs text-[#737373]">{e.contact_revealed ? "Revealed" : "Hidden"}</td>
             </tr>

@@ -1,4 +1,5 @@
 import { Check, X, Minus } from "lucide-react";
+import { formatScore } from "../scoreExplain";
 import { cn } from "@/lib/utils";
 import { sourceLabel } from "../logic";
 import type { SearchResult, SkillVerdict } from "../types";
@@ -67,7 +68,7 @@ export function ResultsTable({ results, mustHaves, onOpen, onVerdict }: ResultsT
               <td className="px-3 py-3 text-[#3D3D3D]">{r.current_company ?? ""}</td>
               <td className="px-3 py-3 text-[#3D3D3D]">{r.location ?? ""}</td>
               <td className="px-3 py-3">
-                <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", BAND_STYLE[r.fit_band])}>{r.score}%</span>
+                <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", BAND_STYLE[r.fit_band])}>{formatScore(r.score)}%</span>
               </td>
               {mustHaves.map((skill) => (
                 <td key={skill} data-skill-cell className="px-2 py-3">

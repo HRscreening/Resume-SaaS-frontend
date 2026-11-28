@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatScore } from "../scoreExplain";
 import { cn } from "@/lib/utils";
 import { MIN_VERDICTS, REJECT_REASONS, canStartRun, counterLabel, rejectReady } from "../logic";
 import type { SearchResult } from "../types";
@@ -33,7 +34,7 @@ function Row({ result, busy, onVerdict, onOpen }: { result: SearchResult; busy: 
             </span>
           </span>
         </button>
-        <span className="text-xs font-semibold tabular-nums text-[#5C5C5C]">{result.score}%</span>
+        <span className="text-xs font-semibold tabular-nums text-[#5C5C5C]">{formatScore(result.score)}%</span>
         <div className="flex gap-1">
           <button
             type="button"

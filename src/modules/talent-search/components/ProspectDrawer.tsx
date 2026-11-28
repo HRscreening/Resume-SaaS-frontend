@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatScore } from "../scoreExplain";
 import { Check, Minus, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { FIT_LABEL, SWITCH_LABEL, formatMonths, refreshedLabel, sourceLabel } from "../logic";
@@ -46,7 +47,7 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, 
                   </SheetTitle>
                   <p className="text-sm text-[#3D3D3D]">{result.headline ?? result.current_title}</p>
                   <p className="text-xs text-[#737373]">{result.location}</p>
-                  <p className="text-sm font-semibold text-[#0F0F0F]">{FIT_LABEL[result.fit_band]} · {result.score}</p>
+                  <p className="text-sm font-semibold text-[#0F0F0F]">{FIT_LABEL[result.fit_band]} · {formatScore(result.score)}</p>
                   <p className="flex flex-wrap items-center gap-2 text-xs text-[#737373]">
                     <FreshnessBadge freshness={result.freshness} />
                     <span>{refreshedLabel(result.refreshed_at)}</span>

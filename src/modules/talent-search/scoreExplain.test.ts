@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scoreExplanation } from "./scoreExplain";
+import { formatScore, scoreExplanation } from "./scoreExplain";
 import type { ScoreBreakdown } from "./types";
 
 const breakdown: ScoreBreakdown = {
@@ -27,5 +27,19 @@ describe("scoreExplanation", () => {
     expect(scoreExplanation(null)).toBeNull();
     expect(scoreExplanation(undefined)).toBeNull();
     expect(scoreExplanation({ scored_by: "ai", factors: [] })).toBeNull();
+  });
+});
+
+describe("formatScore", () => {
+  it("always shows one decimal place so close scores read differently", () => {
+    expect(formatScore(83.4)).toBe("83.4");
+    expect(formatScore(40)).toBe("40.0");
+  });
+  it("totals one-decimal points without floating-point drift", () => {
+    const out = scoreExplanation({
+      scored_by: "ai",
+      factors: [0.1, 0.2, 29.3, 17.6].map((points, i) => ({ key: `k${i}`, label: "x", weight: 40, points, level: "", reason: "" })),
+    });
+    expect(out?.total).toBe(47.2);
   });
 });
