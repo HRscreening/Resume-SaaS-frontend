@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request, requestFormData } from "@/lib/api";
 import { shouldPoll } from "./logic";
+import { EMPTY_FILTERS, resultQuery, type Metrics, type ResultFilters } from "./metrics";
 import { applyStatus } from "./pool";
 import type { Answer, ChatRequest, ChatResponse, Coverage, PoolEntry, PoolStatus, RevealedContact, SearchResult, SearchSpec, TalentSearch, TalentSettings } from "./types";
 
@@ -35,12 +36,24 @@ export function useSearch(id: string | undefined, pollUntil?: number) {
   });
 }
 
-export function useResults(id: string | undefined, enabled: boolean) {
+export function useResults(id: string | undefined, enabled: boolean, filters: ResultFilters = EMPTY_FILTERS) {
+  const query = resultQuery(filters).toString();
   return useQuery({
-    queryKey: [...talentSearchKeys.results(id ?? ""), "all"],
-    queryFn: () => request<SearchResult[]>(`${BASE}/${id}/results`),
+    queryKey: [...talentSearchKeys.results(id ?? ""), "all", query],
+    queryFn: () => request<SearchResult[]>(`${BASE}/${id}/results${query ? `?${query}` : ""}`),
     enabled: !!id && enabled,
     staleTime: 0, // a re-run replaces every row, so never serve the previous run
+    placeholderData: keepPreviousData, // keep the table on screen while a filter change refetches
+  });
+}
+
+export function useMetrics(range: { start: string; end: string }, provider: string) {
+  const q = new URLSearchParams(range);
+  if (provider) q.set("provider", provider);
+  return useQuery({
+    queryKey: ["talent-search", "metrics", range.start, range.end, provider] as const,
+    queryFn: () => request<Metrics>(`${BASE}/metrics?${q.toString()}`),
+    staleTime: 60_000,
   });
 }
 

@@ -1,4 +1,5 @@
 import TalentSearchPage from "@/modules/talent-search/routes/TalentSearchPage";
+import QualityPage from "@/modules/talent-search/routes/QualityPage";
 import {
   createRouter,
   createRootRoute,
@@ -351,6 +352,12 @@ const talentSearchRoute = createRoute({
   component: TalentSearchPage,
 });
 
+const talentQualityRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/talent-search/quality",
+  component: QualityPage,
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: "/settings",
@@ -463,6 +470,7 @@ const routeTree = rootRoute.addChildren([
     dashboardRoute,
     screeningsRoute,
     talentSearchRoute,
+    talentQualityRoute,
     // candidatesRoute,
     newScreeningRoute,
     screeningDetailRoute,

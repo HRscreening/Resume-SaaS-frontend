@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useSearch as useRouteSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch as useRouteSearch } from "@tanstack/react-router";
 import { useScreeningsQuery } from "@/modules/screening/hooks/screening/queries/ListScreenings";
 import {
   createSearch, talentSearchKeys, useAnswer, useChat, useCoverage, useDeleteProspect, usePool, useResults, useRunSearch,
@@ -11,6 +11,8 @@ import {
   finishedRun, isStale, poolEntryToResult, providerNotice, staleAt, verdictsDiscarded,
 } from "../logic";
 import type { ChatMessage, ClarifyingQuestion, JobOption, PoolEntry, SearchResult } from "../types";
+import { EMPTY_FILTERS, type ResultFilters as Filters } from "../metrics";
+import { ResultFilters } from "../components/ResultFilters";
 import { CalibrationList } from "../components/CalibrationList";
 import { CoveragePanel } from "../components/CoveragePanel";
 import { IntakeChat } from "../components/IntakeChat";
@@ -52,7 +54,8 @@ export default function TalentSearchPage() {
   const stale = isStale(s?.status, s?.updated_at, Date.now());
   const sampled = s?.status === "sampled";
   const fullRun = !!s && FULL_RUN_STATUSES.includes(s.status);
-  const results = useResults(id, fullRun);
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const results = useResults(id, fullRun, filters);
   const sample = useSampleResults(id, sampled);
   const coverage = useCoverage(id, fullRun && !!s?.test_mode);
   const chat = useChat(id);
@@ -110,7 +113,7 @@ export default function TalentSearchPage() {
     previousFound.current = found;
   }, [s?.found_count, poolJobId, qc]);
 
-  useEffect(() => { setJobChoice(null); setTargetChoice(null); }, [id]);
+  useEffect(() => { setJobChoice(null); setTargetChoice(null); setFilters(EMPTY_FILTERS); }, [id]);
 
   useEffect(() => {
     if (s?.status !== "sampling") { setProgress(0); return; }
@@ -185,7 +188,10 @@ export default function TalentSearchPage() {
           <h1 className="text-2xl font-semibold text-[#0F0F0F]">Find candidates</h1>
           <p className="text-sm text-[#737373]">Describe the role or upload a job description. We search professional profiles and rank the best matches.</p>
         </div>
-        {id && <button type="button" onClick={startOver} className="text-sm underline text-[#5C5C5C]">New search</button>}
+        <div className="flex items-center gap-4">
+          {!id && <Link to={"/talent-search/quality" as never} className="text-sm underline text-[#5C5C5C]">Data quality</Link>}
+          {id && <button type="button" onClick={startOver} className="text-sm underline text-[#5C5C5C]">New search</button>}
+        </div>
       </header>
 
       {id && search.isLoading && <p className="text-sm text-[#737373]">Loading…</p>}
@@ -263,9 +269,14 @@ export default function TalentSearchPage() {
           <RunBar key={s.id} {...runBarProps} search={s} />
           {s.test_mode && <CoveragePanel coverage={coverage.data} />}
           {s.empty_hint && <p className="rounded-xl bg-[#FAFAF8] p-4 text-sm text-[#3D3D3D]">{s.empty_hint}</p>}
+          <ResultFilters filters={filters} mustHaves={s.spec.must_have_skills} onChange={setFilters} />
+          {results.error && <p role="alert" className="text-sm text-red-600">{errorText(results.error)}</p>}
+          {results.data && results.data.length === 0 && filters !== EMPTY_FILTERS && (
+            <p className="rounded-xl bg-[#FAFAF8] p-4 text-sm text-[#3D3D3D]">No candidates match these filters.</p>
+          )}
           {results.data && results.data.length > 0 && (
             <>
-              <p className="text-sm text-[#737373]">{results.data.length} best matches, ranked</p>
+              <p className="text-sm text-[#737373]">{results.data.length} best matches</p>
               <ResultsTable
                 results={results.data}
                 mustHaves={s.spec.must_have_skills}
