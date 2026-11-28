@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterPool, nextStatusOnDrop, poolSkillColumns, revealCost, revealSummary } from "./pool";
+import { filterPool, nextStatusOnDrop, poolSkillColumns, revealCost, revealPlan, revealSummary } from "./pool";
 import type { PoolEntry } from "./types";
 
 function make(over: Partial<PoolEntry>): PoolEntry {
@@ -63,5 +63,16 @@ describe("revealSummary", () => {
       .toBe("Found 3 of 5. 2 had no contact data, and were not charged.");
     expect(revealSummary({ total: 3, found: 1, noData: 0, failed: 2, failure: "Not enough credits" }))
       .toBe("Found 1 of 3. 2 could not be checked: Not enough credits");
+  });
+});
+
+describe("revealPlan", () => {
+  it("is a snapshot: later refetches that mark rows revealed do not change it", () => {
+    const rows = [make({ entry_id: "a" }), make({ entry_id: "b" }), make({ entry_id: "c", contact_revealed: true })];
+    const plan = revealPlan(rows);
+    const after = rows.map((r) => ({ ...r, contact_revealed: true }));
+    expect(revealPlan(after).count).toBe(0);
+    expect(plan).toMatchObject({ count: 2, credits: 4 });
+    expect(plan.entries.map((e) => e.entry_id)).toEqual(["a", "b"]);
   });
 });

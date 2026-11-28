@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useBulkPoolStatus, useReveal, useSetPoolStatus } from "../api";
 import { errorText, isNoContactData, revealMessage } from "../logic";
-import { NO_FILTERS, filterPool, revealCost, revealSummary, type PoolFilters, type RevealOutcome } from "../pool";
+import { NO_FILTERS, filterPool, revealPlan, revealSummary, type PoolFilters, type RevealOutcome, type RevealPlan } from "../pool";
 import type { PoolEntry, PoolStatus } from "../types";
 import { BulkRevealDialog } from "./BulkRevealDialog";
 import { PoolBoard } from "./PoolBoard";
@@ -37,7 +37,7 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
   const [view, setView] = useState<PoolView>(readView);
   const [filters, setFilters] = useState<PoolFilters>(NO_FILTERS);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [plan, setPlan] = useState<RevealPlan | null>(null);
   const [revealing, setRevealing] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [rowRevealId, setRowRevealId] = useState<string | null>(null);
@@ -49,7 +49,6 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
 
   const visible = useMemo(() => filterPool(entries, filters), [entries, filters]);
   const selected = useMemo(() => visible.filter((e) => selectedIds.has(e.entry_id)), [visible, selectedIds]);
-  const unrevealed = selected.filter((e) => !e.contact_revealed);
 
   const changeView = (next: PoolView) => { setView(next); saveView(next); };
   const toggle = (id: string) =>
@@ -78,6 +77,8 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
 
   // One request per person, one after another, so a credits failure stops the rest.
   const confirmBulkReveal = async () => {
+    if (!plan) return;
+    const unrevealed = plan.entries;
     setRevealing(true);
     let outcome: RevealOutcome = { total: unrevealed.length, found: 0, noData: 0, failed: 0, failure: null };
     for (const [index, entry] of unrevealed.entries()) {
@@ -97,7 +98,7 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
     setRevealing(false);
   };
 
-  const closeDialog = () => { setDialogOpen(false); setSummary(null); };
+  const closeDialog = () => { setPlan(null); setSummary(null); };
 
   const actionError = bulkStatus.error ? errorText(bulkStatus.error) : rowError;
 
@@ -105,7 +106,7 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
     <div className="space-y-3">
       <PoolToolbar
         view={view} onView={changeView} filters={filters} onFilters={setFilters} selectedCount={selected.length}
-        busy={bulkStatus.isPending || revealing} onBulkReveal={() => setDialogOpen(true)} onMove={bulkMove}
+        busy={bulkStatus.isPending || revealing} onBulkReveal={() => setPlan(revealPlan(selected))} onMove={bulkMove}
         onReject={() => bulkMove("rejected")} onMoreCandidates={onMoreCandidates}
       />
       {actionError && <p role="alert" className="text-sm text-red-600">{actionError}</p>}
@@ -121,7 +122,7 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
         />
       )}
       <BulkRevealDialog
-        open={dialogOpen} count={unrevealed.length} credits={revealCost(selected)} running={revealing}
+        open={plan !== null} count={plan?.count ?? 0} credits={plan?.credits ?? 0} running={revealing}
         summary={summary} onConfirm={confirmBulkReveal} onClose={closeDialog}
       />
     </div>

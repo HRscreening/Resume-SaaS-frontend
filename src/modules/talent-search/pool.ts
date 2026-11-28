@@ -53,6 +53,18 @@ export function revealCost(selected: PoolEntry[]): number {
   return selected.filter((e) => !e.contact_revealed).length * REVEAL_CREDITS;
 }
 
+export interface RevealPlan {
+  entries: PoolEntry[];
+  count: number;
+  credits: number;
+}
+
+// Frozen when the dialog opens: refetches during a run mark rows revealed and must not change the totals.
+export function revealPlan(selected: PoolEntry[]): RevealPlan {
+  const entries = selected.filter((e) => !e.contact_revealed);
+  return { entries, count: entries.length, credits: revealCost(selected) };
+}
+
 export function applyStatus(entries: PoolEntry[], ids: string[], status: PoolStatus): PoolEntry[] {
   return entries.map((e) => (ids.includes(e.entry_id) ? { ...e, status } : e));
 }
