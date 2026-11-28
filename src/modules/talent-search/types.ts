@@ -94,6 +94,21 @@ export type Freshness = "fresh" | "recent" | "stale" | "unverified";
 
 export type SkillVerdict = { verdict: "yes" | "no" | "unknown"; evidence: string };
 
+/** One part of the fit score; the points of all factors add up to the score. */
+export interface ScoreFactor {
+  key: string;
+  label: string;
+  weight: number;
+  points: number;
+  level: string;
+  reason: string;
+}
+
+export interface ScoreBreakdown {
+  scored_by: "ai" | "rules";
+  factors: ScoreFactor[];
+}
+
 export interface SearchResult {
   id: string;
   prospect_id: string;
@@ -123,6 +138,7 @@ export interface SearchResult {
   freshness: Freshness;
   refreshed_at: string | null;
   contact_revealed: boolean;
+  score_breakdown?: ScoreBreakdown | null;
 }
 
 export interface Coverage {
@@ -147,6 +163,7 @@ export interface PoolEntry {
   linkedin_url: string | null;
   freshness: Freshness;
   contact_revealed: boolean;
+  score_breakdown?: ScoreBreakdown | null;
 }
 
 export interface RevealedContact {

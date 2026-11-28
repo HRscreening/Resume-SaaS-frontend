@@ -7,6 +7,7 @@ import { FreshnessBadge } from "./FreshnessBadge";
 import { LinkedInIcon } from "./LinkedInIcon";
 import { ProspectAvatar } from "./ProspectAvatar";
 import { RevealButton } from "./RevealButton";
+import { ScoreExplanation } from "./ScoreExplanation";
 
 interface ProspectDrawerProps {
   result: SearchResult | null;
@@ -57,6 +58,8 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, 
 
             <div className="space-y-6 px-4 pb-8">
               {result.summary && <p className="text-sm text-[#3D3D3D]">{result.summary}</p>}
+
+              <ScoreExplanation breakdown={result.score_breakdown} />
 
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold">Contact</h3>
