@@ -16,7 +16,7 @@ export interface ScoreExplanation {
 }
 
 const RULES_NOTE =
-  "AI scoring was unavailable for this person, so this score uses only what the profile lists: skills, years and location.";
+  "AI scoring was unavailable for this person. Skills, years and location are read from the profile; role and recency were not rated and count as half. People scored this way are listed after the ones the AI scored.";
 
 /** Rows for the drawer's "Why this score" section, or null when the result has no breakdown. */
 export function scoreExplanation(breakdown: ScoreBreakdown | null | undefined): ScoreExplanation | null {
