@@ -1,7 +1,7 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request, requestFormData } from "@/lib/api";
 import { shouldPoll } from "./logic";
-import { EMPTY_FILTERS, resultQuery, type Metrics, type ResultFilters } from "./metrics";
+import { EMPTY_FILTERS, keepForSameSearch, resultQuery, type Metrics, type ResultFilters } from "./metrics";
 import { applyStatus } from "./pool";
 import type { Answer, ChatRequest, ChatResponse, Coverage, PoolEntry, PoolStatus, RevealedContact, SearchResult, SearchSpec, TalentSearch, TalentSettings } from "./types";
 
@@ -43,7 +43,7 @@ export function useResults(id: string | undefined, enabled: boolean, filters: Re
     queryFn: () => request<SearchResult[]>(`${BASE}/${id}/results${query ? `?${query}` : ""}`),
     enabled: !!id && enabled,
     staleTime: 0, // a re-run replaces every row, so never serve the previous run
-    placeholderData: keepPreviousData, // keep the table on screen while a filter change refetches
+    placeholderData: (prev, prevQuery) => keepForSameSearch(id, prev, prevQuery?.queryKey), // keep the table on screen while a filter change refetches
   });
 }
 

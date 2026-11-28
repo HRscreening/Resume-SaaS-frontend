@@ -63,3 +63,9 @@ export function rangeBounds(days: number, now: Date): { start: string; end: stri
 }
 
 export const PROVIDERS = ["crustdata", "internal"] as const;
+
+// Placeholder rows may carry over a filter change, never into another search.
+// Results keys are ["talent-search", id, "results", "all", query], so index 1 is the search id.
+export function keepForSameSearch<T>(id: string | undefined, prev: T | undefined, prevKey: readonly unknown[] | undefined): T | undefined {
+  return prevKey !== undefined && prevKey[1] === id ? prev : undefined;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_FILTERS, rangeBounds, rateLabel, resultQuery, splitList, toggleItem } from "./metrics";
+import { EMPTY_FILTERS, keepForSameSearch, rangeBounds, rateLabel, resultQuery, splitList, toggleItem } from "./metrics";
 
 describe("resultQuery", () => {
   it("repeats skill keys and drops empty filters", () => {
@@ -44,5 +44,18 @@ describe("helpers", () => {
   it("computes ISO bounds N days back", () => {
     const now = new Date("2026-11-28T00:00:00.000Z");
     expect(rangeBounds(30, now)).toEqual({ start: "2026-10-29T00:00:00.000Z", end: "2026-11-28T00:00:00.000Z" });
+  });
+});
+
+describe("keepForSameSearch", () => {
+  const prev = [1, 2];
+  it("keeps previous data within the same search", () => {
+    expect(keepForSameSearch("a", prev, ["talent-search", "a", "results", "all", "x"])).toBe(prev);
+  });
+  it("drops it for a different search", () => {
+    expect(keepForSameSearch("b", prev, ["talent-search", "a", "results", "all", "x"])).toBeUndefined();
+  });
+  it("drops it when there is no previous query", () => {
+    expect(keepForSameSearch("a", prev, undefined)).toBeUndefined();
   });
 });
