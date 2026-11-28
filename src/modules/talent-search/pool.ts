@@ -89,3 +89,42 @@ export function revealSummary(o: RevealOutcome): string {
   if (o.failed > 0) parts.push(`${o.failed} could not be checked${o.failure ? `: ${o.failure}` : "."}`);
   return parts.join(" ");
 }
+
+// The API accepts at most this many entry ids per bulk status request.
+export const MAX_BULK_STATUS = 200;
+
+export function chunk<T>(items: readonly T[], size: number): T[][] {
+  const groups: T[][] = [];
+  for (let i = 0; i < items.length; i += size) groups.push(items.slice(i, i + size));
+  return groups;
+}
+
+// Sequential, so a failure leaves a known prefix updated and the message can say how many.
+export async function applyInChunks(
+  ids: readonly string[],
+  send: (part: string[]) => Promise<{ updated: number }>,
+  size = MAX_BULK_STATUS,
+): Promise<number> {
+  let updated = 0;
+  for (const part of chunk(ids, size)) {
+    try {
+      updated += (await send(part)).updated;
+    } catch (e) {
+      const reason = e instanceof Error && e.message ? e.message : "request failed";
+      throw new Error(`Updated ${updated} of ${ids.length} before an error: ${reason}`);
+    }
+  }
+  return updated;
+}
+
+export interface LandingPick {
+  param: string | undefined;
+  job: string;
+}
+
+// A pick belongs to the job param it was made under, so a new param (Get more candidates) is never
+// shadowed by an old pick. On a search page the Pool is always that search's job.
+export function landingPoolJobId(v: { searchId: string | undefined; searchJob: string | null; pick: LandingPick | null; jobParam: string | undefined }): string {
+  if (v.searchId) return v.searchJob ?? "";
+  return v.pick && v.pick.param === v.jobParam ? v.pick.job : v.jobParam ?? "";
+}

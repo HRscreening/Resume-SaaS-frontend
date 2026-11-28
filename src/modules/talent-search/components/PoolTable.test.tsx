@@ -35,4 +35,14 @@ describe("PoolTable", () => {
   it("says so when the pool is empty", () => {
     expect(renderToStaticMarkup(<PoolTable entries={[]} {...props} />)).toContain("No one in this pool yet");
   });
+  it("shows the credit cost on the row Reveal button", () => {
+    const hidden = { ...entry, entry_id: "e2", contact_revealed: false };
+    expect(renderToStaticMarkup(<PoolTable entries={[hidden]} {...props} />)).toContain("Reveal (2 credits)");
+  });
+  it("tells a filtered-out pool apart from an empty one", () => {
+    expect(renderToStaticMarkup(<PoolTable entries={[]} {...props} />)).toContain("No one in this pool yet");
+    const html = renderToStaticMarkup(<PoolTable entries={[]} filtered {...props} />);
+    expect(html).toContain("No one matches these filters.");
+    expect(html).not.toContain("No one in this pool yet");
+  });
 });

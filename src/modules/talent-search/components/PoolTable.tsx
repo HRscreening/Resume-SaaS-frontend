@@ -1,6 +1,6 @@
 import type { PoolEntry } from "../types";
 import { formatScore } from "../scoreExplain";
-import { poolSkillColumns } from "../pool";
+import { REVEAL_CREDITS, poolSkillColumns } from "../pool";
 import { FreshnessBadge } from "./FreshnessBadge";
 import { LinkedInIcon } from "./LinkedInIcon";
 import { ProspectAvatar } from "./ProspectAvatar";
@@ -14,6 +14,8 @@ interface PoolTableProps {
   onToggleAll: () => void;
   onReveal: (entry: PoolEntry) => void;
   revealingId: string | null;
+  // The Pool has rows but the filters hide them all.
+  filtered?: boolean;
 }
 
 function ContactCell({ entry, revealing, onReveal }: { entry: PoolEntry; revealing: boolean; onReveal: () => void }) {
@@ -31,14 +33,14 @@ function ContactCell({ entry, revealing, onReveal }: { entry: PoolEntry; reveali
       type="button" disabled={revealing} onClick={(e) => { e.stopPropagation(); onReveal(); }}
       className="rounded-md border border-[#E5E3DF] px-2 py-1 text-xs font-medium disabled:opacity-50"
     >
-      {revealing ? "Revealing…" : "Reveal"}
+      {revealing ? "Revealing…" : `Reveal (${REVEAL_CREDITS} credits)`}
     </button>
   );
 }
 
-export function PoolTable({ entries, onOpen, selected, onToggle, onToggleAll, onReveal, revealingId }: PoolTableProps) {
+export function PoolTable({ entries, onOpen, selected, onToggle, onToggleAll, onReveal, revealingId, filtered }: PoolTableProps) {
   if (entries.length === 0) {
-    return <p className="rounded-xl bg-[#FAFAF8] p-4 text-sm text-[#3D3D3D]">No one in this pool yet. Run a search to add candidates.</p>;
+    return <p className="rounded-xl bg-[#FAFAF8] p-4 text-sm text-[#3D3D3D]">{filtered ? "No one matches these filters." : "No one in this pool yet. Run a search to add candidates."}</p>;
   }
   const skills = poolSkillColumns(entries);
   const allSelected = entries.every((e) => selected.has(e.entry_id));

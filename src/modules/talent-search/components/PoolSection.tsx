@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { useBulkPoolStatus, useReveal, useSetPoolStatus } from "../api";
+import { useQueryClient } from "@tanstack/react-query";
+import { talentSearchKeys, useBulkPoolStatus, useQuietReveal, useReveal, useSetPoolStatus } from "../api";
 import { errorText, isNoContactData, revealMessage } from "../logic";
 import { NO_FILTERS, filterPool, revealPlan, revealSummary, type PoolFilters, type RevealOutcome, type RevealPlan } from "../pool";
 import type { PoolEntry, PoolStatus } from "../types";
@@ -43,14 +44,17 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
   const [rowRevealId, setRowRevealId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
 
+  const qc = useQueryClient();
   const reveal = useReveal();
+  const quietReveal = useQuietReveal();
   const setStatus = useSetPoolStatus(screeningId);
   const bulkStatus = useBulkPoolStatus(screeningId);
 
   const visible = useMemo(() => filterPool(entries, filters), [entries, filters]);
   const selected = useMemo(() => visible.filter((e) => selectedIds.has(e.entry_id)), [visible, selectedIds]);
 
-  const changeView = (next: PoolView) => { setView(next); saveView(next); };
+  // The board has no checkboxes, so a hidden selection must not stay armed for the toolbar.
+  const changeView = (next: PoolView) => { setView(next); saveView(next); setSelectedIds(new Set()); };
   const toggle = (id: string) =>
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -83,7 +87,7 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
     let outcome: RevealOutcome = { total: unrevealed.length, found: 0, noData: 0, failed: 0, failure: null };
     for (const [index, entry] of unrevealed.entries()) {
       try {
-        await reveal.mutateAsync(entry.prospect_id);
+        await quietReveal.mutateAsync(entry.prospect_id);
         outcome = { ...outcome, found: outcome.found + 1 };
       } catch (e) {
         if (isNoContactData(e)) {
@@ -94,6 +98,7 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
         }
       }
     }
+    await qc.invalidateQueries({ queryKey: talentSearchKeys.pool(screeningId) });
     setSummary(revealSummary(outcome));
     setRevealing(false);
   };
@@ -113,7 +118,7 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
       {view === "table" ? (
         <PoolTable
           entries={visible} onOpen={onOpen} selected={selectedIds} onToggle={toggle} onToggleAll={toggleAll}
-          onReveal={revealOne} revealingId={rowRevealId}
+          onReveal={revealOne} revealingId={rowRevealId} filtered={entries.length > 0 && visible.length === 0}
         />
       ) : (
         <PoolBoard

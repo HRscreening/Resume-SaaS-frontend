@@ -10,6 +10,7 @@ import {
   CAPPED_STATUSES, DEFAULT_TARGET, MAX_POLL_MS, SPEC_CHANGED_NOTICE, STALE_NOTICE, actionErrorText, chatPayload, errorText,
   finishedRun, isStale, poolEntryToResult, providerNotice, staleAt, verdictsDiscarded,
 } from "../logic";
+import { landingPoolJobId, type LandingPick } from "../pool";
 import type { ChatMessage, ClarifyingQuestion, JobOption, PoolEntry, SearchResult } from "../types";
 import { EMPTY_FILTERS, type ResultFilters as Filters } from "../metrics";
 import { ResultFilters } from "../components/ResultFilters";
@@ -44,7 +45,7 @@ export default function TalentSearchPage() {
   // null until the user picks: the run bar is prefilled from the search's last run.
   const [jobChoice, setJobChoice] = useState<string | null>(null);
   const [targetChoice, setTargetChoice] = useState<number | null>(null);
-  const [landingPoolJob, setLandingPoolJob] = useState(jobParam ?? "");
+  const [landingPick, setLandingPick] = useState<LandingPick | null>(null);
   const [, setStaleTick] = useState(0);
 
   const [pollUntil, setPollUntil] = useState<number | undefined>(undefined);
@@ -71,7 +72,7 @@ export default function TalentSearchPage() {
   const runJob = jobChoice ?? jobParam ?? s?.screening_id ?? "";
   const runTarget = targetChoice ?? (s?.target_count || DEFAULT_TARGET);
   // On a search, the Pool of the job it last filled, whatever its status; on the landing page, the picked job's.
-  const poolJobId = id ? s?.screening_id ?? "" : landingPoolJob;
+  const poolJobId = landingPoolJobId({ searchId: id, searchJob: s?.screening_id ?? null, pick: landingPick, jobParam });
   const pool = usePool(poolJobId || undefined);
 
   const qc = useQueryClient();
@@ -290,7 +291,7 @@ export default function TalentSearchPage() {
 
       {!id && jobs.length > 0 && (
         <section className="space-y-3 rounded-2xl border border-[#E5E3DF] bg-white p-5">
-          <JobPoolPicker jobs={jobs} jobId={landingPoolJob} onJob={(job) => { setLandingPoolJob(job); setOpen(null); }} />
+          <JobPoolPicker jobs={jobs} jobId={poolJobId} onJob={(job) => { setLandingPick({ param: jobParam, job }); setOpen(null); }} />
         </section>
       )}
 

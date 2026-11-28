@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterPool, nextStatusOnDrop, poolSkillColumns, revealCost, revealPlan, revealSummary } from "./pool";
+import { MAX_BULK_STATUS, applyInChunks, chunk, filterPool, landingPoolJobId, nextStatusOnDrop, poolSkillColumns, revealCost, revealPlan, revealSummary } from "./pool";
 import type { PoolEntry } from "./types";
 
 function make(over: Partial<PoolEntry>): PoolEntry {
@@ -74,5 +74,49 @@ describe("revealPlan", () => {
     expect(revealPlan(after).count).toBe(0);
     expect(plan).toMatchObject({ count: 2, credits: 4 });
     expect(plan.entries.map((e) => e.entry_id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("chunk", () => {
+  it("splits into groups of at most the size, keeping order", () => {
+    expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(chunk([], 2)).toEqual([]);
+  });
+});
+
+describe("applyInChunks", () => {
+  const ids = Array.from({ length: MAX_BULK_STATUS * 2 + 5 }, (_, i) => `e${i}`);
+
+  it("sends sequential chunks of at most 200 and sums the updates", async () => {
+    const sizes: number[] = [];
+    const updated = await applyInChunks(ids, async (part) => { sizes.push(part.length); return { updated: part.length }; });
+    expect(sizes).toEqual([200, 200, 5]);
+    expect(updated).toBe(405);
+  });
+
+  it("stops at the failing chunk and says how many were updated", async () => {
+    let calls = 0;
+    const send = async (part: string[]) => {
+      calls += 1;
+      if (calls === 2) throw new Error("Server down");
+      return { updated: part.length };
+    };
+    await expect(applyInChunks(ids, send)).rejects.toThrow("Updated 200 of 405 before an error: Server down");
+    expect(calls).toBe(2);
+  });
+});
+
+describe("landingPoolJobId", () => {
+  it("on a search page, always the search's own job", () => {
+    expect(landingPoolJobId({ searchId: "s1", searchJob: "j1", pick: null, jobParam: "j2" })).toBe("j1");
+    expect(landingPoolJobId({ searchId: "s1", searchJob: null, pick: null, jobParam: "j2" })).toBe("");
+  });
+  it("on the landing page, follows the job param until the user picks", () => {
+    expect(landingPoolJobId({ searchId: undefined, searchJob: null, pick: null, jobParam: "j2" })).toBe("j2");
+    expect(landingPoolJobId({ searchId: undefined, searchJob: null, pick: { param: "j2", job: "j3" }, jobParam: "j2" })).toBe("j3");
+    expect(landingPoolJobId({ searchId: undefined, searchJob: null, pick: { param: "j2", job: "" }, jobParam: "j2" })).toBe("");
+  });
+  it("drops a pick made under a different job param", () => {
+    expect(landingPoolJobId({ searchId: undefined, searchJob: null, pick: { param: undefined, job: "j3" }, jobParam: "j2" })).toBe("j2");
   });
 });

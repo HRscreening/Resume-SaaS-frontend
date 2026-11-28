@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_FILTERS, keepForSameSearch, rangeBounds, rateLabel, resultQuery, splitList, toggleItem } from "./metrics";
+import { EMPTY_FILTERS, PROVIDERS, keepForSameSearch, rangeBounds, rateLabel, resultQuery, splitList, toggleItem } from "./metrics";
 
 describe("resultQuery", () => {
   it("repeats skill keys and drops empty filters", () => {
@@ -57,5 +57,11 @@ describe("keepForSameSearch", () => {
   });
   it("drops it when there is no previous query", () => {
     expect(keepForSameSearch("a", prev, undefined)).toBeUndefined();
+  });
+});
+
+describe("PROVIDERS", () => {
+  it("lists every provider the backend can return, in priority order", () => {
+    expect([...PROVIDERS]).toEqual(["internal", "crustdata", "apollo"]);
   });
 });

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request, requestFormData } from "@/lib/api";
 import { shouldPoll } from "./logic";
 import { EMPTY_FILTERS, keepForSameSearch, resultQuery, type Metrics, type ResultFilters } from "./metrics";
-import { applyStatus } from "./pool";
+import { applyInChunks, applyStatus } from "./pool";
 import type { Answer, ChatRequest, ChatResponse, Coverage, PoolEntry, PoolStatus, RevealedContact, SearchResult, SearchSpec, TalentSearch, TalentSettings } from "./types";
 
 const BASE = "/api/v1/talent-search";
@@ -172,12 +172,22 @@ export function useBulkPoolStatus(screeningId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (vars: { entryIds: string[]; status: PoolStatus }) =>
-      request<{ updated: number }>(`${BASE}/pool/status`, {
-        method: "POST",
-        body: JSON.stringify({ entry_ids: vars.entryIds, status: vars.status }),
-      }),
+      applyInChunks(vars.entryIds, (part) =>
+        request<{ updated: number }>(`${BASE}/pool/status`, {
+          method: "POST",
+          body: JSON.stringify({ entry_ids: part, status: vars.status }),
+        })),
     onSettled: () => qc.invalidateQueries({ queryKey: talentSearchKeys.pool(screeningId ?? "") }),
   });
+}
+
+function revealRequest(prospectId: string) {
+  return request<RevealedContact>(`${BASE}/prospects/${prospectId}/reveal`, { method: "POST" });
+}
+
+// Bulk reveal: no invalidation per person (the caller refreshes the Pool once when the loop ends).
+export function useQuietReveal() {
+  return useMutation({ gcTime: 0, mutationFn: revealRequest });
 }
 
 // The contact is returned to the caller only; it is never written to the query cache,
@@ -186,7 +196,7 @@ export function useReveal() {
   const qc = useQueryClient();
   return useMutation({
     gcTime: 0,
-    mutationFn: (prospectId: string) => request<RevealedContact>(`${BASE}/prospects/${prospectId}/reveal`, { method: "POST" }),
+    mutationFn: revealRequest,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["talent-search"] }),
   });
 }

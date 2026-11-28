@@ -21,7 +21,7 @@ function RateCard({ title, hint, body }: CardProps) {
 function cards(m: Metrics, provider: string): CardProps[] {
   const rate = (r: Rate | null) => rateLabel(r);
   return [
-    { title: "Verified contacts", hint: "Revealed contacts that checked out", body: rate(m.verified_contact) },
+    { title: "Verified contacts", hint: "Lookups that found an email", body: rate(m.verified_contact) },
     {
       title: "Duplicates", hint: "Profiles found more than once",
       body: m.duplicate === null && provider ? "Not split by provider" : rate(m.duplicate),
