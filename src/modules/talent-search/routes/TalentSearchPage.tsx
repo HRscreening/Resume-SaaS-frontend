@@ -2,18 +2,23 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch as useRouteSearch } from "@tanstack/react-router";
 import { ApiError } from "@/lib/api";
+import { useScreeningsQuery } from "@/modules/screening/hooks/screening/queries/ListScreenings";
 import {
-  createSearch, talentSearchKeys, useAnswer, useChat, useCoverage, useResults, useSampleResults, useSearch,
-  useSkipCalibration, useStartSample, useUpdateSpec, useVerdict,
+  createSearch, talentSearchKeys, useAnswer, useChat, useCoverage, useDeleteProspect, usePool, useResults, useRunSearch,
+  useSampleResults, useSearch, useSkipCalibration, useStartSample, useUpdateSpec, useVerdict,
 } from "../api";
-import { MAX_POLL_MS, chatPayload, finishedRun, providerNotice } from "../logic";
-import type { ChatMessage, ClarifyingQuestion, SearchResult } from "../types";
+import {
+  DEFAULT_TARGET, MAX_POLL_MS, SPEC_CHANGED_NOTICE, chatPayload, finishedRun, poolEntryToResult, providerNotice,
+} from "../logic";
+import type { ChatMessage, ClarifyingQuestion, JobOption, PoolEntry, SearchResult } from "../types";
 import { CalibrationList } from "../components/CalibrationList";
 import { CoveragePanel } from "../components/CoveragePanel";
 import { IntakeChat } from "../components/IntakeChat";
 import { ProspectDrawer } from "../components/ProspectDrawer";
+import { PoolTable } from "../components/PoolTable";
 import { QuestionCards } from "../components/QuestionCards";
 import { ResultsTable } from "../components/ResultsTable";
+import { RunBar } from "../components/RunBar";
 import { SpecChips } from "../components/SpecChips";
 
 const PROGRESS_STEPS = ["Searching 2 sources", "Removing duplicates", "Ranking the best matches"];
@@ -37,8 +42,10 @@ export default function TalentSearchPage() {
   const [open, setOpen] = useState<SearchResult | null>(null);
   const [progress, setProgress] = useState(0);
   const [sentText, setSentText] = useState<string | null>(null);
-  // Task 11: the run bar (screening picker, target count, Start full run) replaces the slot this opens.
   const [runSlotOpen, setRunSlotOpen] = useState(false);
+  const [jobChoice, setJobChoice] = useState("");
+  const [target, setTarget] = useState(DEFAULT_TARGET);
+  const [specChanged, setSpecChanged] = useState(false);
 
   const [pollUntil, setPollUntil] = useState<number | undefined>(undefined);
   const [pollingStopped, setPollingStopped] = useState(false);
@@ -55,6 +62,12 @@ export default function TalentSearchPage() {
   const startSample = useStartSample(id);
   const skip = useSkipCalibration(id);
   const verdict = useVerdict(id);
+  const run = useRunSearch(id);
+  const deleteProspect = useDeleteProspect();
+  const jobsQuery = useScreeningsQuery({ type: "Active" });
+  const jobs: JobOption[] = (jobsQuery.data ?? []).map((j) => ({ id: j.id, title: j.title }));
+  const poolJobId = s?.screening_id ?? "";
+  const pool = usePool(fullRun ? poolJobId : undefined);
 
   const qc = useQueryClient();
   const previousStatus = useRef<string | undefined>(undefined);
@@ -62,6 +75,7 @@ export default function TalentSearchPage() {
     if (id && finishedRun(previousStatus.current, s?.status)) {
       qc.invalidateQueries({ queryKey: talentSearchKeys.results(id) });
       qc.invalidateQueries({ queryKey: talentSearchKeys.coverage(id) });
+      qc.invalidateQueries({ queryKey: ["talent-search", "pool"] });
     }
     if (s?.status === "sampling" && previousStatus.current !== "sampling") {
       setPollUntil(Date.now() + MAX_POLL_MS);
@@ -104,8 +118,14 @@ export default function TalentSearchPage() {
     }
   };
 
+  const openPoolEntry = (entry: PoolEntry) =>
+    setOpen(results.data?.find((r) => r.prospect_id === entry.prospect_id) ?? poolEntryToResult(entry));
+
+  const forget = (prospectId: string) =>
+    deleteProspect.mutate(prospectId, { onSuccess: () => setOpen(null) });
+
   const startOver = () => {
-    setOpen(null); setRunSlotOpen(false); setSentText(null); chat.reset();
+    setOpen(null); setRunSlotOpen(false); setSpecChanged(false); setSentText(null); chat.reset();
     navigate({ to: "/talent-search", search: {} as never });
   };
 
@@ -117,7 +137,7 @@ export default function TalentSearchPage() {
   const inIntake = !id || s?.status === "draft" || s?.status === "questions";
   const locked = s?.status === "sampling" || s?.status === "running" || s?.status === "searching";
   const calibrated = !!s && (s.calibration_skipped || s.verdicts_given >= 3);
-  const mutationError = chat.error ?? uploadError ?? updateSpec.error ?? startSample.error ?? skip.error ?? verdict.error;
+  const mutationError = chat.error ?? uploadError ?? updateSpec.error ?? startSample.error ?? skip.error ?? verdict.error ?? run.error;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
@@ -158,10 +178,11 @@ export default function TalentSearchPage() {
           saving={updateSpec.isPending}
           searching={startSample.isPending || locked}
           searchLabel={sampled ? "Preview again" : "Preview 10 profiles"}
-          onSave={(spec) => updateSpec.mutate(spec)}
-          onSearch={(spec) => updateSpec.mutate(spec, { onSuccess: () => { setRunSlotOpen(false); startSample.mutate(); } })}
+          onSave={(spec) => updateSpec.mutate(spec, { onSuccess: () => { if (sampled) setSpecChanged(true); } })}
+          onSearch={(spec) => updateSpec.mutate(spec, { onSuccess: () => { setRunSlotOpen(false); setSpecChanged(false); startSample.mutate(); } })}
         />
       )}
+      {sampled && specChanged && <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">{SPEC_CHANGED_NOTICE}</p>}
       {mutationError && !chat.error && !uploadError && <p className="text-sm text-red-600">{errorText(mutationError)}</p>}
 
       {s?.status === "sampling" && (
@@ -191,20 +212,23 @@ export default function TalentSearchPage() {
               onStartRun={() => setRunSlotOpen(true)}
             />
           )}
-          {/* Task 11 slot: the RunBar replaces this placeholder once calibration is done. */}
-          {calibrated && runSlotOpen && (
-            <div data-slot="run-bar" className="rounded-2xl border border-dashed border-[#D4D4D4] bg-[#FAFAF8] p-5 text-sm text-[#737373]">
-              Choose the job and how many candidates to find. This step is coming next.
-            </div>
+          {calibrated && runSlotOpen && !specChanged && (
+            <RunBar
+              jobs={jobs} jobId={jobChoice} target={target} search={s} pending={run.isPending}
+              error={run.error ? errorText(run.error) : null}
+              onJob={setJobChoice} onTarget={setTarget}
+              onStart={() => run.mutate({ screeningId: jobChoice, targetCount: target })}
+            />
           )}
         </>
       )}
 
       {fullRun && s && (
         <section className="space-y-4">
-          {providerNotice(s.provider_status) && (
-            <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">{providerNotice(s.provider_status)}</p>
-          )}
+          <RunBar
+            jobs={jobs} jobId={poolJobId} target={s.target_count} search={s} pending={run.isPending} error={null} locked
+            onJob={() => {}} onTarget={() => {}} onStart={() => {}}
+          />
           {s.test_mode && <CoveragePanel coverage={coverage.data} />}
           {s.empty_hint && <p className="rounded-xl bg-[#FAFAF8] p-4 text-sm text-[#3D3D3D]">{s.empty_hint}</p>}
           {results.data && results.data.length > 0 && (
@@ -221,7 +245,21 @@ export default function TalentSearchPage() {
         </section>
       )}
 
-      <ProspectDrawer result={open} mustHaves={s?.spec.must_have_skills ?? []} showRaw={!!s?.test_mode} onClose={() => setOpen(null)} />
+      {fullRun && poolJobId && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold text-[#0F0F0F]">
+            Candidate pool{jobs.find((j) => j.id === poolJobId) ? `: ${jobs.find((j) => j.id === poolJobId)?.title}` : ""}
+          </h2>
+          {pool.error && <p className="text-sm text-red-600">{errorText(pool.error)}</p>}
+          {pool.data && <PoolTable entries={pool.data} onOpen={openPoolEntry} />}
+        </section>
+      )}
+
+      <ProspectDrawer
+        result={open} mustHaves={s?.spec.must_have_skills ?? []} showRaw={!!s?.test_mode} onClose={() => setOpen(null)}
+        onForget={forget} forgetting={deleteProspect.isPending}
+        forgetError={deleteProspect.error ? errorText(deleteProspect.error) : null}
+      />
     </div>
   );
 }

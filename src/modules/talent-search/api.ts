@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request, requestFormData } from "@/lib/api";
 import { shouldPoll } from "./logic";
-import type { Answer, ChatRequest, ChatResponse, Coverage, SearchResult, SearchSpec, TalentSearch } from "./types";
+import type { Answer, ChatRequest, ChatResponse, Coverage, PoolEntry, RevealedContact, SearchResult, SearchSpec, TalentSearch } from "./types";
 
 const BASE = "/api/v1/talent-search";
 const POLL_MS = 3000;
@@ -11,6 +11,7 @@ export const talentSearchKeys = {
   results: (id: string) => ["talent-search", id, "results"] as const,
   sample: (id: string) => ["talent-search", id, "results", "sample"] as const,
   coverage: (id: string) => ["talent-search", id, "coverage"] as const,
+  pool: (screeningId: string) => ["talent-search", "pool", screeningId] as const,
 };
 
 export function createSearch(input: { jdText?: string; file?: File | null }): Promise<TalentSearch> {
@@ -108,5 +109,43 @@ export function useVerdict(searchId: string | undefined) {
       qc.invalidateQueries({ queryKey: talentSearchKeys.results(searchId ?? "") });
       qc.invalidateQueries({ queryKey: talentSearchKeys.search(searchId ?? "") });
     },
+  });
+}
+
+export function useRunSearch(id: string | undefined) {
+  return useSearchMutation(id, (vars: { screeningId: string; targetCount: number }) =>
+    request<TalentSearch>(`${BASE}/${id}/run`, {
+      method: "POST",
+      body: JSON.stringify({ screening_id: vars.screeningId, target_count: vars.targetCount }),
+    }),
+  );
+}
+
+export function usePool(screeningId: string | undefined) {
+  return useQuery({
+    queryKey: talentSearchKeys.pool(screeningId ?? ""),
+    queryFn: () => request<PoolEntry[]>(`${BASE}/pool?screening_id=${encodeURIComponent(screeningId ?? "")}`),
+    enabled: !!screeningId,
+    staleTime: 0,
+  });
+}
+
+// The contact is returned to the caller only; it is never written to the query cache.
+export function useReveal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (prospectId: string) => request<RevealedContact>(`${BASE}/prospects/${prospectId}/reveal`, { method: "POST" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["talent-search"] }),
+  });
+}
+
+export const FORGET_REASON = "user_request";
+
+export function useDeleteProspect() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (prospectId: string) =>
+      request<void>(`${BASE}/prospects/${prospectId}`, { method: "DELETE", body: JSON.stringify({ reason: FORGET_REASON }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["talent-search"] }),
   });
 }

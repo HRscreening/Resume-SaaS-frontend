@@ -1,16 +1,21 @@
 import { useState } from "react";
 import { Check, Minus, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { FIT_LABEL, SWITCH_LABEL, formatMonths, sourceLabel } from "../logic";
+import { FIT_LABEL, SWITCH_LABEL, formatMonths, refreshedLabel, sourceLabel } from "../logic";
 import type { SearchResult } from "../types";
+import { FreshnessBadge } from "./FreshnessBadge";
 import { LinkedInIcon } from "./LinkedInIcon";
 import { ProspectAvatar } from "./ProspectAvatar";
+import { RevealButton } from "./RevealButton";
 
 interface ProspectDrawerProps {
   result: SearchResult | null;
   mustHaves: string[];
   showRaw: boolean;
   onClose: () => void;
+  onForget?: (prospectId: string) => void;
+  forgetting?: boolean;
+  forgetError?: string | null;
 }
 
 function dateRange(start?: string | null, end?: string | null, current?: boolean) {
@@ -18,10 +23,11 @@ function dateRange(start?: string | null, end?: string | null, current?: boolean
   return `${fmt(start) || "?"} to ${current || !end ? "now" : fmt(end)}`;
 }
 
-export function ProspectDrawer({ result, mustHaves, showRaw, onClose }: ProspectDrawerProps) {
+export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, forgetting, forgetError }: ProspectDrawerProps) {
   const [rawOpen, setRawOpen] = useState(false);
+  const [confirmForget, setConfirmForget] = useState(false);
   return (
-    <Sheet open={!!result} onOpenChange={(open) => { if (!open) { setRawOpen(false); onClose(); } }}>
+    <Sheet open={!!result} onOpenChange={(open) => { if (!open) { setRawOpen(false); setConfirmForget(false); onClose(); } }}>
       <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
         {result && (
           <>
@@ -40,6 +46,11 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose }: Prospect
                   <p className="text-sm text-[#3D3D3D]">{result.headline ?? result.current_title}</p>
                   <p className="text-xs text-[#737373]">{result.location}</p>
                   <p className="text-sm font-semibold text-[#0F0F0F]">{FIT_LABEL[result.fit_band]} · {result.score}</p>
+                  <p className="flex flex-wrap items-center gap-2 text-xs text-[#737373]">
+                    <FreshnessBadge freshness={result.freshness} />
+                    <span>{refreshedLabel(result.refreshed_at)}</span>
+                    {result.needs_review && <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">Needs review</span>}
+                  </p>
                 </div>
               </div>
             </SheetHeader>
@@ -47,6 +58,12 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose }: Prospect
             <div className="space-y-6 px-4 pb-8">
               {result.summary && <p className="text-sm text-[#3D3D3D]">{result.summary}</p>}
 
+              <section className="space-y-2">
+                <h3 className="text-sm font-semibold">Contact</h3>
+                <RevealButton key={result.prospect_id} prospectId={result.prospect_id} />
+              </section>
+
+              {result.tenure.role_count > 0 && (
               <section className="grid grid-cols-3 gap-3 rounded-xl bg-[#FAFAF8] p-4 text-center">
                 {[
                   ["Overall", result.tenure.total_months],
@@ -60,6 +77,7 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose }: Prospect
                 ))}
                 <p className="col-span-3 text-xs text-[#737373]">Estimate: {SWITCH_LABEL[result.switch_likelihood]}</p>
               </section>
+              )}
 
               <section className="space-y-3">
                 <h3 className="text-sm font-semibold">Must-have skills</h3>
@@ -106,6 +124,27 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose }: Prospect
               )}
 
               <p className="text-xs text-[#A3A3A3]">Source: {result.sources.map(sourceLabel).join(" + ")}</p>
+
+              {onForget && (
+                <section className="space-y-2 border-t border-[#EEECE8] pt-4">
+                  {!confirmForget ? (
+                    <button type="button" onClick={() => setConfirmForget(true)} className="text-sm text-red-600 underline">
+                      Remove and forget this person
+                    </button>
+                  ) : (
+                    <div className="space-y-2 rounded-xl bg-red-50 p-3 text-sm text-red-800">
+                      <p>This removes {result.full_name ?? "this person"} from every pool and search, and they will not be sourced again. This cannot be undone.</p>
+                      <div className="flex gap-2">
+                        <button type="button" disabled={forgetting} onClick={() => onForget(result.prospect_id)} className="rounded-md bg-red-600 px-3 py-1.5 text-white disabled:opacity-50">
+                          {forgetting ? "Removing…" : "Yes, remove and forget"}
+                        </button>
+                        <button type="button" onClick={() => setConfirmForget(false)} className="rounded-md border border-red-200 bg-white px-3 py-1.5">Cancel</button>
+                      </div>
+                    </div>
+                  )}
+                  {forgetError && <p role="alert" className="text-sm text-red-600">{forgetError}</p>}
+                </section>
+              )}
 
               {showRaw && result.raw_records && (
                 <section className="space-y-2">

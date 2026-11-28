@@ -128,3 +128,33 @@ export interface Coverage {
   providers: Record<string, { returned: number; fields: Record<string, number> }>;
   cross_provider_duplicates: number;
 }
+
+export interface PoolEntry {
+  entry_id: string;
+  added_at: string | null;
+  result_id: string | null;
+  score: number | null;
+  fit_band: SearchResult["fit_band"] | null;
+  summary: string | null;
+  verdict: SearchResult["verdict"] | null;
+  prospect_id: string;
+  full_name: string | null;
+  headline: string | null;
+  current_title: string | null;
+  current_company: string | null;
+  location: string | null;
+  linkedin_url: string | null;
+  freshness: Freshness;
+  contact_revealed: boolean;
+}
+
+export interface RevealedContact {
+  email: string | null;
+  phone: string | null;
+  vendor: string;
+}
+
+export interface JobOption {
+  id: string;
+  title: string;
+}
