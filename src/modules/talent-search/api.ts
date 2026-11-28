@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request, requestFormData } from "@/lib/api";
 import { shouldPoll } from "./logic";
-import type { Answer, ChatRequest, ChatResponse, Coverage, PoolEntry, RevealedContact, SearchResult, SearchSpec, TalentSearch, TalentSettings } from "./types";
+import { applyStatus } from "./pool";
+import type { Answer, ChatRequest, ChatResponse, Coverage, PoolEntry, PoolStatus, RevealedContact, SearchResult, SearchSpec, TalentSearch, TalentSettings } from "./types";
 
 const BASE = "/api/v1/talent-search";
 const POLL_MS = 3000;
@@ -131,6 +132,38 @@ export function usePool(screeningId: string | undefined) {
     queryFn: () => request<PoolEntry[]>(`${BASE}/pool?screening_id=${encodeURIComponent(screeningId ?? "")}`),
     enabled: !!screeningId,
     staleTime: 0,
+  });
+}
+
+// Optimistic: the cache moves the card at once and is restored if the server refuses.
+export function useSetPoolStatus(screeningId: string | undefined) {
+  const qc = useQueryClient();
+  const key = talentSearchKeys.pool(screeningId ?? "");
+  return useMutation({
+    mutationFn: (vars: { entryId: string; status: PoolStatus }) =>
+      request<PoolEntry>(`${BASE}/pool/${vars.entryId}`, { method: "PATCH", body: JSON.stringify({ status: vars.status }) }),
+    onMutate: async (vars) => {
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<PoolEntry[]>(key);
+      if (previous) qc.setQueryData<PoolEntry[]>(key, applyStatus(previous, [vars.entryId], vars.status));
+      return { previous };
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous) qc.setQueryData(key, context.previous);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+  });
+}
+
+export function useBulkPoolStatus(screeningId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { entryIds: string[]; status: PoolStatus }) =>
+      request<{ updated: number }>(`${BASE}/pool/status`, {
+        method: "POST",
+        body: JSON.stringify({ entry_ids: vars.entryIds, status: vars.status }),
+      }),
+    onSettled: () => qc.invalidateQueries({ queryKey: talentSearchKeys.pool(screeningId ?? "") }),
   });
 }
 

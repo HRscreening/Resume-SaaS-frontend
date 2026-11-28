@@ -344,8 +344,10 @@ const transcriptRoute = createRoute({
 const talentSearchRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: "/talent-search",
-  validateSearch: (search: Record<string, unknown>): { id?: string } =>
-    typeof search.id === "string" ? { id: search.id } : {},
+  validateSearch: (search: Record<string, unknown>): { id?: string; job?: string } => ({
+    ...(typeof search.id === "string" ? { id: search.id } : {}),
+    ...(typeof search.job === "string" ? { job: search.job } : {}),
+  }),
   component: TalentSearchPage,
 });
 

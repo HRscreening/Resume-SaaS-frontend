@@ -257,7 +257,7 @@ export function poolEntryToResult(e: PoolEntry): SearchResult {
     headline: e.headline, current_title: e.current_title, current_company: e.current_company, location: e.location,
     photo_url: e.photo_url, linkedin_url: e.linkedin_url, sources: e.sources, work_history: [], skills: [], total_years: null,
     tenure: { total_months: 0, avg_months: 0, current_months: 0, role_count: 0 }, switch_likelihood: "unknown",
-    is_sample: false, needs_review: false, freshness: e.freshness, refreshed_at: null, contact_revealed: e.contact_revealed,
+    is_sample: false, needs_review: false, freshness: e.freshness, refreshed_at: e.refreshed_at, contact_revealed: e.contact_revealed,
     email_masked: e.email_masked, phone_masked: e.phone_masked, score_breakdown: e.score_breakdown ?? null,
   };
 }

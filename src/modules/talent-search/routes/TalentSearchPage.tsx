@@ -16,7 +16,7 @@ import { CoveragePanel } from "../components/CoveragePanel";
 import { IntakeChat } from "../components/IntakeChat";
 import { JobPoolPicker } from "../components/JobPoolPicker";
 import { ProspectDrawer } from "../components/ProspectDrawer";
-import { PoolTable } from "../components/PoolTable";
+import { PoolSection } from "../components/PoolSection";
 import { QuestionCards } from "../components/QuestionCards";
 import { ResultsTable } from "../components/ResultsTable";
 import { RunBar } from "../components/RunBar";
@@ -31,7 +31,7 @@ function openQuestionOf(status: string | undefined, chat: ChatMessage[]): Clarif
 }
 
 export default function TalentSearchPage() {
-  const { id } = useRouteSearch({ strict: false }) as { id?: string };
+  const { id, job: jobParam } = useRouteSearch({ strict: false }) as { id?: string; job?: string };
   const navigate = useNavigate();
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -42,7 +42,7 @@ export default function TalentSearchPage() {
   // null until the user picks: the run bar is prefilled from the search's last run.
   const [jobChoice, setJobChoice] = useState<string | null>(null);
   const [targetChoice, setTargetChoice] = useState<number | null>(null);
-  const [landingPoolJob, setLandingPoolJob] = useState("");
+  const [landingPoolJob, setLandingPoolJob] = useState(jobParam ?? "");
   const [, setStaleTick] = useState(0);
 
   const [pollUntil, setPollUntil] = useState<number | undefined>(undefined);
@@ -65,7 +65,7 @@ export default function TalentSearchPage() {
   const deleteProspect = useDeleteProspect();
   const jobsQuery = useScreeningsQuery({ type: "Active" });
   const jobs: JobOption[] = (jobsQuery.data ?? []).map((j) => ({ id: j.id, title: j.title }));
-  const runJob = jobChoice ?? s?.screening_id ?? "";
+  const runJob = jobChoice ?? jobParam ?? s?.screening_id ?? "";
   const runTarget = targetChoice ?? (s?.target_count || DEFAULT_TARGET);
   // On a search, the Pool of the job it last filled, whatever its status; on the landing page, the picked job's.
   const poolJobId = id ? s?.screening_id ?? "" : landingPoolJob;
@@ -123,7 +123,7 @@ export default function TalentSearchPage() {
     chat.mutate(chatPayload(text, !!id), {
       onSuccess: (data) => {
         setUploadError(null);
-        if (!id) navigate({ to: "/talent-search", search: { id: data.search.id } as never });
+        if (!id) navigate({ to: "/talent-search", search: { id: data.search.id, job: jobParam } as never });
       },
     });
   };
@@ -133,7 +133,7 @@ export default function TalentSearchPage() {
     setUploadError(null);
     try {
       const created = await createSearch({ file });
-      navigate({ to: "/talent-search", search: { id: created.id } as never });
+      navigate({ to: "/talent-search", search: { id: created.id, job: jobParam } as never });
     } catch (e) {
       setUploadError(errorText(e));
     } finally {
@@ -289,7 +289,12 @@ export default function TalentSearchPage() {
             Candidate pool{poolTitle ? `: ${poolTitle}` : ""}
           </h2>
           {pool.error && <p className="text-sm text-red-600">{errorText(pool.error)}</p>}
-          {pool.data && <PoolTable entries={pool.data} onOpen={openPoolEntry} />}
+          {pool.data && (
+            <PoolSection
+              screeningId={poolJobId} entries={pool.data} onOpen={openPoolEntry}
+              onMoreCandidates={() => { setOpen(null); navigate({ to: "/talent-search", search: { job: poolJobId } as never }); }}
+            />
+          )}
         </section>
       )}
 

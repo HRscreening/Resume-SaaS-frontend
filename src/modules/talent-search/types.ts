@@ -173,8 +173,11 @@ export interface PoolEntry {
   must_have_skills: string[];
   photo_url: string | null;
   sources: string[];
+  refreshed_at: string | null;
   score_breakdown?: ScoreBreakdown | null;
 }
+
+export type PoolStatus = PoolEntry["status"];
 
 export interface TalentSettings {
   hide_photos: boolean;

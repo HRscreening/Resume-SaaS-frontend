@@ -1,11 +1,11 @@
-import { Check, X, Minus } from "lucide-react";
 import { formatScore } from "../scoreExplain";
 import { cn } from "@/lib/utils";
 import { sourceLabel } from "../logic";
-import type { SearchResult, SkillVerdict } from "../types";
+import type { SearchResult } from "../types";
 import { FreshnessBadge } from "./FreshnessBadge";
 import { LinkedInIcon } from "./LinkedInIcon";
 import { ProspectAvatar } from "./ProspectAvatar";
+import { SkillMark } from "./SkillMark";
 
 interface ResultsTableProps {
   results: SearchResult[];
@@ -20,12 +20,6 @@ const BAND_STYLE: Record<string, string> = {
   partial: "bg-amber-50 text-amber-700",
   weak: "bg-neutral-100 text-neutral-600",
 };
-
-function SkillMark({ verdict }: { verdict?: SkillVerdict }) {
-  if (verdict?.verdict === "yes") return <Check size={16} className="text-green-600" aria-label="Has skill" />;
-  if (verdict?.verdict === "no") return <X size={16} className="text-red-500" aria-label="Lacks skill" />;
-  return <Minus size={16} className="text-[#C9C6C0]" aria-label="Unknown" />;
-}
 
 export function ResultsTable({ results, mustHaves, onOpen, onVerdict }: ResultsTableProps) {
   return (

@@ -109,12 +109,13 @@ describe("poolEntryToResult carries the drawer extras", () => {
       prospect_id: "p1", full_name: "Asha Rao", headline: null, current_title: null, current_company: null, location: null,
       linkedin_url: null, freshness: "fresh", contact_revealed: false, status: "new", search_id: "s1",
       skill_verdicts: { Go: { verdict: "yes", evidence: "x" } }, must_have_skills: ["Go"], photo_url: "https://x/p.jpg",
-      sources: ["crustdata"], email_masked: "a***@acme.com", phone_masked: "******1234",
+      sources: ["crustdata"], email_masked: "a***@acme.com", phone_masked: "******1234", refreshed_at: "2026-11-20T09:30:00Z",
     });
     expect(r.email_masked).toBe("a***@acme.com");
     expect(r.phone_masked).toBe("******1234");
     expect(r.photo_url).toBe("https://x/p.jpg");
     expect(r.sources).toEqual(["crustdata"]);
+    expect(r.refreshed_at).toBe("2026-11-20T09:30:00Z");
     expect(r.skill_verdicts.Go.verdict).toBe("yes");
   });
 });
