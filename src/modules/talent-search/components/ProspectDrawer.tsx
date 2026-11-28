@@ -2,8 +2,8 @@ import { useState } from "react";
 import { formatScore } from "../scoreExplain";
 import { Check, Minus, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { FIT_LABEL, SWITCH_LABEL, formatMonths, refreshedLabel, sourceLabel } from "../logic";
-import type { SearchResult } from "../types";
+import { FIT_LABEL, SWITCH_LABEL, formatMonths, lastCheckedLabel, sourceLabel } from "../logic";
+import type { Freshness, SearchResult } from "../types";
 import { FreshnessBadge } from "./FreshnessBadge";
 import { LinkedInIcon } from "./LinkedInIcon";
 import { ProspectAvatar } from "./ProspectAvatar";
@@ -23,6 +23,16 @@ interface ProspectDrawerProps {
 function dateRange(start?: string | null, end?: string | null, current?: boolean) {
   const fmt = (d?: string | null) => (d ? d.slice(0, 7) : "");
   return `${fmt(start) || "?"} to ${current || !end ? "now" : fmt(end)}`;
+}
+
+export function FreshnessLine({ freshness, refreshedAt, sources, needsReview }: { freshness: Freshness; refreshedAt: string | null; sources: string[]; needsReview: boolean }) {
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-xs text-[#737373]">
+      <FreshnessBadge freshness={freshness} />
+      <span>{lastCheckedLabel(refreshedAt, sources)}</span>
+      {needsReview && <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">Needs review</span>}
+    </p>
+  );
 }
 
 export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, forgetting, forgetError }: ProspectDrawerProps) {
@@ -48,11 +58,7 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, 
                   <p className="text-sm text-[#3D3D3D]">{result.headline ?? result.current_title}</p>
                   <p className="text-xs text-[#737373]">{result.location}</p>
                   <p className="text-sm font-semibold text-[#0F0F0F]">{FIT_LABEL[result.fit_band]} · {formatScore(result.score)}</p>
-                  <p className="flex flex-wrap items-center gap-2 text-xs text-[#737373]">
-                    <FreshnessBadge freshness={result.freshness} />
-                    <span>{refreshedLabel(result.refreshed_at)}</span>
-                    {result.needs_review && <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">Needs review</span>}
-                  </p>
+                  <FreshnessLine freshness={result.freshness} refreshedAt={result.refreshed_at} sources={result.sources} needsReview={result.needs_review} />
                 </div>
               </div>
             </SheetHeader>
@@ -64,7 +70,7 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, 
 
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold">Contact</h3>
-                <RevealButton key={result.prospect_id} prospectId={result.prospect_id} revealed={result.contact_revealed} />
+                <RevealButton key={result.prospect_id} prospectId={result.prospect_id} revealed={result.contact_revealed} maskedEmail={result.email_masked} maskedPhone={result.phone_masked} />
               </section>
 
               {result.tenure.role_count > 0 && (

@@ -138,6 +138,8 @@ export interface SearchResult {
   freshness: Freshness;
   refreshed_at: string | null;
   contact_revealed: boolean;
+  email_masked?: string | null;
+  phone_masked?: string | null;
   score_breakdown?: ScoreBreakdown | null;
 }
 
@@ -163,7 +165,19 @@ export interface PoolEntry {
   linkedin_url: string | null;
   freshness: Freshness;
   contact_revealed: boolean;
+  email_masked: string | null;
+  phone_masked: string | null;
+  status: "new" | "shortlisted" | "contacted" | "rejected";
+  search_id: string | null;
+  skill_verdicts: Record<string, SkillVerdict>;
+  must_have_skills: string[];
+  photo_url: string | null;
+  sources: string[];
   score_breakdown?: ScoreBreakdown | null;
+}
+
+export interface TalentSettings {
+  hide_photos: boolean;
 }
 
 export interface RevealedContact {

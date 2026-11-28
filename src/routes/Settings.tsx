@@ -10,6 +10,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useUsage } from "@/hooks/useUsage";
 import { cn } from "@/lib/utils";
 import type { SubscriptionPlan } from "@/types";
+import { TalentSearchSettingsPanel } from "@/modules/talent-search/components/TalentSearchSettingsPanel";
 import {AnalyticsEvent, useAnalytics} from "@/analytics";
 
 
@@ -82,7 +83,12 @@ export default function Settings() {
         {/* Content pane */}
         <div className="flex-1 min-w-0">
           {effectiveTab === "general" && <ComingSoon title="General" />}
-          {effectiveTab === "account" && <AccountPanel />}
+          {effectiveTab === "account" && (
+            <>
+              <AccountPanel />
+              <TalentSearchSettingsPanel />
+            </>
+          )}
           {effectiveTab === "privacy" && <ComingSoon title="Privacy" />}
           {effectiveTab === "billing" && !unlimited && <BillingPanel />}
           {effectiveTab === "usage" && <UsagePanel />}

@@ -7,6 +7,7 @@ const entry: PoolEntry = {
   entry_id: "e1", added_at: null, result_id: null, score: null, fit_band: null, summary: null, verdict: null,
   prospect_id: "p1", full_name: "Asha Rao", headline: null, current_title: "Engineer", current_company: "Acme",
   location: "Noida", linkedin_url: null, freshness: "stale", contact_revealed: true,
+  email_masked: null, phone_masked: null, status: "new", search_id: null, skill_verdicts: {}, must_have_skills: [], photo_url: null, sources: [],
 };
 
 describe("PoolTable", () => {

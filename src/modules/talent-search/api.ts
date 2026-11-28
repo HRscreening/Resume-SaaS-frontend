@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request, requestFormData } from "@/lib/api";
 import { shouldPoll } from "./logic";
-import type { Answer, ChatRequest, ChatResponse, Coverage, PoolEntry, RevealedContact, SearchResult, SearchSpec, TalentSearch } from "./types";
+import type { Answer, ChatRequest, ChatResponse, Coverage, PoolEntry, RevealedContact, SearchResult, SearchSpec, TalentSearch, TalentSettings } from "./types";
 
 const BASE = "/api/v1/talent-search";
 const POLL_MS = 3000;
@@ -11,6 +11,7 @@ export const talentSearchKeys = {
   results: (id: string) => ["talent-search", id, "results"] as const,
   sample: (id: string) => ["talent-search", id, "results", "sample"] as const,
   coverage: (id: string) => ["talent-search", id, "coverage"] as const,
+  settings: ["talent-search", "settings"] as const,
   pool: (screeningId: string) => ["talent-search", "pool", screeningId] as const,
 };
 
@@ -152,5 +153,26 @@ export function useDeleteProspect() {
     mutationFn: (prospectId: string) =>
       request<void>(`${BASE}/prospects/${prospectId}`, { method: "DELETE", body: JSON.stringify({ reason: FORGET_REASON }) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["talent-search"] }),
+  });
+}
+
+export function useTalentSettings(enabled = true) {
+  return useQuery({
+    queryKey: talentSearchKeys.settings,
+    queryFn: () => request<TalentSettings>(`${BASE}/settings`),
+    enabled,
+  });
+}
+
+// Photos are stripped by the API, so every cached results and pool response is refetched.
+export function useSetHidePhotos() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (hidePhotos: boolean) =>
+      request<TalentSettings>(`${BASE}/settings`, { method: "PUT", body: JSON.stringify({ hide_photos: hidePhotos }) }),
+    onSuccess: (data) => {
+      qc.setQueryData(talentSearchKeys.settings, data);
+      qc.invalidateQueries({ queryKey: ["talent-search"] });
+    },
   });
 }

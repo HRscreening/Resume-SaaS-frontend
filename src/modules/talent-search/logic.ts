@@ -225,6 +225,23 @@ export function refreshedLabel(iso: string | null | undefined): string {
   return `Refreshed ${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const NO_CONTACT_DATA = "No contact data available";
+
+// "Last checked 12 Nov 2026 via Crustdata"; the date uses UTC parts so it never depends on the runner.
+export function lastCheckedLabel(refreshedAt: string | null | undefined, sources: string[]): string {
+  const date = refreshedAt ? new Date(refreshedAt) : null;
+  if (!date || Number.isNaN(date.getTime())) return "Not checked yet";
+  const when = `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+  const via = sources.length > 0 ? ` via ${sources.map(sourceLabel).join(" + ")}` : "";
+  return `Last checked ${when}${via}`;
+}
+
+// The reveal endpoint answers 404 with this detail when no vendor had data (nothing is charged).
+export function isNoContactData(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404 && error.message === NO_CONTACT_DATA;
+}
+
 // Every reveal failure carries its own copy (404 no data, 402 credits, 409/503 retry),
 // and a client-side refusal such as ReadOnlyError is an Error too.
 export function revealMessage(error: unknown): string {
@@ -236,11 +253,11 @@ export function revealMessage(error: unknown): string {
 export function poolEntryToResult(e: PoolEntry): SearchResult {
   return {
     id: e.result_id ?? e.entry_id, prospect_id: e.prospect_id, rank: 0, score: e.score ?? 0, fit_band: e.fit_band ?? "weak",
-    summary: e.summary, skill_verdicts: {}, verdict: e.verdict ?? "pending", reject_reason: null, full_name: e.full_name,
+    summary: e.summary, skill_verdicts: e.skill_verdicts, verdict: e.verdict ?? "pending", reject_reason: null, full_name: e.full_name,
     headline: e.headline, current_title: e.current_title, current_company: e.current_company, location: e.location,
-    photo_url: null, linkedin_url: e.linkedin_url, sources: [], work_history: [], skills: [], total_years: null,
+    photo_url: e.photo_url, linkedin_url: e.linkedin_url, sources: e.sources, work_history: [], skills: [], total_years: null,
     tenure: { total_months: 0, avg_months: 0, current_months: 0, role_count: 0 }, switch_likelihood: "unknown",
     is_sample: false, needs_review: false, freshness: e.freshness, refreshed_at: null, contact_revealed: e.contact_revealed,
-    score_breakdown: e.score_breakdown ?? null,
+    email_masked: e.email_masked, phone_masked: e.phone_masked, score_breakdown: e.score_breakdown ?? null,
   };
 }

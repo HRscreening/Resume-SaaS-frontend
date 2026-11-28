@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { avatarState, buildAnswers, formatMonths, providerNotice } from "./logic";
+import { ApiError } from "@/lib/api";
+import { avatarState, buildAnswers, formatMonths, isNoContactData, lastCheckedLabel, poolEntryToResult, providerNotice } from "./logic";
 import type { ClarifyingQuestion } from "./types";
 
 describe("avatarState", () => {
@@ -77,5 +78,43 @@ describe("polling across the sample and full run", () => {
     expect(finishedRun("running", "completed")).toBe(true);
     expect(finishedRun("running", "stopped_no_credits")).toBe(true);
     expect(finishedRun("sampled", "sampled")).toBe(false);
+  });
+});
+
+describe("lastCheckedLabel", () => {
+  it("names the date and joins sources", () => {
+    expect(lastCheckedLabel("2026-11-12T10:00:00Z", ["crustdata"])).toBe("Last checked 12 Nov 2026 via Crustdata");
+    expect(lastCheckedLabel("2026-09-05T23:59:00Z", ["crustdata", "apollo"])).toBe("Last checked 5 Sep 2026 via Crustdata + Apollo");
+  });
+  it("omits the via part with no sources and handles missing or invalid dates", () => {
+    expect(lastCheckedLabel("2026-11-12T10:00:00Z", [])).toBe("Last checked 12 Nov 2026");
+    expect(lastCheckedLabel(null, ["apollo"])).toBe("Not checked yet");
+    expect(lastCheckedLabel("nonsense", ["apollo"])).toBe("Not checked yet");
+  });
+});
+
+describe("isNoContactData", () => {
+  it("is true only for the 404 no-data reveal response", () => {
+    expect(isNoContactData(new ApiError(404, "No contact data available"))).toBe(true);
+    expect(isNoContactData(new ApiError(404, "Not found"))).toBe(false);
+    expect(isNoContactData(new ApiError(402, "No contact data available"))).toBe(false);
+    expect(isNoContactData(null)).toBe(false);
+  });
+});
+
+describe("poolEntryToResult carries the drawer extras", () => {
+  it("keeps masked contacts, verdicts, photo and sources", () => {
+    const r = poolEntryToResult({
+      entry_id: "e1", added_at: null, result_id: null, score: 7, fit_band: "good", summary: null, verdict: null,
+      prospect_id: "p1", full_name: "Asha Rao", headline: null, current_title: null, current_company: null, location: null,
+      linkedin_url: null, freshness: "fresh", contact_revealed: false, status: "new", search_id: "s1",
+      skill_verdicts: { Go: { verdict: "yes", evidence: "x" } }, must_have_skills: ["Go"], photo_url: "https://x/p.jpg",
+      sources: ["crustdata"], email_masked: "a***@acme.com", phone_masked: "******1234",
+    });
+    expect(r.email_masked).toBe("a***@acme.com");
+    expect(r.phone_masked).toBe("******1234");
+    expect(r.photo_url).toBe("https://x/p.jpg");
+    expect(r.sources).toEqual(["crustdata"]);
+    expect(r.skill_verdicts.Go.verdict).toBe("yes");
   });
 });
