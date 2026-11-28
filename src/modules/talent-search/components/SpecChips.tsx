@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { X, Star } from "lucide-react";
+import { addItem, removeItem, sampleBlocked, saveBlocked, setYears, yearsInvalid, type ListField } from "../specEdit";
 import type { SearchSpec } from "../types";
 
 interface SpecChipsProps {
@@ -8,30 +9,24 @@ interface SpecChipsProps {
   searching: boolean;
   onSave: (spec: SearchSpec) => void;
   onSearch: (spec: SearchSpec) => void;
+  searchLabel?: string;
 }
-
-type ListField = "must_have_skills" | "nice_to_have_skills" | "title_variants";
 
 function locationLabel(l: SearchSpec["locations"][number]) {
   return [l.city, l.region, l.country].filter(Boolean).join(", ");
 }
 
-export function SpecChips({ spec, saving, searching, onSave, onSearch }: SpecChipsProps) {
+export function SpecChips({ spec, saving, searching, onSave, onSearch, searchLabel = "Preview 10 profiles" }: SpecChipsProps) {
   const [draft, setDraft] = useState<SearchSpec>(spec);
   const [inputs, setInputs] = useState<Record<string, string>>({});
-  const yearsInvalid = draft.min_years != null && draft.max_years != null && draft.min_years > draft.max_years;
-  const canSearch = !yearsInvalid && (draft.must_have_skills.length > 0 || draft.title_variants.length > 0);
+  const badYears = yearsInvalid(draft);
+  const canSearch = !sampleBlocked(draft);
 
-  const removeFrom = (field: ListField, value: string) =>
-    setDraft((d) => ({ ...d, [field]: d[field].filter((v) => v !== value) }));
+  const removeFrom = (field: ListField, value: string) => setDraft((d) => removeItem(d, field, value));
   const addTo = (field: ListField) => {
-    const value = (inputs[field] ?? "").trim();
-    if (!value || draft[field].includes(value)) return;
-    setDraft((d) => ({ ...d, [field]: [...d[field], value] }));
+    setDraft((d) => addItem(d, field, inputs[field] ?? ""));
     setInputs((i) => ({ ...i, [field]: "" }));
   };
-  const setYears = (key: "min_years" | "max_years", raw: string) =>
-    setDraft((d) => ({ ...d, [key]: raw === "" ? null : Math.max(0, Math.min(40, Number(raw))) }));
 
   const listRow = (field: ListField, label: string, starred = false) => (
     <div className="space-y-2">
@@ -72,15 +67,18 @@ export function SpecChips({ spec, saving, searching, onSave, onSearch }: SpecChi
       {listRow("must_have_skills", "Must-have skills", true)}
       {listRow("nice_to_have_skills", "Nice to have")}
       {listRow("title_variants", "Job titles to search")}
+      {listRow("target_companies", "Target companies")}
+      {listRow("signals", "Signals to look for")}
+      {listRow("anti_signals", "Not a match")}
       <div className="flex flex-wrap gap-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-[#737373]">Experience (years)</p>
           <div className="mt-1 flex items-center gap-2 text-sm">
-            <input id="spec-min-years" type="number" min={0} max={40} value={draft.min_years ?? ""} onChange={(e) => setYears("min_years", e.target.value)} className="w-16 rounded-md border border-[#E5E3DF] px-2 py-1" />
+            <input id="spec-min-years" type="number" min={0} max={40} value={draft.min_years ?? ""} onChange={(e) => setDraft((d) => setYears(d, "min_years", e.target.value))} className="w-16 rounded-md border border-[#E5E3DF] px-2 py-1" />
             <span>to</span>
-            <input id="spec-max-years" type="number" min={0} max={40} value={draft.max_years ?? ""} onChange={(e) => setYears("max_years", e.target.value)} className="w-16 rounded-md border border-[#E5E3DF] px-2 py-1" placeholder="any" />
+            <input id="spec-max-years" type="number" min={0} max={40} value={draft.max_years ?? ""} onChange={(e) => setDraft((d) => setYears(d, "max_years", e.target.value))} className="w-16 rounded-md border border-[#E5E3DF] px-2 py-1" placeholder="any" />
           </div>
-          {yearsInvalid && <p className="mt-1 text-xs text-red-600">Minimum years cannot be more than maximum.</p>}
+          {badYears && <p className="mt-1 text-xs text-red-600">Minimum years cannot be more than maximum.</p>}
         </div>
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-[#737373]">Location</p>
@@ -98,9 +96,9 @@ export function SpecChips({ spec, saving, searching, onSave, onSearch }: SpecChi
       </div>
       <div className="flex flex-wrap gap-3 pt-1">
         <button type="button" disabled={!canSearch || searching} onClick={() => onSearch(draft)} className="rounded-lg bg-[#C85A17] text-white text-sm font-medium px-4 py-2 disabled:opacity-40">
-          {searching ? "Starting…" : "Find candidates"}
+          {searching ? "Starting…" : searchLabel}
         </button>
-        <button type="button" disabled={yearsInvalid || saving} onClick={() => onSave(draft)} className="rounded-lg border border-[#D4D4D4] text-sm px-4 py-2 disabled:opacity-40">
+        <button type="button" disabled={saveBlocked(draft) || saving} onClick={() => onSave(draft)} className="rounded-lg border border-[#D4D4D4] text-sm px-4 py-2 disabled:opacity-40">
           {saving ? "Saving…" : "Save changes"}
         </button>
       </div>

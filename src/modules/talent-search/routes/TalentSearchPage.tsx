@@ -2,43 +2,58 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch as useRouteSearch } from "@tanstack/react-router";
 import { ApiError } from "@/lib/api";
-import { JdFileUpload } from "@/components/screening/new-screening/JdFileUpload";
-import { createSearch, talentSearchKeys, useAnswer, useCoverage, useResults, useSearch, useStartSearch, useUpdateSpec, useVerdict } from "../api";
-import { MAX_POLL_MS, finishedRun, providerNotice } from "../logic";
-import type { SearchResult } from "../types";
+import {
+  createSearch, talentSearchKeys, useAnswer, useChat, useCoverage, useResults, useSampleResults, useSearch,
+  useSkipCalibration, useStartSample, useUpdateSpec, useVerdict,
+} from "../api";
+import { MAX_POLL_MS, chatPayload, finishedRun, providerNotice } from "../logic";
+import type { ChatMessage, ClarifyingQuestion, SearchResult } from "../types";
+import { CalibrationList } from "../components/CalibrationList";
 import { CoveragePanel } from "../components/CoveragePanel";
+import { IntakeChat } from "../components/IntakeChat";
 import { ProspectDrawer } from "../components/ProspectDrawer";
 import { QuestionCards } from "../components/QuestionCards";
 import { ResultsTable } from "../components/ResultsTable";
 import { SpecChips } from "../components/SpecChips";
 
 const PROGRESS_STEPS = ["Searching 2 sources", "Removing duplicates", "Ranking the best matches"];
+const FULL_RUN_STATUSES = ["running", "completed", "stopped_no_credits", "done"];
 
 function errorText(e: unknown) {
   if (e instanceof ApiError && e.status === 404) return "Candidate search is not enabled for this account yet.";
   return e instanceof Error ? e.message : "Something went wrong. Please try again.";
 }
 
+function openQuestionOf(status: string | undefined, chat: ChatMessage[]): ClarifyingQuestion | null {
+  if (status !== "questions") return null;
+  return chat[chat.length - 1]?.question ?? null;
+}
+
 export default function TalentSearchPage() {
   const { id } = useRouteSearch({ strict: false }) as { id?: string };
   const navigate = useNavigate();
-  const [jdText, setJdText] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [open, setOpen] = useState<SearchResult | null>(null);
   const [progress, setProgress] = useState(0);
+  const [sentText, setSentText] = useState<string | null>(null);
+  // Task 11: the run bar (screening picker, target count, Start full run) replaces the slot this opens.
+  const [runSlotOpen, setRunSlotOpen] = useState(false);
 
   const [pollUntil, setPollUntil] = useState<number | undefined>(undefined);
   const [pollingStopped, setPollingStopped] = useState(false);
   const search = useSearch(id, pollUntil);
   const s = search.data;
-  const done = s?.status === "done";
-  const results = useResults(id, done);
-  const coverage = useCoverage(id, done && !!s?.test_mode);
+  const sampled = s?.status === "sampled";
+  const fullRun = !!s && FULL_RUN_STATUSES.includes(s.status);
+  const results = useResults(id, fullRun);
+  const sample = useSampleResults(id, sampled);
+  const coverage = useCoverage(id, fullRun && !!s?.test_mode);
+  const chat = useChat(id);
   const answer = useAnswer(id);
   const updateSpec = useUpdateSpec(id);
-  const start = useStartSearch(id);
+  const startSample = useStartSample(id);
+  const skip = useSkipCalibration(id);
   const verdict = useVerdict(id);
 
   const qc = useQueryClient();
@@ -48,7 +63,7 @@ export default function TalentSearchPage() {
       qc.invalidateQueries({ queryKey: talentSearchKeys.results(id) });
       qc.invalidateQueries({ queryKey: talentSearchKeys.coverage(id) });
     }
-    if (s?.status === "searching" && previousStatus.current !== "searching") {
+    if (s?.status === "sampling" && previousStatus.current !== "sampling") {
       setPollUntil(Date.now() + MAX_POLL_MS);
       setPollingStopped(false);
     }
@@ -56,34 +71,53 @@ export default function TalentSearchPage() {
   }, [id, s?.status, qc]);
 
   useEffect(() => {
-    if (!pollUntil || s?.status !== "searching") return;
+    if (!pollUntil || s?.status !== "sampling") return;
     const timer = setTimeout(() => setPollingStopped(true), Math.max(0, pollUntil - Date.now()));
     return () => clearTimeout(timer);
   }, [pollUntil, s?.status]);
 
   useEffect(() => {
-    if (s?.status !== "searching") { setProgress(0); return; }
+    if (s?.status !== "sampling") { setProgress(0); return; }
     const timer = setInterval(() => setProgress((p) => Math.min(p + 1, PROGRESS_STEPS.length - 1)), 4000);
     return () => clearInterval(timer);
   }, [s?.status]);
 
-  const submitJd = async () => {
-    setCreating(true);
-    setCreateError(null);
+  const send = (text: string) => {
+    setSentText(text);
+    chat.mutate(chatPayload(text, !!id), {
+      onSuccess: (data) => {
+        if (!id) navigate({ to: "/talent-search", search: { id: data.search.id } as never });
+      },
+    });
+  };
+
+  const uploadJd = async (file: File) => {
+    setUploading(true);
+    setUploadError(null);
     try {
-      const created = await createSearch({ jdText, file });
+      const created = await createSearch({ file });
       navigate({ to: "/talent-search", search: { id: created.id } as never });
     } catch (e) {
-      setCreateError(errorText(e));
+      setUploadError(errorText(e));
     } finally {
-      setCreating(false);
+      setUploading(false);
     }
   };
 
   const startOver = () => {
-    setJdText(""); setFile(null); setOpen(null);
+    setOpen(null); setRunSlotOpen(false); setSentText(null); chat.reset();
     navigate({ to: "/talent-search", search: {} as never });
   };
+
+  const history: ChatMessage[] = [
+    ...(s?.chat ?? []),
+    ...(chat.isPending && sentText ? [{ role: "user" as const, text: sentText.length > 500 ? "Job description attached" : sentText }] : []),
+  ];
+  const legacyQuestions = s?.status === "questions" && s.chat.length === 0;
+  const inIntake = !id || s?.status === "draft" || s?.status === "questions";
+  const locked = s?.status === "sampling" || s?.status === "running" || s?.status === "searching";
+  const calibrated = !!s && (s.calibration_skipped || s.verdicts_given >= 3);
+  const mutationError = chat.error ?? uploadError ?? updateSpec.error ?? startSample.error ?? skip.error ?? verdict.error;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
@@ -95,53 +129,42 @@ export default function TalentSearchPage() {
         {id && <button type="button" onClick={startOver} className="text-sm underline text-[#5C5C5C]">New search</button>}
       </header>
 
-      {!id && (
-        <section className="space-y-4 rounded-2xl border border-[#E5E3DF] bg-white p-5">
-          <textarea
-            id="jd-text"
-            value={jdText}
-            onChange={(e) => setJdText(e.target.value)}
-            disabled={!!file}
-            rows={7}
-            placeholder="Paste a job description, or type something like: Senior React and Node engineers in Noida, in office, 5+ years"
-            className="w-full rounded-xl border border-[#E5E3DF] p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#C85A17]/30 disabled:bg-[#FAFAF8]"
-          />
-          <JdFileUpload file={file} extractedText={file ? file.name : ""} extracting={false} onSelect={setFile} onRemove={() => setFile(null)} />
-          {createError && <p className="text-sm text-red-600">{createError}</p>}
-          <button
-            type="button"
-            disabled={creating || (!file && jdText.trim().length < 10)}
-            onClick={submitJd}
-            className="rounded-lg bg-[#0F0F0F] px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
-          >
-            {creating ? "Reading the job description…" : "Continue"}
-          </button>
-        </section>
-      )}
-
       {id && search.isLoading && <p className="text-sm text-[#737373]">Loading…</p>}
       {id && search.error && <p className="text-sm text-red-600">{errorText(search.error)}</p>}
 
-      {s?.status === "questions" && (
+      {inIntake && !legacyQuestions && (
+        <IntakeChat
+          messages={history}
+          openQuestion={openQuestionOf(s?.status, s?.chat ?? [])}
+          pending={chat.isPending}
+          error={chat.error ? errorText(chat.error) : uploadError}
+          onSend={send}
+          onUploadJd={id ? undefined : uploadJd}
+          uploading={uploading}
+        />
+      )}
+
+      {legacyQuestions && s && (
         <section className="rounded-2xl border border-[#E5E3DF] bg-white p-5">
           <QuestionCards questions={s.questions} submitting={answer.isPending} onSubmit={(a) => answer.mutate(a)} />
           {answer.error && <p className="mt-3 text-sm text-red-600">{errorText(answer.error)}</p>}
         </section>
       )}
 
-      {s && s.status !== "questions" && (
+      {s?.spec?.role_title && (
         <SpecChips
-          key={`${s.id}-${s.status === "searching" ? "locked" : "edit"}`}
+          key={`${s.id}-${locked ? "locked" : "edit"}-${JSON.stringify(s.spec)}`}
           spec={s.spec}
           saving={updateSpec.isPending}
-          searching={start.isPending || s.status === "searching"}
+          searching={startSample.isPending || locked}
+          searchLabel={sampled ? "Preview again" : "Preview 10 profiles"}
           onSave={(spec) => updateSpec.mutate(spec)}
-          onSearch={(spec) => updateSpec.mutate(spec, { onSuccess: () => start.mutate() })}
+          onSearch={(spec) => updateSpec.mutate(spec, { onSuccess: () => { setRunSlotOpen(false); startSample.mutate(); } })}
         />
       )}
-      {(updateSpec.error || start.error) && <p className="text-sm text-red-600">{errorText(updateSpec.error ?? start.error)}</p>}
+      {mutationError && !chat.error && !uploadError && <p className="text-sm text-red-600">{errorText(mutationError)}</p>}
 
-      {s?.status === "searching" && (
+      {s?.status === "sampling" && (
         <div className="flex items-center gap-3 rounded-2xl border border-[#E5E3DF] bg-white p-5 text-sm">
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#C85A17] border-t-transparent" />
           <span>{pollingStopped ? "This is taking longer than usual. Refresh the page to check again." : `${PROGRESS_STEPS[progress]}…`}</span>
@@ -150,7 +173,34 @@ export default function TalentSearchPage() {
 
       {s?.status === "failed" && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{s.error ?? "The search failed. Please try again."}</p>}
 
-      {done && (
+      {sampled && s && (
+        <>
+          {providerNotice(s.provider_status) && (
+            <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">{providerNotice(s.provider_status)}</p>
+          )}
+          {s.empty_hint && <p className="rounded-xl bg-[#FAFAF8] p-4 text-sm text-[#3D3D3D]">{s.empty_hint}</p>}
+          {sample.data && sample.data.length > 0 && (
+            <CalibrationList
+              results={sample.data}
+              verdictsGiven={s.verdicts_given}
+              skipped={s.calibration_skipped}
+              busy={verdict.isPending || skip.isPending}
+              onVerdict={(r, v, reason) => verdict.mutate({ resultId: r.id, verdict: v, reason })}
+              onOpen={setOpen}
+              onSkip={() => skip.mutate()}
+              onStartRun={() => setRunSlotOpen(true)}
+            />
+          )}
+          {/* Task 11 slot: the RunBar replaces this placeholder once calibration is done. */}
+          {calibrated && runSlotOpen && (
+            <div data-slot="run-bar" className="rounded-2xl border border-dashed border-[#D4D4D4] bg-[#FAFAF8] p-5 text-sm text-[#737373]">
+              Choose the job and how many candidates to find. This step is coming next.
+            </div>
+          )}
+        </>
+      )}
+
+      {fullRun && s && (
         <section className="space-y-4">
           {providerNotice(s.provider_status) && (
             <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">{providerNotice(s.provider_status)}</p>

@@ -61,14 +61,49 @@ export const SWITCH_LABEL: Record<string, string> = {
   unknown: "Not enough history",
 };
 
-// Poll for at most 3 minutes per run; the worker gives up after 6, and a search
-// stuck longer can be restarted (the server treats it as stale after 10).
+// A sample or legacy run is polled for at most 3 minutes (the worker gives up after
+// 6, and a search stuck longer can be restarted). A full run can take much longer and
+// is polled for as long as it is running.
 export const MAX_POLL_MS = 3 * 60 * 1000;
 
+const CAPPED_STATUSES = ["sampling", "searching"];
+const SETTLED_STATUSES = ["sampled", "completed", "stopped_no_credits", "done", "failed"];
+
 export function shouldPoll(status: string | undefined, now: number, pollUntil: number | undefined): boolean {
-  return status === "searching" && (pollUntil === undefined || now < pollUntil);
+  if (status === "running") return true;
+  return !!status && CAPPED_STATUSES.includes(status) && (pollUntil === undefined || now < pollUntil);
 }
 
 export function finishedRun(previous: string | undefined, next: string | undefined): boolean {
-  return previous === "searching" && (next === "done" || next === "failed");
+  return !!previous && !!next && ["sampling", "searching", "running"].includes(previous) && SETTLED_STATUSES.includes(next);
+}
+
+// ---- intake chat ----
+
+const JD_MIN_CHARS = 500;
+const MESSAGE_MAX_CHARS = 4000;
+
+// A long first message is a pasted job description; the server reads it as one and
+// keeps it as the source for later turns.
+export function chatPayload(text: string, hasSearch: boolean): { message: string; jd_text?: string } {
+  const trimmed = text.trim();
+  const asJd = hasSearch ? trimmed.length > MESSAGE_MAX_CHARS : trimmed.length > JD_MIN_CHARS;
+  return asJd ? { message: "", jd_text: trimmed } : { message: trimmed };
+}
+
+// ---- calibration ----
+
+export const MIN_VERDICTS = 3;
+export const REJECT_REASONS = ["Wrong seniority", "Wrong stack", "Wrong location", "Not hands-on", "Other"] as const;
+
+export function canStartRun(verdictsGiven: number, skipped: boolean): boolean {
+  return skipped || verdictsGiven >= MIN_VERDICTS;
+}
+
+export function rejectReady(reason: string | null | undefined): boolean {
+  return !!reason && reason.trim().length > 0;
+}
+
+export function counterLabel(verdictsGiven: number): string {
+  return `${Math.min(verdictsGiven, MIN_VERDICTS)} of ${MIN_VERDICTS} verdicts`;
 }

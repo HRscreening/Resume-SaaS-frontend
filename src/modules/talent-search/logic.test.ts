@@ -65,3 +65,17 @@ describe("search lifecycle helpers", () => {
     expect(shouldPoll("done", 1_000, 5_000)).toBe(false);
   });
 });
+
+describe("polling across the sample and full run", () => {
+  it("polls a running search for as long as it runs, but caps a sample", async () => {
+    const { shouldPoll, finishedRun } = await import("./logic");
+    expect(shouldPoll("running", 9_999_999, 5_000)).toBe(true);
+    expect(shouldPoll("sampling", 1_000, 5_000)).toBe(true);
+    expect(shouldPoll("sampling", 6_000, 5_000)).toBe(false);
+    expect(shouldPoll("sampled", 1_000, 5_000)).toBe(false);
+    expect(finishedRun("sampling", "sampled")).toBe(true);
+    expect(finishedRun("running", "completed")).toBe(true);
+    expect(finishedRun("running", "stopped_no_credits")).toBe(true);
+    expect(finishedRun("sampled", "sampled")).toBe(false);
+  });
+});

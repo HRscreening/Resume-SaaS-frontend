@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { request, requestFormData } from "@/lib/api";
 import { shouldPoll } from "./logic";
-import type { Answer, Coverage, SearchResult, SearchSpec, TalentSearch } from "./types";
+import type { Answer, ChatRequest, ChatResponse, Coverage, SearchResult, SearchSpec, TalentSearch } from "./types";
 
 const BASE = "/api/v1/talent-search";
-const POLL_MS = 2000;
+const POLL_MS = 3000;
 
 export const talentSearchKeys = {
   search: (id: string) => ["talent-search", id] as const,
   results: (id: string) => ["talent-search", id, "results"] as const,
+  sample: (id: string) => ["talent-search", id, "results", "sample"] as const,
   coverage: (id: string) => ["talent-search", id, "coverage"] as const,
 };
 
@@ -30,10 +31,20 @@ export function useSearch(id: string | undefined, pollUntil?: number) {
 
 export function useResults(id: string | undefined, enabled: boolean) {
   return useQuery({
-    queryKey: talentSearchKeys.results(id ?? ""),
+    queryKey: [...talentSearchKeys.results(id ?? ""), "all"],
     queryFn: () => request<SearchResult[]>(`${BASE}/${id}/results`),
     enabled: !!id && enabled,
     staleTime: 0, // a re-run replaces every row, so never serve the previous run
+  });
+}
+
+// The free calibration sample only (is_sample rows).
+export function useSampleResults(id: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: talentSearchKeys.sample(id ?? ""),
+    queryFn: () => request<SearchResult[]>(`${BASE}/${id}/results?sample=true`),
+    enabled: !!id && enabled,
+    staleTime: 0,
   });
 }
 
@@ -66,8 +77,22 @@ export function useUpdateSpec(id: string | undefined) {
   );
 }
 
-export function useStartSearch(id: string | undefined) {
-  return useSearchMutation<void>(id, () => request<TalentSearch>(`${BASE}/${id}/search`, { method: "POST" }));
+export function useStartSample(id: string | undefined) {
+  return useSearchMutation<void>(id, () => request<TalentSearch>(`${BASE}/${id}/sample`, { method: "POST" }));
+}
+
+export function useSkipCalibration(id: string | undefined) {
+  return useSearchMutation<void>(id, () => request<TalentSearch>(`${BASE}/${id}/skip-calibration`, { method: "POST" }));
+}
+
+// The first turn has no search yet; the reply carries the new search, which is seeded into the cache.
+export function useChat(id: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ChatRequest) =>
+      request<ChatResponse>(`${BASE}/chat`, { method: "POST", body: JSON.stringify({ ...body, search_id: id }) }),
+    onSuccess: (data) => qc.setQueryData(talentSearchKeys.search(data.search.id), data.search),
+  });
 }
 
 export function useVerdict(searchId: string | undefined) {
@@ -78,6 +103,10 @@ export function useVerdict(searchId: string | undefined) {
         method: "POST",
         body: JSON.stringify({ verdict: vars.verdict, reason: vars.reason }),
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: talentSearchKeys.results(searchId ?? "") }),
+    // verdicts_given on the search is what unlocks the full run, so it refreshes with the rows.
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: talentSearchKeys.results(searchId ?? "") });
+      qc.invalidateQueries({ queryKey: talentSearchKeys.search(searchId ?? "") });
+    },
   });
 }

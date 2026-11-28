@@ -4,7 +4,7 @@ import { ResultsTable } from "./ResultsTable";
 import type { SearchResult } from "../types";
 
 const row: SearchResult = {
-  id: "r1", rank: 0, score: 86, fit_band: "strong", summary: "React at Acme for 3 years",
+  id: "r1", prospect_id: "p1", is_sample: false, needs_review: false, freshness: "fresh", refreshed_at: null, contact_revealed: false, rank: 0, score: 86, fit_band: "strong", summary: "React at Acme for 3 years",
   skill_verdicts: { React: { verdict: "yes", evidence: "React at Acme" }, Node: { verdict: "unknown", evidence: "" } },
   verdict: "pending", reject_reason: null, full_name: "Asha Rao", headline: "Frontend", current_title: "Senior Frontend Engineer",
   current_company: "Acme", location: "Noida, India", photo_url: null, linkedin_url: "https://www.linkedin.com/in/asha",

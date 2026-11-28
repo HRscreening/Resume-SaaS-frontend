@@ -1,6 +1,7 @@
 // Development only: the talent search screens with sample data, so the layout
 // can be reviewed without provider keys or a backend.
 import { useState } from "react";
+import { CalibrationList } from "../components/CalibrationList";
 import { CoveragePanel } from "../components/CoveragePanel";
 import { ProspectDrawer } from "../components/ProspectDrawer";
 import { QuestionCards } from "../components/QuestionCards";
@@ -12,8 +13,8 @@ const SPEC: SearchSpec = {
   role_title: "Senior Full-stack Engineer", seniority: "Senior", min_years: 5, max_years: 10,
   locations: [{ country: "IN", city: "Noida" }], work_mode: "onsite",
   must_have_skills: ["React", "Node"], nice_to_have_skills: ["TypeScript", "AWS"], skill_synonyms: { React: ["ReactJS"] },
-  title_variants: ["Full Stack Developer", "Software Engineer", "MERN Developer"], target_companies: [],
-  signals: [], anti_signals: [], work_authorization: null, timezone_overlap: null,
+  title_variants: ["Full Stack Developer", "Software Engineer", "MERN Developer"], target_companies: ["Razorpay"],
+  signals: ["open source work"], anti_signals: ["agency only"], work_authorization: null, timezone_overlap: null,
 };
 
 const QUESTIONS: ClarifyingQuestion[] = [
@@ -40,7 +41,7 @@ const COVERAGE: Coverage = {
 
 function result(i: number, name: string | null, photo: string | null, score: number, band: SearchResult["fit_band"], react: "yes" | "no" | "unknown", node: "yes" | "no" | "unknown", sources: string[]): SearchResult {
   return {
-    id: `r${i}`, rank: i, score, fit_band: band, verdict: "pending", reject_reason: null,
+    id: `r${i}`, prospect_id: `p${i}`, is_sample: i < 3, needs_review: false, freshness: "fresh", refreshed_at: null, contact_revealed: false, rank: i, score, fit_band: band, verdict: "pending", reject_reason: null,
     summary: "Six years building React and Node products at B2B SaaS companies, currently a senior engineer.",
     skill_verdicts: { React: { verdict: react, evidence: react === "yes" ? "Led the React rewrite of the dashboard at Acme (2023 to now)" : "" }, Node: { verdict: node, evidence: node === "yes" ? "Built Node.js APIs for billing at Beta Labs" : "" } },
     full_name: name, headline: "Senior Software Engineer | React, Node, AWS", current_title: "Senior Software Engineer",
@@ -74,6 +75,7 @@ export default function TalentSearchPreview() {
         <QuestionCards questions={QUESTIONS} submitting={false} onSubmit={() => {}} />
       </section>
       <SpecChips spec={SPEC} saving={false} searching={false} onSave={() => {}} onSearch={() => {}} />
+      <CalibrationList results={RESULTS.slice(0, 3)} verdictsGiven={2} skipped={false} onVerdict={() => {}} onOpen={setOpen} onSkip={() => {}} onStartRun={() => {}} />
       <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">1 source unavailable: Apollo</p>
       <CoveragePanel coverage={COVERAGE} />
       <ResultsTable results={RESULTS} mustHaves={SPEC.must_have_skills} onOpen={setOpen} onVerdict={() => {}} />

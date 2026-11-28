@@ -46,7 +46,16 @@ export interface SearchSpec {
   timezone_overlap?: { base_tz: string; min_overlap_hours: number } | null;
 }
 
-export type SearchStatus = "draft" | "questions" | "searching" | "done" | "failed";
+// "searching" and "done" only appear on rows created before the sample/run split.
+export type SearchStatus =
+  | "draft" | "questions" | "sampling" | "sampled" | "running"
+  | "completed" | "stopped_no_credits" | "failed" | "searching" | "done";
+
+export interface ChatMessage {
+  role: "user" | "agent";
+  text: string;
+  question?: ClarifyingQuestion;
+}
 
 export interface TalentSearch {
   id: string;
@@ -57,12 +66,36 @@ export interface TalentSearch {
   empty_hint: string | null;
   error: string | null;
   test_mode: boolean;
+  target_count: number;
+  found_count: number;
+  screening_id: string | null;
+  chat: ChatMessage[];
+  calibration_skipped: boolean;
+  verdicts_given: number;
 }
+
+export type ChatReply =
+  | { kind: "question"; question: ClarifyingQuestion; spec?: null; summary?: null }
+  | { kind: "spec"; spec: SearchSpec; summary: string | null; question?: null };
+
+export interface ChatResponse {
+  search: TalentSearch;
+  reply: ChatReply;
+}
+
+export interface ChatRequest {
+  search_id?: string;
+  message: string;
+  jd_text?: string;
+}
+
+export type Freshness = "fresh" | "recent" | "stale" | "unverified";
 
 export type SkillVerdict = { verdict: "yes" | "no" | "unknown"; evidence: string };
 
 export interface SearchResult {
   id: string;
+  prospect_id: string;
   rank: number;
   score: number;
   fit_band: "strong" | "good" | "partial" | "weak";
@@ -84,6 +117,11 @@ export interface SearchResult {
   tenure: { total_months: number; avg_months: number; current_months: number; role_count: number };
   switch_likelihood: "high" | "medium" | "low" | "unknown";
   raw_records?: Record<string, unknown> | null;
+  is_sample: boolean;
+  needs_review: boolean;
+  freshness: Freshness;
+  refreshed_at: string | null;
+  contact_revealed: boolean;
 }
 
 export interface Coverage {
