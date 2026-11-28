@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch as useRouteSearch } from "@tanstack/react-router";
-import { ApiError } from "@/lib/api";
 import { useScreeningsQuery } from "@/modules/screening/hooks/screening/queries/ListScreenings";
 import {
   createSearch, talentSearchKeys, useAnswer, useChat, useCoverage, useDeleteProspect, usePool, useResults, useRunSearch,
   useSampleResults, useSearch, useSkipCalibration, useStartSample, useUpdateSpec, useVerdict,
 } from "../api";
 import {
-  DEFAULT_TARGET, MAX_POLL_MS, SPEC_CHANGED_NOTICE, chatPayload, finishedRun, poolEntryToResult, providerNotice,
+  CAPPED_STATUSES, DEFAULT_TARGET, MAX_POLL_MS, SPEC_CHANGED_NOTICE, STALE_NOTICE, actionErrorText, chatPayload, errorText,
+  finishedRun, isStale, poolEntryToResult, providerNotice, staleAt, verdictsDiscarded,
 } from "../logic";
 import type { ChatMessage, ClarifyingQuestion, JobOption, PoolEntry, SearchResult } from "../types";
 import { CalibrationList } from "../components/CalibrationList";
 import { CoveragePanel } from "../components/CoveragePanel";
 import { IntakeChat } from "../components/IntakeChat";
+import { JobPoolPicker } from "../components/JobPoolPicker";
 import { ProspectDrawer } from "../components/ProspectDrawer";
 import { PoolTable } from "../components/PoolTable";
 import { QuestionCards } from "../components/QuestionCards";
@@ -23,11 +24,6 @@ import { SpecChips } from "../components/SpecChips";
 
 const PROGRESS_STEPS = ["Searching 2 sources", "Removing duplicates", "Ranking the best matches"];
 const FULL_RUN_STATUSES = ["running", "completed", "stopped_no_credits", "done"];
-
-function errorText(e: unknown) {
-  if (e instanceof ApiError && e.status === 404) return "Candidate search is not enabled for this account yet.";
-  return e instanceof Error ? e.message : "Something went wrong. Please try again.";
-}
 
 function openQuestionOf(status: string | undefined, chat: ChatMessage[]): ClarifyingQuestion | null {
   if (status !== "questions") return null;
@@ -43,14 +39,17 @@ export default function TalentSearchPage() {
   const [progress, setProgress] = useState(0);
   const [sentText, setSentText] = useState<string | null>(null);
   const [runSlotOpen, setRunSlotOpen] = useState(false);
-  const [jobChoice, setJobChoice] = useState("");
-  const [target, setTarget] = useState(DEFAULT_TARGET);
-  const [specChanged, setSpecChanged] = useState(false);
+  // null until the user picks: the run bar is prefilled from the search's last run.
+  const [jobChoice, setJobChoice] = useState<string | null>(null);
+  const [targetChoice, setTargetChoice] = useState<number | null>(null);
+  const [landingPoolJob, setLandingPoolJob] = useState("");
+  const [, setStaleTick] = useState(0);
 
   const [pollUntil, setPollUntil] = useState<number | undefined>(undefined);
   const [pollingStopped, setPollingStopped] = useState(false);
   const search = useSearch(id, pollUntil);
   const s = search.data;
+  const stale = isStale(s?.status, s?.updated_at, Date.now());
   const sampled = s?.status === "sampled";
   const fullRun = !!s && FULL_RUN_STATUSES.includes(s.status);
   const results = useResults(id, fullRun);
@@ -66,8 +65,11 @@ export default function TalentSearchPage() {
   const deleteProspect = useDeleteProspect();
   const jobsQuery = useScreeningsQuery({ type: "Active" });
   const jobs: JobOption[] = (jobsQuery.data ?? []).map((j) => ({ id: j.id, title: j.title }));
-  const poolJobId = s?.screening_id ?? "";
-  const pool = usePool(fullRun ? poolJobId : undefined);
+  const runJob = jobChoice ?? s?.screening_id ?? "";
+  const runTarget = targetChoice ?? (s?.target_count || DEFAULT_TARGET);
+  // On a search, the Pool of the job it last filled, whatever its status; on the landing page, the picked job's.
+  const poolJobId = id ? s?.screening_id ?? "" : landingPoolJob;
+  const pool = usePool(poolJobId || undefined);
 
   const qc = useQueryClient();
   const previousStatus = useRef<string | undefined>(undefined);
@@ -77,7 +79,7 @@ export default function TalentSearchPage() {
       qc.invalidateQueries({ queryKey: talentSearchKeys.coverage(id) });
       qc.invalidateQueries({ queryKey: ["talent-search", "pool"] });
     }
-    if (s?.status === "sampling" && previousStatus.current !== "sampling") {
+    if (s?.status && CAPPED_STATUSES.includes(s.status) && previousStatus.current !== s.status) {
       setPollUntil(Date.now() + MAX_POLL_MS);
       setPollingStopped(false);
     }
@@ -85,10 +87,30 @@ export default function TalentSearchPage() {
   }, [id, s?.status, qc]);
 
   useEffect(() => {
-    if (!pollUntil || s?.status !== "sampling") return;
+    if (!pollUntil || !s?.status || !CAPPED_STATUSES.includes(s.status)) return;
     const timer = setTimeout(() => setPollingStopped(true), Math.max(0, pollUntil - Date.now()));
     return () => clearTimeout(timer);
   }, [pollUntil, s?.status]);
+
+  // Polling may have stopped before the search went stale, so re-render at that moment.
+  useEffect(() => {
+    const at = staleAt(s?.status, s?.updated_at);
+    if (at === null || at <= Date.now()) return;
+    const timer = setTimeout(() => setStaleTick((t) => t + 1), at - Date.now());
+    return () => clearTimeout(timer);
+  }, [s?.status, s?.updated_at]);
+
+  // The Pool grows while a run adds people, so it refreshes with every new found_count.
+  const previousFound = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const found = s?.found_count;
+    if (poolJobId && previousFound.current !== undefined && found !== previousFound.current) {
+      qc.invalidateQueries({ queryKey: talentSearchKeys.pool(poolJobId) });
+    }
+    previousFound.current = found;
+  }, [s?.found_count, poolJobId, qc]);
+
+  useEffect(() => { setJobChoice(null); setTargetChoice(null); }, [id]);
 
   useEffect(() => {
     if (s?.status !== "sampling") { setProgress(0); return; }
@@ -100,6 +122,7 @@ export default function TalentSearchPage() {
     setSentText(text);
     chat.mutate(chatPayload(text, !!id), {
       onSuccess: (data) => {
+        setUploadError(null);
         if (!id) navigate({ to: "/talent-search", search: { id: data.search.id } as never });
       },
     });
@@ -124,8 +147,12 @@ export default function TalentSearchPage() {
   const forget = (prospectId: string) =>
     deleteProspect.mutate(prospectId, { onSuccess: () => setOpen(null) });
 
+  const closeDrawer = () => { setOpen(null); deleteProspect.reset(); };
+
+  const startRun = (targetCount: number) => run.mutate({ screeningId: runJob, targetCount });
+
   const startOver = () => {
-    setOpen(null); setRunSlotOpen(false); setSpecChanged(false); setSentText(null); chat.reset();
+    setOpen(null); setRunSlotOpen(false); setSentText(null); setUploadError(null); chat.reset();
     navigate({ to: "/talent-search", search: {} as never });
   };
 
@@ -135,9 +162,21 @@ export default function TalentSearchPage() {
   ];
   const legacyQuestions = s?.status === "questions" && s.chat.length === 0;
   const inIntake = !id || s?.status === "draft" || s?.status === "questions";
-  const locked = s?.status === "sampling" || s?.status === "running" || s?.status === "searching";
+  const inFlight = s?.status === "sampling" || s?.status === "running" || s?.status === "searching";
+  const locked = inFlight && !stale;
+  const staleSample = stale && s?.status !== "running";
   const calibrated = !!s && (s.calibration_skipped || s.verdicts_given >= 3);
-  const mutationError = chat.error ?? uploadError ?? updateSpec.error ?? startSample.error ?? skip.error ?? verdict.error ?? run.error;
+  const discarded = sampled && !!s && verdictsDiscarded(sample.data ?? [], s.verdicts_given, s.calibration_skipped);
+  const sampleRunBar = !!s && calibrated && ((sampled && runSlotOpen) || staleSample);
+  const runBarShown = sampleRunBar || fullRun;
+  // Run errors show in the run bar itself; every other action error shows here, on its own.
+  const actionError = actionErrorText([updateSpec.error, startSample.error, skip.error, verdict.error, runBarShown ? null : run.error]);
+  const runBarProps = {
+    jobs, jobId: runJob, target: runTarget, pending: run.isPending, error: run.error ? errorText(run.error) : null, stale,
+    onJob: setJobChoice, onTarget: setTargetChoice, onStart: startRun,
+  };
+
+  const poolTitle = jobs.find((j) => j.id === poolJobId)?.title;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
@@ -178,14 +217,16 @@ export default function TalentSearchPage() {
           saving={updateSpec.isPending}
           searching={startSample.isPending || locked}
           searchLabel={sampled ? "Preview again" : "Preview 10 profiles"}
-          onSave={(spec) => updateSpec.mutate(spec, { onSuccess: () => { if (sampled) setSpecChanged(true); } })}
-          onSearch={(spec) => updateSpec.mutate(spec, { onSuccess: () => { setRunSlotOpen(false); setSpecChanged(false); startSample.mutate(); } })}
+          onSave={(spec) => updateSpec.mutate(spec)}
+          onSearch={(spec) => updateSpec.mutate(spec, { onSuccess: () => { setRunSlotOpen(false); startSample.mutate(); } })}
         />
       )}
-      {sampled && specChanged && <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">{SPEC_CHANGED_NOTICE}</p>}
-      {mutationError && !chat.error && !uploadError && <p className="text-sm text-red-600">{errorText(mutationError)}</p>}
+      {discarded && <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">{SPEC_CHANGED_NOTICE}</p>}
+      {actionError && <p role="alert" className="text-sm text-red-600">{actionError}</p>}
 
-      {s?.status === "sampling" && (
+      {stale && <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">{STALE_NOTICE}</p>}
+
+      {s && CAPPED_STATUSES.includes(s.status) && !stale && (
         <div className="flex items-center gap-3 rounded-2xl border border-[#E5E3DF] bg-white p-5 text-sm">
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#C85A17] border-t-transparent" />
           <span>{pollingStopped ? "This is taking longer than usual. Refresh the page to check again." : `${PROGRESS_STEPS[progress]}…`}</span>
@@ -212,23 +253,14 @@ export default function TalentSearchPage() {
               onStartRun={() => setRunSlotOpen(true)}
             />
           )}
-          {calibrated && runSlotOpen && !specChanged && (
-            <RunBar
-              jobs={jobs} jobId={jobChoice} target={target} search={s} pending={run.isPending}
-              error={run.error ? errorText(run.error) : null}
-              onJob={setJobChoice} onTarget={setTarget}
-              onStart={() => run.mutate({ screeningId: jobChoice, targetCount: target })}
-            />
-          )}
         </>
       )}
 
+      {sampleRunBar && s && <RunBar key={s.id} {...runBarProps} search={s} />}
+
       {fullRun && s && (
         <section className="space-y-4">
-          <RunBar
-            jobs={jobs} jobId={poolJobId} target={s.target_count} search={s} pending={run.isPending} error={null} locked
-            onJob={() => {}} onTarget={() => {}} onStart={() => {}}
-          />
+          <RunBar key={s.id} {...runBarProps} search={s} />
           {s.test_mode && <CoveragePanel coverage={coverage.data} />}
           {s.empty_hint && <p className="rounded-xl bg-[#FAFAF8] p-4 text-sm text-[#3D3D3D]">{s.empty_hint}</p>}
           {results.data && results.data.length > 0 && (
@@ -245,10 +277,16 @@ export default function TalentSearchPage() {
         </section>
       )}
 
-      {fullRun && poolJobId && (
+      {!id && jobs.length > 0 && (
+        <section className="space-y-3 rounded-2xl border border-[#E5E3DF] bg-white p-5">
+          <JobPoolPicker jobs={jobs} jobId={landingPoolJob} onJob={(job) => { setLandingPoolJob(job); setOpen(null); }} />
+        </section>
+      )}
+
+      {poolJobId && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-[#0F0F0F]">
-            Candidate pool{jobs.find((j) => j.id === poolJobId) ? `: ${jobs.find((j) => j.id === poolJobId)?.title}` : ""}
+            Candidate pool{poolTitle ? `: ${poolTitle}` : ""}
           </h2>
           {pool.error && <p className="text-sm text-red-600">{errorText(pool.error)}</p>}
           {pool.data && <PoolTable entries={pool.data} onOpen={openPoolEntry} />}
@@ -256,7 +294,7 @@ export default function TalentSearchPage() {
       )}
 
       <ProspectDrawer
-        result={open} mustHaves={s?.spec.must_have_skills ?? []} showRaw={!!s?.test_mode} onClose={() => setOpen(null)}
+        result={open} mustHaves={id ? s?.spec.must_have_skills ?? [] : []} showRaw={!!id && !!s?.test_mode} onClose={closeDrawer}
         onForget={forget} forgetting={deleteProspect.isPending}
         forgetError={deleteProspect.error ? errorText(deleteProspect.error) : null}
       />

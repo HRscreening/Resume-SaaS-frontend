@@ -26,7 +26,10 @@ export function useSearch(id: string | undefined, pollUntil?: number) {
     queryKey: talentSearchKeys.search(id ?? ""),
     queryFn: () => request<TalentSearch>(`${BASE}/${id}`),
     enabled: !!id,
-    refetchInterval: (query) => (shouldPoll(query.state.data?.status, Date.now(), pollUntil) ? POLL_MS : false),
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return shouldPoll(data?.status, Date.now(), pollUntil, data?.updated_at) ? POLL_MS : false;
+    },
   });
 }
 
@@ -130,10 +133,12 @@ export function usePool(screeningId: string | undefined) {
   });
 }
 
-// The contact is returned to the caller only; it is never written to the query cache.
+// The contact is returned to the caller only; it is never written to the query cache,
+// and gcTime 0 drops it from the mutation cache as soon as the drawer unmounts.
 export function useReveal() {
   const qc = useQueryClient();
   return useMutation({
+    gcTime: 0,
     mutationFn: (prospectId: string) => request<RevealedContact>(`${BASE}/prospects/${prospectId}/reveal`, { method: "POST" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["talent-search"] }),
   });

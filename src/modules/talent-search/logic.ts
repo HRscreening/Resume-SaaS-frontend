@@ -64,32 +64,70 @@ export const SWITCH_LABEL: Record<string, string> = {
 
 // A sample or legacy run is polled for at most 3 minutes (the worker gives up after
 // 6, and a search stuck longer can be restarted). A full run can take much longer and
-// is polled for as long as it is running.
+// is polled for as long as it is running, until it goes stale.
 export const MAX_POLL_MS = 3 * 60 * 1000;
 
-const CAPPED_STATUSES = ["sampling", "searching"];
+// Mirrors backend service.STALE_SEARCH_AFTER: an in-flight search not updated for this
+// long was lost, and the backend lets it be started again.
+export const STALE_SEARCH_AFTER_MS = 20 * 60 * 1000;
+export const STALE_NOTICE = "This is taking longer than usual. You can start it again.";
+
+export const CAPPED_STATUSES = ["sampling", "searching"];
+const IN_FLIGHT_STATUSES = ["sampling", "searching", "running"];
 const SETTLED_STATUSES = ["sampled", "completed", "stopped_no_credits", "done", "failed"];
 
-export function shouldPoll(status: string | undefined, now: number, pollUntil: number | undefined): boolean {
+export function isStale(status: string | undefined, updatedAt: string | null | undefined, now: number): boolean {
+  if (!status || !IN_FLIGHT_STATUSES.includes(status) || !updatedAt) return false;
+  const updated = Date.parse(updatedAt);
+  return Number.isFinite(updated) && now - updated >= STALE_SEARCH_AFTER_MS;
+}
+
+// When a fresh in-flight search turns stale, so the page can re-render at that moment.
+export function staleAt(status: string | undefined, updatedAt: string | null | undefined): number | null {
+  if (!status || !IN_FLIGHT_STATUSES.includes(status) || !updatedAt) return null;
+  const updated = Date.parse(updatedAt);
+  return Number.isFinite(updated) ? updated + STALE_SEARCH_AFTER_MS : null;
+}
+
+export function shouldPoll(status: string | undefined, now: number, pollUntil: number | undefined, updatedAt?: string | null): boolean {
+  if (isStale(status, updatedAt, now)) return false;
   if (status === "running") return true;
   return !!status && CAPPED_STATUSES.includes(status) && (pollUntil === undefined || now < pollUntil);
 }
 
 export function finishedRun(previous: string | undefined, next: string | undefined): boolean {
-  return !!previous && !!next && ["sampling", "searching", "running"].includes(previous) && SETTLED_STATUSES.includes(next);
+  return !!previous && !!next && IN_FLIGHT_STATUSES.includes(previous) && SETTLED_STATUSES.includes(next);
+}
+
+// ---- errors ----
+
+export const NOT_ENABLED = "Candidate search is not enabled for this account yet.";
+const GENERIC_ERROR = "Something went wrong. Please try again.";
+
+// Only the feature-flag 404 ("Not found") means the account is not enabled; any other
+// 404 carries its own detail, such as "Screening not found".
+export function errorText(e: unknown): string {
+  if (e instanceof ApiError && e.status === 404 && e.message === "Not found") return NOT_ENABLED;
+  return e instanceof Error && e.message ? e.message : GENERIC_ERROR;
+}
+
+export function actionErrorText(errors: unknown[]): string | null {
+  const first = errors.find((e) => e != null);
+  return first == null ? null : errorText(first);
 }
 
 // ---- intake chat ----
 
 const JD_MIN_CHARS = 500;
 const MESSAGE_MAX_CHARS = 4000;
+const JD_MAX_CHARS = 20_000; // the server keeps the first 20,000 characters (route.MAX_JD_CHARS)
 
 // A long first message is a pasted job description; the server reads it as one and
 // keeps it as the source for later turns.
 export function chatPayload(text: string, hasSearch: boolean): { message: string; jd_text?: string } {
   const trimmed = text.trim();
   const asJd = hasSearch ? trimmed.length > MESSAGE_MAX_CHARS : trimmed.length > JD_MIN_CHARS;
-  return asJd ? { message: "", jd_text: trimmed } : { message: trimmed };
+  return asJd ? { message: "", jd_text: trimmed.slice(0, JD_MAX_CHARS) } : { message: trimmed };
 }
 
 // ---- calibration ----
@@ -120,6 +158,15 @@ export function clampTarget(n: number): number {
   return Math.min(MAX_TARGET, Math.max(MIN_TARGET, Math.trunc(n)));
 }
 
+// The field keeps what was typed; it is only clamped on blur or Start, and an empty or
+// non-numeric entry is invalid rather than silently becoming 1.
+export function parseTarget(raw: string): number | null {
+  const text = raw.trim();
+  if (!text) return null;
+  const n = Number(text);
+  return Number.isFinite(n) ? clampTarget(n) : null;
+}
+
 export function runProgressLabel(found: number, target: number): string {
   return `${found} of ${target} added`;
 }
@@ -141,12 +188,27 @@ export function runBarNotices(search: RunSummary): { credits: string | null; deg
   };
 }
 
-export function canPressStart(jobId: string, status: string, pending: boolean): boolean {
-  return !!jobId && !pending && status === "sampled";
+// "done" is the legacy finished state; the backend starts a run from any settled status.
+const STARTABLE_STATUSES = ["sampled", "completed", "stopped_no_credits", "done"];
+const RAN_STATUSES = ["completed", "stopped_no_credits", "done"];
+
+export function canPressStart(jobId: string, status: string, pending: boolean, stale = false): boolean {
+  return !!jobId && !pending && (stale || STARTABLE_STATUSES.includes(status));
+}
+
+export function runButtonLabel(status: string, stale = false): string {
+  return RAN_STATUSES.includes(status) || (status === "running" && stale) ? "Run again" : "Start run";
 }
 
 export const SPEC_CHANGED_NOTICE =
   "Your earlier verdicts no longer count after this change. Press Preview again to review fresh profiles, or skip calibration.";
+
+// The server counts only verdicts given under the current calibration key, so more
+// verdicts on the sample than it counts means an edit made some of them stop counting.
+export function verdictsDiscarded(rows: Array<Pick<SearchResult, "verdict">>, verdictsGiven: number, skipped: boolean): boolean {
+  if (skipped) return false;
+  return rows.filter((r) => r.verdict !== "pending").length > verdictsGiven;
+}
 
 // ---- freshness and reveal ----
 
@@ -163,8 +225,10 @@ export function refreshedLabel(iso: string | null | undefined): string {
   return `Refreshed ${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`;
 }
 
+// Every reveal failure carries its own copy (404 no data, 402 credits, 409/503 retry),
+// and a client-side refusal such as ReadOnlyError is an Error too.
 export function revealMessage(error: unknown): string {
-  if (error instanceof ApiError && error.message) return error.message;
+  if (error instanceof Error && error.message) return error.message;
   return "Could not reveal contact details. Please try again.";
 }
 

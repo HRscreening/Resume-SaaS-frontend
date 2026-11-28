@@ -1,4 +1,5 @@
-import { DEFAULT_TARGET, MAX_TARGET, MIN_TARGET, canPressStart, clampTarget, runBarNotices } from "../logic";
+import { useState } from "react";
+import { DEFAULT_TARGET, MAX_TARGET, MIN_TARGET, canPressStart, parseTarget, runBarNotices, runButtonLabel } from "../logic";
 import type { JobOption, TalentSearch } from "../types";
 
 interface RunBarProps {
@@ -8,17 +9,25 @@ interface RunBarProps {
   search: Pick<TalentSearch, "status" | "found_count" | "target_count" | "provider_status">;
   pending: boolean;
   error: string | null;
-  locked?: boolean;
+  // A run whose worker was lost: it reads as running but may be started again.
+  stale?: boolean;
   onJob: (id: string) => void;
   onTarget: (n: number) => void;
-  onStart: () => void;
+  onStart: (target: number) => void;
 }
 
 export { DEFAULT_TARGET };
 
-export function RunBar({ jobs, jobId, target, search, pending, error, locked, onJob, onTarget, onStart }: RunBarProps) {
+export function RunBar({ jobs, jobId, target, search, pending, error, stale = false, onJob, onTarget, onStart }: RunBarProps) {
+  const [raw, setRaw] = useState(String(target));
   const notices = runBarNotices(search);
-  const running = search.status === "running" || !!locked;
+  const running = search.status === "running" && !stale;
+  const parsed = parseTarget(raw);
+  const commit = () => {
+    if (parsed === null) return;
+    setRaw(String(parsed));
+    onTarget(parsed);
+  };
   return (
     <div data-slot="run-bar" className="space-y-3 rounded-2xl border border-[#E5E3DF] bg-white p-5">
       <div className="flex flex-wrap items-end gap-4">
@@ -32,13 +41,19 @@ export function RunBar({ jobs, jobId, target, search, pending, error, locked, on
         <label className="space-y-1 text-sm">
           <span className="block font-medium">How many</span>
           <input
-            type="number" min={MIN_TARGET} max={MAX_TARGET} value={target} disabled={running}
-            onChange={(e) => onTarget(clampTarget(e.target.valueAsNumber))}
+            type="number" min={MIN_TARGET} max={MAX_TARGET} value={raw} disabled={running}
+            onChange={(e) => setRaw(e.target.value)}
+            onBlur={commit}
             className="h-9 w-24 rounded-md border border-[#E5E3DF] px-2 tabular-nums"
           />
         </label>
-        <button type="button" disabled={!canPressStart(jobId, search.status, pending)} onClick={onStart} className="h-9 rounded-md bg-[#C85A17] px-4 text-sm font-semibold text-white disabled:opacity-40">
-          Start run
+        <button
+          type="button"
+          disabled={running || parsed === null || !canPressStart(jobId, search.status, pending, stale)}
+          onClick={() => { if (parsed !== null) { commit(); onStart(parsed); } }}
+          className="h-9 rounded-md bg-[#C85A17] px-4 text-sm font-semibold text-white disabled:opacity-40"
+        >
+          {runButtonLabel(search.status, stale)}
         </button>
       </div>
       {notices.progress && <p className="text-sm text-[#3D3D3D]">{notices.progress}</p>}

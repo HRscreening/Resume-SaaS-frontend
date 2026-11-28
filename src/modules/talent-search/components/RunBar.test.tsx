@@ -36,3 +36,17 @@ describe("RunBar", () => {
     expect(html).toContain('href="/usage"');
   });
 });
+
+describe("RunBar after a run (finding 2 and 6)", () => {
+  const done = { ...base.search, status: "completed" as const, found_count: 20, target_count: 20 };
+  it("offers Run again, unlocked, once a run completed", () => {
+    const html = renderToStaticMarkup(<RunBar {...base} jobId="j1" search={done} />);
+    expect(html).toMatch(/<button(?![^>]*\sdisabled="")[^>]*>Run again/);
+    expect(html).not.toMatch(/<select[^>]*\sdisabled=""/);
+  });
+  it("stays locked while a run is in progress unless it went stale", () => {
+    const running = { ...base.search, status: "running" as const };
+    expect(renderToStaticMarkup(<RunBar {...base} jobId="j1" search={running} />)).toMatch(/<select[^>]*\sdisabled=""/);
+    expect(renderToStaticMarkup(<RunBar {...base} jobId="j1" search={running} stale />)).toMatch(/<button(?![^>]*\sdisabled="")[^>]*>Run again/);
+  });
+});

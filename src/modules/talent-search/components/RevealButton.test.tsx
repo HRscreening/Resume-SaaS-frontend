@@ -33,3 +33,11 @@ describe("RevealView", () => {
     expect(html).toContain("No contact data available");
   });
 });
+
+describe("RevealView for an already revealed contact", () => {
+  it("offers Show contact without the credits hint", () => {
+    const html = renderToStaticMarkup(<RevealView contact={null} error={null} pending={false} revealed onReveal={() => {}} />);
+    expect(html).toContain("Show contact");
+    expect(html).not.toContain("Uses credits");
+  });
+});

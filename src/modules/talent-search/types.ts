@@ -72,6 +72,7 @@ export interface TalentSearch {
   chat: ChatMessage[];
   calibration_skipped: boolean;
   verdicts_given: number;
+  updated_at?: string | null; // an in-flight search not updated for a while was lost
 }
 
 export type ChatReply =

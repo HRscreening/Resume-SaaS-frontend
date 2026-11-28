@@ -60,7 +60,7 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, 
 
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold">Contact</h3>
-                <RevealButton key={result.prospect_id} prospectId={result.prospect_id} />
+                <RevealButton key={result.prospect_id} prospectId={result.prospect_id} revealed={result.contact_revealed} />
               </section>
 
               {result.tenure.role_count > 0 && (
