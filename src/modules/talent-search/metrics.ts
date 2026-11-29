@@ -62,7 +62,7 @@ export function rangeBounds(days: number, now: Date): { start: string; end: stri
   return { start: new Date(now.getTime() - days * 86_400_000).toISOString(), end: now.toISOString() };
 }
 
-export const PROVIDERS = ["internal", "crustdata", "apollo"] as const;
+export const PROVIDERS = ["internal", "crustdata", "coresignal", "apollo"] as const;
 
 // Placeholder rows may carry over a filter change, never into another search.
 // Results keys are ["talent-search", id, "results", "all", query], so index 1 is the search id.

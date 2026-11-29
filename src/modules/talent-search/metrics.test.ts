@@ -62,6 +62,6 @@ describe("keepForSameSearch", () => {
 
 describe("PROVIDERS", () => {
   it("lists every provider the backend can return, in priority order", () => {
-    expect([...PROVIDERS]).toEqual(["internal", "crustdata", "apollo"]);
+    expect([...PROVIDERS]).toEqual(["internal", "crustdata", "coresignal", "apollo"]);
   });
 });
