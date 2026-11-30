@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { Upload } from "lucide-react";
 import { useScreeningsQuery } from "@/modules/screening/hooks/screening/queries/ListScreenings";
-import { createSearch, useChat, useSearch, useSearches } from "../api";
+import { cacheChatSearch, createSearch, useChat, useSearch, useSearches } from "../api";
 import { legacyTarget, recentTarget } from "../flow";
 import { chatPayload, errorText } from "../logic";
 import { JobPoolPicker } from "../components/JobPoolPicker";
@@ -42,7 +42,11 @@ function StartScreen() {
   const [poolJob, setPoolJob] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const chat = useChat(undefined);
-  const upload = useMutation({ mutationFn: (file: File) => createSearch({ file }) });
+  const qc = useQueryClient();
+  const upload = useMutation({
+    mutationFn: (file: File) => createSearch({ file }),
+    onSuccess: (search) => cacheChatSearch(qc, search),
+  });
   const searches = useSearches();
   const jobsQuery = useScreeningsQuery({ type: "Active" });
   const jobs: JobOption[] = (jobsQuery.data ?? []).map((j) => ({ id: j.id, title: j.title }));

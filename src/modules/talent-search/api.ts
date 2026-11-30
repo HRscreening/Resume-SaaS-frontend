@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { API_BASE, ApiError, getAuthHeader, request, requestFormData } from "@/lib/api";
 import { shouldPoll } from "./logic";
 import { EMPTY_FILTERS, keepForSameSearch, resultQuery, type Metrics, type ResultFilters } from "./metrics";
@@ -17,6 +17,12 @@ export const talentSearchKeys = {
   settings: ["talent-search", "settings"] as const,
   pool: (screeningId: string) => ["talent-search", "pool", screeningId] as const,
 };
+
+// A new or changed search must show in the recent-searches list at once.
+export function cacheChatSearch(qc: Pick<QueryClient, "setQueryData" | "invalidateQueries">, search: TalentSearch) {
+  qc.setQueryData(talentSearchKeys.search(search.id), search);
+  qc.invalidateQueries({ queryKey: talentSearchKeys.list });
+}
 
 export function createSearch(input: { jdText?: string; file?: File | null }): Promise<TalentSearch> {
   const form = new FormData();
@@ -111,7 +117,7 @@ export function useChat(id: string | undefined) {
   return useMutation({
     mutationFn: (body: ChatRequest) =>
       request<ChatResponse>(`${BASE}/chat`, { method: "POST", body: JSON.stringify({ ...body, search_id: id }) }),
-    onSuccess: (data) => qc.setQueryData(talentSearchKeys.search(data.search.id), data.search),
+    onSuccess: (data) => cacheChatSearch(qc, data.search),
   });
 }
 
