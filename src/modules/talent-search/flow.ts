@@ -1,5 +1,5 @@
 import { sourceLabel } from "./logic";
-import type { SearchListItem, SearchStatus, TalentSearch, TemplatedJD } from "./types";
+import type { SearchListItem, SearchSpec, SearchStatus, TalentSearch, TemplatedJD } from "./types";
 
 const STALE_SAMPLING_MS = 20 * 60 * 1000;
 // "done" is the legacy Lite status, "searching" its in-progress twin of "sampling".
@@ -72,4 +72,16 @@ export function orderedSections(structured: TemplatedJD | null): TemplatedJD["se
   return [...structured.sections]
     .filter((s) => (s.description ?? "").trim() !== "" || s.bullets.length > 0)
     .sort((a, b) => a.order - b.order);
+}
+
+/** "City, Region · 3+ years" for the candidates header, skipping what the spec lacks. */
+export function specSummaryLine(spec: Pick<SearchSpec, "locations" | "min_years" | "max_years" | "work_mode">): string {
+  const places = spec.locations
+    .map((l) => [l.city, l.region, l.country].map((p) => (p ?? "").trim()).filter((p) => p !== "")[0] ?? "")
+    .filter((p) => p !== "");
+  const location = places.length > 0 ? places.join(", ") : spec.work_mode === "remote" ? "Remote" : "";
+  const min = spec.min_years ?? null;
+  const max = spec.max_years ?? null;
+  const years = min !== null && max !== null ? `${min} to ${max} years` : min !== null ? `${min}+ years` : max !== null ? `up to ${max} years` : "";
+  return [location, years].filter((p) => p !== "").join(" · ");
 }

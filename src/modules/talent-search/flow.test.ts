@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approveButton, legacyTarget, orderedSections, processingOutcome, processingSteps } from "./flow";
+import { approveButton, legacyTarget, orderedSections, processingOutcome, processingSteps, specSummaryLine } from "./flow";
 import type { TalentSearch, TemplatedJD } from "./types";
 
 function search(over: Partial<TalentSearch> = {}): TalentSearch {
@@ -92,5 +92,24 @@ describe("orderedSections", () => {
     };
     expect(orderedSections(jd).map((s) => s.title)).toEqual(["A", "C"]);
     expect(orderedSections(null)).toEqual([]);
+  });
+});
+
+describe("processingOutcome with a stale running search", () => {
+  const now = new Date("2026-11-30T10:30:00Z");
+  it("sends a running search to candidates even when stale; that page shows the stale notice", () => {
+    expect(processingOutcome(search({ status: "running", updated_at: "2026-11-30T09:00:00Z" }), now)).toBe("ready");
+  });
+  it("fails a preview that has not been updated for 20 minutes, by updated_at", () => {
+    expect(processingOutcome(search({ status: "sampling", updated_at: "2026-11-30T10:09:00Z" }), now)).toBe("failed");
+    expect(processingOutcome(search({ status: "sampling", updated_at: "2026-11-30T10:11:00Z" }), now)).toBe("wait");
+  });
+});
+
+describe("specSummaryLine", () => {
+  it("joins places and years, falling back to remote", () => {
+    expect(specSummaryLine({ locations: [{ city: "Pune" }, { country: "India" }], min_years: 3, max_years: null, work_mode: "any" })).toBe("Pune, India · 3+ years");
+    expect(specSummaryLine({ locations: [], min_years: 2, max_years: 5, work_mode: "remote" })).toBe("Remote · 2 to 5 years");
+    expect(specSummaryLine({ locations: [], min_years: null, max_years: null, work_mode: "any" })).toBe("");
   });
 });
