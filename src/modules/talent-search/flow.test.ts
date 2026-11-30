@@ -11,7 +11,7 @@ function search(over: Partial<TalentSearch> = {}): TalentSearch {
 
 describe("legacyTarget", () => {
   it("sends an approved search with results to candidates", () => {
-    for (const status of ["sampled", "running", "completed", "stopped_no_credits"] as const) {
+    for (const status of ["sampled", "running", "completed", "stopped_no_credits", "done"] as const) {
       expect(legacyTarget(search({ status, jd_approved: true }))).toBe("candidates");
     }
   });
@@ -40,30 +40,38 @@ describe("approveButton", () => {
 });
 
 describe("processingSteps", () => {
-  it("marks an unavailable source and the active step while sampling", () => {
+  it("names only working sources and lists the skipped one", () => {
     const steps = processingSteps(search({ status: "sampling", provider_status: { crustdata: "ok", coresignal: "unavailable" } }));
-    expect(steps.map((s) => s.label)).toEqual(["Reading your JD", "Searching Crustdata and Coresignal", "Ranking candidates"]);
+    expect(steps.map((s) => s.label)).toEqual(["Reading your JD", "Searching Crustdata", "Ranking candidates"]);
     expect(steps.map((s) => s.state)).toEqual(["done", "active", "waiting"]);
+    expect(steps[1].unavailableSources).toEqual(["Coresignal"]);
   });
-  it("shows unavailable when every source is down", () => {
+  it("lists nothing skipped when every source is ok", () => {
+    const steps = processingSteps(search({ status: "sampling", provider_status: { crustdata: "ok", coresignal: "ok" } }));
+    expect(steps[1]).toMatchObject({ label: "Searching Crustdata and Coresignal", unavailableSources: [] });
+  });
+  it("marks the step unavailable only when every source is down", () => {
     const steps = processingSteps(search({ status: "sampling", provider_status: { apollo: "degraded" } }));
-    expect(steps[1].state).toBe("unavailable");
+    expect(steps[1]).toMatchObject({ state: "unavailable", unavailableSources: ["Apollo"] });
   });
-  it("is all done once sampled", () => {
-    const steps = processingSteps(search({ status: "sampled", provider_status: { apollo: "ok" } }));
-    expect(steps.map((s) => s.state)).toEqual(["done", "done", "done"]);
+  it("is all done once sampled, and treats legacy searching as in progress", () => {
+    const done = processingSteps(search({ status: "sampled", provider_status: { apollo: "ok" } }));
+    expect(done.map((s) => s.state)).toEqual(["done", "done", "done"]);
+    const legacy = processingSteps(search({ status: "searching", provider_status: { apollo: "ok" } }));
+    expect(legacy.map((s) => s.state)).toEqual(["done", "active", "waiting"]);
   });
 });
 
 describe("processingOutcome", () => {
   const now = new Date("2026-11-30T10:10:00Z");
   it("is ready once candidates exist", () => {
-    for (const status of ["sampled", "running", "completed", "stopped_no_credits"] as const) {
+    for (const status of ["sampled", "running", "completed", "stopped_no_credits", "done"] as const) {
       expect(processingOutcome(search({ status }), now)).toBe("ready");
     }
   });
   it("fails on failed, or on sampling stale for over 20 minutes", () => {
     expect(processingOutcome(search({ status: "failed" }), now)).toBe("failed");
+    expect(processingOutcome(search({ status: "searching", updated_at: "2026-11-30T09:49:00Z" }), now)).toBe("failed");
     expect(processingOutcome(search({ status: "sampling", updated_at: "2026-11-30T09:49:00Z" }), now)).toBe("failed");
   });
   it("waits on fresh sampling and other states", () => {

@@ -1,11 +1,13 @@
 import { sourceLabel } from "./logic";
-import type { TalentSearch, TemplatedJD } from "./types";
+import type { SearchStatus, TalentSearch, TemplatedJD } from "./types";
 
 const STALE_SAMPLING_MS = 20 * 60 * 1000;
-const WITH_RESULTS = ["sampled", "running", "completed", "stopped_no_credits"];
+// "done" is the legacy Lite status, "searching" its in-progress twin of "sampling".
+const WITH_RESULTS: readonly SearchStatus[] = ["sampled", "running", "completed", "stopped_no_credits", "done"];
+const SAMPLING: readonly SearchStatus[] = ["sampling", "searching"];
 
 export type StepState = "done" | "active" | "waiting" | "unavailable";
-export interface ProcessingStep { label: string; state: StepState }
+export interface ProcessingStep { label: string; state: StepState; unavailableSources?: string[] }
 
 /** Where an old `?id=` link should land: candidates only when approved and past sampling. */
 export function legacyTarget(search: TalentSearch): "jd" | "candidates" {
@@ -24,15 +26,20 @@ export function approveButton(search: TalentSearch): { enabled: boolean; label: 
 }
 
 export function processingSteps(search: TalentSearch): ProcessingStep[] {
-  const sources = Object.keys(search.provider_status);
-  const labels = sources.map(sourceLabel).join(" and ");
-  const allDown = sources.length > 0 && sources.every((s) => search.provider_status[s] !== "ok");
-  const sampling = search.status === "sampling";
+  const entries = Object.entries(search.provider_status);
+  const working = entries.filter(([, state]) => state === "ok").map(([name]) => sourceLabel(name));
+  const skipped = entries.filter(([, state]) => state !== "ok").map(([name]) => sourceLabel(name));
+  const allDown = entries.length > 0 && working.length === 0;
+  const sampling = SAMPLING.includes(search.status);
   const finished = WITH_RESULTS.includes(search.status);
   const searchState: StepState = allDown ? "unavailable" : sampling ? "active" : finished ? "done" : "waiting";
   return [
     { label: "Reading your JD", state: sampling || finished ? "done" : "active" },
-    { label: labels ? `Searching ${labels}` : "Searching", state: searchState },
+    {
+      label: working.length > 0 ? `Searching ${working.join(" and ")}` : "Searching",
+      state: searchState,
+      unavailableSources: skipped,
+    },
     { label: "Ranking candidates", state: finished ? "done" : "waiting" },
   ];
 }
@@ -40,7 +47,7 @@ export function processingSteps(search: TalentSearch): ProcessingStep[] {
 export function processingOutcome(search: TalentSearch, now: Date): "wait" | "ready" | "failed" {
   if (WITH_RESULTS.includes(search.status)) return "ready";
   if (search.status === "failed") return "failed";
-  if (search.status === "sampling" && search.updated_at) {
+  if (SAMPLING.includes(search.status) && search.updated_at) {
     const updated = new Date(search.updated_at).getTime();
     if (!Number.isNaN(updated) && now.getTime() - updated > STALE_SAMPLING_MS) return "failed";
   }
