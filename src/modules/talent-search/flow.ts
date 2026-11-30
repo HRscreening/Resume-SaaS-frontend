@@ -1,5 +1,5 @@
 import { sourceLabel } from "./logic";
-import type { SearchStatus, TalentSearch, TemplatedJD } from "./types";
+import type { SearchListItem, SearchStatus, TalentSearch, TemplatedJD } from "./types";
 
 const STALE_SAMPLING_MS = 20 * 60 * 1000;
 // "done" is the legacy Lite status, "searching" its in-progress twin of "sampling".
@@ -10,8 +10,21 @@ export type StepState = "done" | "active" | "waiting" | "unavailable";
 export interface ProcessingStep { label: string; state: StepState; unavailableSources?: string[] }
 
 /** Where an old `?id=` link should land: candidates only when approved and past sampling. */
-export function legacyTarget(search: TalentSearch): "jd" | "candidates" {
+export function legacyTarget(search: Pick<TalentSearch, "jd_approved" | "status">): "jd" | "candidates" {
   return search.jd_approved && WITH_RESULTS.includes(search.status) ? "candidates" : "jd";
+}
+
+/** Same rule for a row of the recent-searches list. */
+export function recentTarget(item: Pick<SearchListItem, "approved" | "status">): "jd" | "candidates" {
+  return legacyTarget({ jd_approved: item.approved, status: item.status });
+}
+
+/** "Company · Location · Type", skipping the parts that are missing. */
+export function jdHeaderLine(jd: TemplatedJD): string {
+  return [jd.company_name, jd.location, jd.employment_type]
+    .map((part) => (part ?? "").trim())
+    .filter((part) => part !== "")
+    .join(" · ");
 }
 
 export function approveButton(search: TalentSearch): { enabled: boolean; label: string; reason: string | null } {

@@ -55,6 +55,7 @@ export interface ChatMessage {
   role: "user" | "agent";
   text: string;
   question?: ClarifyingQuestion;
+  off_topic?: boolean; // a refusal; the JD and brief were not touched
 }
 
 export interface TalentSearch {

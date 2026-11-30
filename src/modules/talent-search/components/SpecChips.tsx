@@ -8,7 +8,7 @@ interface SpecChipsProps {
   saving: boolean;
   searching: boolean;
   onSave: (spec: SearchSpec) => void;
-  onSearch: (spec: SearchSpec) => void;
+  onSearch?: (spec: SearchSpec) => void; // omit to hide the search button
   searchLabel?: string;
 }
 
@@ -95,9 +95,9 @@ export function SpecChips({ spec, saving, searching, onSave, onSearch, searchLab
         </div>
       </div>
       <div className="flex flex-wrap gap-3 pt-1">
-        <button type="button" disabled={!canSearch || searching} onClick={() => onSearch(draft)} className="rounded-lg bg-[#C85A17] text-white text-sm font-medium px-4 py-2 disabled:opacity-40">
+        {onSearch && <button type="button" disabled={!canSearch || searching} onClick={() => onSearch(draft)} className="rounded-lg bg-[#C85A17] text-white text-sm font-medium px-4 py-2 disabled:opacity-40">
           {searching ? "Starting…" : searchLabel}
-        </button>
+        </button>}
         <button type="button" disabled={saveBlocked(draft) || saving} onClick={() => onSave(draft)} className="rounded-lg border border-[#D4D4D4] text-sm px-4 py-2 disabled:opacity-40">
           {saving ? "Saving…" : "Save changes"}
         </button>
