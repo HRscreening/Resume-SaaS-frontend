@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { request, requestFormData } from "@/lib/api";
+import { API_BASE, ApiError, getAuthHeader, request, requestFormData } from "@/lib/api";
 import { shouldPoll } from "./logic";
 import { EMPTY_FILTERS, keepForSameSearch, resultQuery, type Metrics, type ResultFilters } from "./metrics";
 import { applyInChunks, applyStatus } from "./pool";
-import type { Answer, ChatRequest, ChatResponse, Coverage, PoolEntry, PoolStatus, RevealedContact, SearchResult, SearchSpec, TalentSearch, TalentSettings } from "./types";
+import type { Answer, ChatRequest, ChatResponse, Coverage, PoolEntry, PoolStatus, RevealedContact, SearchListItem, SearchResult, SearchSpec, TalentSearch, TalentSettings } from "./types";
 
 const BASE = "/api/v1/talent-search";
 const POLL_MS = 3000;
 
 export const talentSearchKeys = {
+  list: ["talent-search", "list"] as const,
   search: (id: string) => ["talent-search", id] as const,
   results: (id: string) => ["talent-search", id, "results"] as const,
   sample: (id: string) => ["talent-search", id, "results", "sample"] as const,
@@ -231,4 +232,58 @@ export function useSetHidePhotos() {
       qc.invalidateQueries({ queryKey: ["talent-search"] });
     },
   });
+}
+
+export function useSearches() {
+  return useQuery({
+    queryKey: talentSearchKeys.list,
+    queryFn: () => request<SearchListItem[]>(`${BASE}?limit=20`),
+  });
+}
+
+function useJdMutation<TVars>(id: string, fn: (vars: TVars) => Promise<TalentSearch>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (search) => {
+      qc.setQueryData(talentSearchKeys.search(id), search);
+      qc.invalidateQueries({ queryKey: talentSearchKeys.search(id) });
+      qc.invalidateQueries({ queryKey: talentSearchKeys.list });
+    },
+  });
+}
+
+export function useApprove(id: string) {
+  return useJdMutation<void>(id, () => request<TalentSearch>(`${BASE}/${id}/approve`, { method: "POST" }));
+}
+
+export function useEditJd(id: string) {
+  return useJdMutation(id, (text: string) =>
+    request<TalentSearch>(`${BASE}/${id}/jd`, { method: "PUT", body: JSON.stringify({ text }) }),
+  );
+}
+
+export function useUndoJd(id: string) {
+  return useJdMutation<void>(id, () => request<TalentSearch>(`${BASE}/${id}/jd/undo`, { method: "POST" }));
+}
+
+export function filenameFromDisposition(header: string | null): string {
+  const match = header?.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+  if (!match) return "job-description.pdf";
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+// A plain link cannot carry the bearer token, so the PDF is fetched and handed back as a blob.
+export async function downloadJdPdf(id: string): Promise<{ blob: Blob; filename: string }> {
+  const res = await fetch(`${API_BASE}${BASE}/${id}/jd.pdf`, { headers: await getAuthHeader() });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const detail = typeof (body as { detail?: unknown }).detail === "string" ? (body as { detail: string }).detail : `HTTP ${res.status}`;
+    throw new ApiError(res.status, detail);
+  }
+  return { blob: await res.blob(), filename: filenameFromDisposition(res.headers.get("content-disposition")) };
 }

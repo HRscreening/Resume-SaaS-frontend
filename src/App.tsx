@@ -1,4 +1,7 @@
-import TalentSearchPage from "@/modules/talent-search/routes/TalentSearchPage";
+import TalentStartPage from "@/modules/talent-search/routes/TalentStartPage";
+import JdPage from "@/modules/talent-search/routes/JdPage";
+import ProcessingPage from "@/modules/talent-search/routes/ProcessingPage";
+import CandidatesPage from "@/modules/talent-search/routes/CandidatesPage";
 import QualityPage from "@/modules/talent-search/routes/QualityPage";
 import {
   createRouter,
@@ -349,13 +352,37 @@ const talentSearchRoute = createRoute({
     ...(typeof search.id === "string" ? { id: search.id } : {}),
     ...(typeof search.job === "string" ? { job: search.job } : {}),
   }),
-  component: TalentSearchPage,
+  component: TalentStartPage,
 });
 
 const talentQualityRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: "/talent-search/quality",
   component: QualityPage,
+});
+
+const jobSearchParam = (search: Record<string, unknown>): { job?: string } =>
+  typeof search.job === "string" ? { job: search.job } : {};
+
+const talentJdRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/talent-search/$id",
+  validateSearch: jobSearchParam,
+  component: JdPage,
+});
+
+const talentProcessingRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/talent-search/$id/processing",
+  validateSearch: jobSearchParam,
+  component: ProcessingPage,
+});
+
+const talentCandidatesRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/talent-search/$id/candidates",
+  validateSearch: jobSearchParam,
+  component: CandidatesPage,
 });
 
 const settingsRoute = createRoute({
@@ -471,6 +498,9 @@ const routeTree = rootRoute.addChildren([
     screeningsRoute,
     talentSearchRoute,
     talentQualityRoute,
+    talentJdRoute,
+    talentProcessingRoute,
+    talentCandidatesRoute,
     // candidatesRoute,
     newScreeningRoute,
     screeningDetailRoute,

@@ -73,11 +73,56 @@ export interface TalentSearch {
   calibration_skipped: boolean;
   verdicts_given: number;
   updated_at?: string | null; // an in-flight search not updated for a while was lost
+  jd_text: string | null;
+  jd_source: JdSource | null;
+  jd_structured: TemplatedJD | null;
+  jd_approved: boolean;
+  jd_edited_since_approval: boolean;
+  approval_missing: string[];
+  can_undo: boolean;
+  turns_left: number;
+  jd_writes_left: number;
 }
 
-export type ChatReply =
-  | { kind: "question"; question: ClarifyingQuestion; spec?: null; summary?: null }
-  | { kind: "spec"; spec: SearchSpec; summary: string | null; question?: null };
+export type JdSource = "chat" | "upload" | "pasted";
+
+export interface JdSection {
+  order: number;
+  title: string;
+  description?: string | null;
+  bullets: string[];
+}
+
+// Mirrors backend app/schemas/jd_template.py.
+export interface TemplatedJD {
+  job_title: string;
+  job_summary?: string | null;
+  company_name?: string | null;
+  location?: string | null;
+  employment_type?: string | null;
+  salary?: string | null;
+  work_arrangement?: string | null;
+  department?: string | null;
+  sections: JdSection[];
+}
+
+export interface SearchListItem {
+  id: string;
+  title: string;
+  status: SearchStatus;
+  updated_at: string | null;
+  jd_source: JdSource | null;
+  approved: boolean;
+  found_count: number;
+}
+
+export interface ChatReply {
+  kind: "question" | "draft_jd" | "revise_jd" | "off_topic";
+  question?: ClarifyingQuestion | null;
+  spec?: SearchSpec | null;
+  summary?: string | null;
+  message: string;
+}
 
 export interface ChatResponse {
   search: TalentSearch;
