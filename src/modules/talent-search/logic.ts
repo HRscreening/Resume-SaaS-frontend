@@ -122,11 +122,19 @@ const JD_MIN_CHARS = 500;
 const MESSAGE_MAX_CHARS = 4000;
 const JD_MAX_CHARS = 20_000; // the server keeps the first 20,000 characters (route.MAX_JD_CHARS)
 
-// A long first message is a pasted job description; the server reads it as one and
-// keeps it as the source for later turns.
+export const CHAT_TOO_LONG = "That is too long for the chat. Use Edit text to paste a full JD.";
+
+// On the JD page a long message is refused (the JD there is changed with Edit text), so it never
+// reaches the server as a JD that would be discarded.
+export function chatTooLong(text: string, hasSearch: boolean): boolean {
+  return hasSearch && text.trim().length > MESSAGE_MAX_CHARS;
+}
+
+// A long first message on the start page is a pasted job description; the server reads it as one
+// and keeps it as the source for later turns.
 export function chatPayload(text: string, hasSearch: boolean): { message: string; jd_text?: string } {
   const trimmed = text.trim();
-  const asJd = hasSearch ? trimmed.length > MESSAGE_MAX_CHARS : trimmed.length > JD_MIN_CHARS;
+  const asJd = !hasSearch && trimmed.length > JD_MIN_CHARS;
   return asJd ? { message: "", jd_text: trimmed.slice(0, JD_MAX_CHARS) } : { message: trimmed };
 }
 

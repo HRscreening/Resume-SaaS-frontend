@@ -4,7 +4,7 @@ import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { Upload } from "lucide-react";
 import { useScreeningsQuery } from "@/modules/screening/hooks/screening/queries/ListScreenings";
 import { cacheChatSearch, createSearch, useChat, useSearch, useSearches } from "../api";
-import { legacyTarget, recentTarget } from "../flow";
+import { carryJob, legacyTarget, recentTarget } from "../flow";
 import { chatPayload, errorText } from "../logic";
 import { JobPoolPicker } from "../components/JobPoolPicker";
 import { StartPool } from "../components/StartPool";
@@ -33,13 +33,15 @@ function LegacyRedirect({ id, job }: { id: string; job: string | undefined }) {
 
 export default function TalentStartPage() {
   const { id, job } = route.useSearch();
-  return id ? <LegacyRedirect id={id} job={job} /> : <StartScreen />;
+  return id ? <LegacyRedirect id={id} job={job} /> : <StartScreen key={job ?? ""} job={job} />;
 }
 
-function StartScreen() {
+function StartScreen({ job }: { job: string | undefined }) {
   const navigate = useNavigate();
   const [draft, setDraft] = useState("");
-  const [poolJob, setPoolJob] = useState("");
+  // null until the recruiter picks: the Pool starts on the job the page was opened for (?job=).
+  const [poolChoice, setPoolChoice] = useState<string | null>(null);
+  const poolJob = poolChoice ?? job ?? "";
   const fileRef = useRef<HTMLInputElement>(null);
   const chat = useChat(undefined);
   const qc = useQueryClient();
@@ -52,7 +54,7 @@ function StartScreen() {
   const jobs: JobOption[] = (jobsQuery.data ?? []).map((j) => ({ id: j.id, title: j.title }));
   const busy = chat.isPending || upload.isPending;
   const error = chat.error ?? upload.error;
-  const open = (searchId: string) => navigate({ to: "/talent-search/$id", params: { id: searchId } });
+  const open = (searchId: string) => navigate({ to: "/talent-search/$id", params: { id: searchId }, search: carryJob(job) });
 
   const send = () => {
     const text = draft.trim();
@@ -115,7 +117,7 @@ function StartScreen() {
 
       {jobs.length > 0 && (
         <section className="space-y-3 rounded-2xl border border-[#E5E3DF] bg-white p-5">
-          <JobPoolPicker jobs={jobs} jobId={poolJob} onJob={setPoolJob} />
+          <JobPoolPicker jobs={jobs} jobId={poolJob} onJob={setPoolChoice} />
         </section>
       )}
       {poolJob && <StartPool jobId={poolJob} title={jobs.find((j) => j.id === poolJob)?.title} />}

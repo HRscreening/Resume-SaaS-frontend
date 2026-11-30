@@ -116,15 +116,3 @@ export async function applyInChunks(
   }
   return updated;
 }
-
-export interface LandingPick {
-  param: string | undefined;
-  job: string;
-}
-
-// A pick belongs to the job param it was made under, so a new param (Get more candidates) is never
-// shadowed by an old pick. On a search page the Pool is always that search's job.
-export function landingPoolJobId(v: { searchId: string | undefined; searchJob: string | null; pick: LandingPick | null; jobParam: string | undefined }): string {
-  if (v.searchId) return v.searchJob ?? "";
-  return v.pick && v.pick.param === v.jobParam ? v.pick.job : v.jobParam ?? "";
-}

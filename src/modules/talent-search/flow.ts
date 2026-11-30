@@ -6,6 +6,23 @@ const STALE_SAMPLING_MS = 20 * 60 * 1000;
 const WITH_RESULTS: readonly SearchStatus[] = ["sampled", "running", "completed", "stopped_no_credits", "done"];
 const SAMPLING: readonly SearchStatus[] = ["sampling", "searching"];
 
+const BUSY: readonly SearchStatus[] = ["sampling", "running", "searching"];
+
+/** A search is in flight: the JD page locks every control that would answer 409. */
+export function isSearchBusy(status: SearchStatus): boolean {
+  return BUSY.includes(status);
+}
+
+/** The `?job=` param as a navigation search object, so the job context survives every hop. */
+export function carryJob(job: string | undefined): { job?: string } {
+  return job ? { job } : {};
+}
+
+/** An approved JD with no change since: the recruiter can go straight back to the results. */
+export function showViewCandidates(search: Pick<TalentSearch, "jd_approved" | "jd_edited_since_approval">): boolean {
+  return search.jd_approved && !search.jd_edited_since_approval;
+}
+
 export type StepState = "done" | "active" | "waiting" | "unavailable";
 export interface ProcessingStep { label: string; state: StepState; unavailableSources?: string[] }
 
@@ -31,7 +48,7 @@ export function approveButton(search: TalentSearch): { enabled: boolean; label: 
   const label = search.jd_approved && search.jd_edited_since_approval
     ? "Approve changes and search again"
     : "Approve and search";
-  if (search.status === "running") return { enabled: false, label, reason: "A search is running" };
+  if (isSearchBusy(search.status)) return { enabled: false, label, reason: "A search is running" };
   if (search.approval_missing.length > 0) {
     return { enabled: false, label, reason: `Still needed: ${search.approval_missing.join(", ")}` };
   }

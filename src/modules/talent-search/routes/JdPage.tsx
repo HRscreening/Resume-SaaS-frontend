@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { downloadJdPdf, useApprove, useChat, useEditJd, useSearch, useUndoJd, useUpdateSpec } from "../api";
-import { approveButton } from "../flow";
-import { chatPayload, errorText } from "../logic";
+import { approveButton, carryJob, isSearchBusy, showViewCandidates } from "../flow";
+import { CHAT_TOO_LONG, chatPayload, chatTooLong, errorText } from "../logic";
 import { ChatPanel } from "../components/ChatPanel";
 import { JdDocument } from "../components/JdDocument";
 import { SpecChips } from "../components/SpecChips";
@@ -34,6 +34,7 @@ export default function JdPage() {
   const [draft, setDraft] = useState("");
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [chatNotice, setChatNotice] = useState<string | null>(null);
   const s = search.data;
 
   if (search.isError) {
@@ -47,11 +48,17 @@ export default function JdPage() {
   if (!s) return <div className="p-8 text-sm text-[#737373]">Loading…</div>;
 
   const turnsLeft = s.turns_left <= 0;
-  const running = s.status === "running";
+  const busy = isSearchBusy(s.status);
   const button = approveButton(s);
   const sendChat = async (text: string) => {
+    if (chatTooLong(text, true)) {
+      setChatNotice(CHAT_TOO_LONG);
+      return false; // the text stays in the box so it can be shortened
+    }
+    setChatNotice(null);
     try {
       await chat.mutateAsync(chatPayload(text, true));
+      approve.reset(); // the JD or brief may have changed since the last approve attempt
       return true;
     } catch {
       return false; // chat.error is shown and the typed text stays in the box
@@ -69,13 +76,15 @@ export default function JdPage() {
       setDownloading(false);
     }
   };
-  const onApprove = () =>
+  const onApprove = () => {
+    approve.reset();
     approve.mutate(undefined, {
-      onSuccess: () => navigate({ to: "/talent-search/$id/processing", params: { id }, search: job ? { job } : {} }),
+      onSuccess: () => navigate({ to: "/talent-search/$id/processing", params: { id }, search: carryJob(job) }),
     });
+  };
 
   const docError = downloadError ?? (editJd.error ? errorText(editJd.error) : undefined) ?? (undo.error ? errorText(undo.error) : null);
-  const disabledHint = running ? "A search is running." : turnsLeft ? "You have used all chat messages for this search." : null;
+  const disabledHint = busy ? "A search is running." : turnsLeft ? "You have used all chat messages for this search." : null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
@@ -84,9 +93,9 @@ export default function JdPage() {
           <ChatPanel
             messages={s.chat}
             pending={chat.isPending}
-            disabled={running || turnsLeft}
+            disabled={busy || turnsLeft}
             disabledHint={disabledHint}
-            error={chat.error ? errorText(chat.error) : null}
+            error={chatNotice ?? (chat.error ? errorText(chat.error) : null)}
             onSend={sendChat}
           />
         </div>
@@ -94,17 +103,17 @@ export default function JdPage() {
           <JdDocument
             structured={s.jd_structured}
             canUndo={s.can_undo}
-            busy={chat.isPending || downloading || undo.isPending}
+            busy={busy || chat.isPending || downloading || undo.isPending}
             error={docError ?? null}
             editing={editing}
             draft={draft}
             saving={editJd.isPending}
             onDraft={setDraft}
             onStartEdit={() => { editJd.reset(); setDraft(s.jd_text ?? ""); setEditing(true); }}
-            onSave={() => editJd.mutate(draft, { onSuccess: () => setEditing(false) })}
+            onSave={() => editJd.mutate(draft, { onSuccess: () => { setEditing(false); approve.reset(); } })}
             onCancel={() => { editJd.reset(); setEditing(false); }}
             onDownload={() => void download()}
-            onUndo={() => { setDownloadError(null); undo.mutate(); }}
+            onUndo={() => { setDownloadError(null); undo.mutate(undefined, { onSuccess: () => approve.reset() }); }}
           />
           {s.jd_structured && (
             <section className="space-y-2">
@@ -114,7 +123,8 @@ export default function JdPage() {
                 spec={s.spec}
                 saving={updateSpec.isPending}
                 searching={false}
-                onSave={(spec) => updateSpec.mutate(spec)}
+                locked={busy}
+                onSave={(spec) => updateSpec.mutate(spec, { onSuccess: () => approve.reset() })}
               />
               {updateSpec.error && <p role="alert" className="text-sm text-red-600">{errorText(updateSpec.error)}</p>}
             </section>
@@ -134,6 +144,16 @@ export default function JdPage() {
         >
           {approve.isPending ? "Approving…" : button.label}
         </button>
+        {showViewCandidates(s) && (
+          <Link
+            to="/talent-search/$id/candidates"
+            params={{ id }}
+            search={carryJob(job)}
+            className="mt-2 inline-block text-sm font-medium text-[#C85A17] sm:ml-4 sm:mt-0"
+          >
+            View candidates
+          </Link>
+        )}
       </div>
     </div>
   );

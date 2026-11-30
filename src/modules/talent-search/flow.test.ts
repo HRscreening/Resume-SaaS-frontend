@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approveButton, legacyTarget, orderedSections, processingOutcome, processingSteps, specSummaryLine } from "./flow";
+import { approveButton, carryJob, isSearchBusy, legacyTarget, showViewCandidates, orderedSections, processingOutcome, processingSteps, specSummaryLine } from "./flow";
 import type { TalentSearch, TemplatedJD } from "./types";
 
 function search(over: Partial<TalentSearch> = {}): TalentSearch {
@@ -111,5 +111,42 @@ describe("specSummaryLine", () => {
     expect(specSummaryLine({ locations: [{ city: "Pune" }, { country: "India" }], min_years: 3, max_years: null, work_mode: "any" })).toBe("Pune, India · 3+ years");
     expect(specSummaryLine({ locations: [], min_years: 2, max_years: 5, work_mode: "remote" })).toBe("Remote · 2 to 5 years");
     expect(specSummaryLine({ locations: [], min_years: null, max_years: null, work_mode: "any" })).toBe("");
+  });
+});
+
+describe("isSearchBusy (I4)", () => {
+  it("is busy while sampling, searching or running, and only then", () => {
+    for (const status of ["sampling", "searching", "running"] as const) expect(isSearchBusy(status)).toBe(true);
+    for (const status of ["draft", "questions", "sampled", "completed", "failed", "done", "stopped_no_credits"] as const) {
+      expect(isSearchBusy(status)).toBe(false);
+    }
+  });
+  it("disables approve with the running reason for every busy status", () => {
+    for (const status of ["sampling", "searching", "running"] as const) {
+      expect(approveButton(search({ status }))).toMatchObject({ enabled: false, reason: "A search is running" });
+    }
+  });
+});
+
+describe("approveButton with a missing JD (I3)", () => {
+  it("lists the job description first in Still needed", () => {
+    const b = approveButton(search({ approval_missing: ["a job description", "a role title"] }));
+    expect(b).toMatchObject({ enabled: false, reason: "Still needed: a job description, a role title" });
+  });
+});
+
+describe("showViewCandidates (M5)", () => {
+  it("shows only when approved and not edited since approval", () => {
+    expect(showViewCandidates(search({ jd_approved: true, jd_edited_since_approval: false }))).toBe(true);
+    expect(showViewCandidates(search({ jd_approved: true, jd_edited_since_approval: true }))).toBe(false);
+    expect(showViewCandidates(search({ jd_approved: false }))).toBe(false);
+  });
+});
+
+describe("carryJob (I6)", () => {
+  it("keeps the job param in a navigation search object and drops an empty one", () => {
+    expect(carryJob("j1")).toEqual({ job: "j1" });
+    expect(carryJob(undefined)).toEqual({});
+    expect(carryJob("")).toEqual({});
   });
 });

@@ -7,6 +7,7 @@ interface SpecChipsProps {
   spec: SearchSpec;
   saving: boolean;
   searching: boolean;
+  locked?: boolean; // a search is in flight: the brief cannot be saved
   onSave: (spec: SearchSpec) => void;
   onSearch?: (spec: SearchSpec) => void; // omit to hide the search button
   searchLabel?: string;
@@ -16,7 +17,7 @@ function locationLabel(l: SearchSpec["locations"][number]) {
   return [l.city, l.region, l.country].filter(Boolean).join(", ");
 }
 
-export function SpecChips({ spec, saving, searching, onSave, onSearch, searchLabel = "Preview 10 profiles" }: SpecChipsProps) {
+export function SpecChips({ spec, saving, searching, locked = false, onSave, onSearch, searchLabel = "Preview 10 profiles" }: SpecChipsProps) {
   const [draft, setDraft] = useState<SearchSpec>(spec);
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const badYears = yearsInvalid(draft);
@@ -98,7 +99,7 @@ export function SpecChips({ spec, saving, searching, onSave, onSearch, searchLab
         {onSearch && <button type="button" disabled={!canSearch || searching} onClick={() => onSearch(draft)} className="rounded-lg bg-[#C85A17] text-white text-sm font-medium px-4 py-2 disabled:opacity-40">
           {searching ? "Starting…" : searchLabel}
         </button>}
-        <button type="button" disabled={saveBlocked(draft) || saving} onClick={() => onSave(draft)} className="rounded-lg border border-[#D4D4D4] text-sm px-4 py-2 disabled:opacity-40">
+        <button type="button" disabled={saveBlocked(draft) || saving || locked} onClick={() => onSave(draft)} className="rounded-lg border border-[#D4D4D4] text-sm px-4 py-2 disabled:opacity-40">
           {saving ? "Saving…" : "Save changes"}
         </button>
       </div>
