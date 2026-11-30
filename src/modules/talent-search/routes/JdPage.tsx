@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { downloadJdPdf, useApprove, useChat, useEditJd, useSearch, useUndoJd, useUpdateSpec } from "../api";
-import { approveButton, carryJob, isSearchBusy, showViewCandidates } from "../flow";
-import { CHAT_TOO_LONG, chatPayload, chatTooLong, errorText } from "../logic";
+import { approveButton, carryJob, isSearchLocked, showViewCandidates } from "../flow";
+import { staleAt, CHAT_TOO_LONG, chatPayload, chatTooLong, errorText } from "../logic";
 import { ChatPanel } from "../components/ChatPanel";
 import { JdDocument } from "../components/JdDocument";
 import { SpecChips } from "../components/SpecChips";
@@ -35,7 +35,16 @@ export default function JdPage() {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [chatNotice, setChatNotice] = useState<string | null>(null);
+  const [, setStaleTick] = useState(0);
   const s = search.data;
+
+  // Re-render when a fresh in-flight search turns stale, so the lock lifts by itself.
+  useEffect(() => {
+    const at = staleAt(s?.status, s?.updated_at);
+    if (at === null || at <= Date.now()) return;
+    const timer = setTimeout(() => setStaleTick((t) => t + 1), at - Date.now());
+    return () => clearTimeout(timer);
+  }, [s?.status, s?.updated_at]);
 
   if (search.isError) {
     return (
@@ -48,7 +57,7 @@ export default function JdPage() {
   if (!s) return <div className="p-8 text-sm text-[#737373]">Loading…</div>;
 
   const turnsLeft = s.turns_left <= 0;
-  const busy = isSearchBusy(s.status);
+  const busy = isSearchLocked(s, Date.now());
   const button = approveButton(s);
   const sendChat = async (text: string) => {
     if (chatTooLong(text, true)) {

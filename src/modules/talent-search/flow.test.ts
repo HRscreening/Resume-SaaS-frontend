@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approveButton, carryJob, isSearchBusy, legacyTarget, showViewCandidates, orderedSections, processingOutcome, processingSteps, specSummaryLine } from "./flow";
+import { approveButton, carryJob, isSearchBusy, isSearchLocked, legacyTarget, showViewCandidates, orderedSections, processingOutcome, processingSteps, specSummaryLine } from "./flow";
 import type { TalentSearch, TemplatedJD } from "./types";
 
 function search(over: Partial<TalentSearch> = {}): TalentSearch {
@@ -31,7 +31,7 @@ describe("approveButton", () => {
     expect(b.enabled).toBe(true);
   });
   it("is disabled while a search runs", () => {
-    expect(approveButton(search({ status: "running" }))).toMatchObject({ enabled: false, reason: "A search is running" });
+    expect(approveButton(search({ status: "running" }), FRESH)).toMatchObject({ enabled: false, reason: "A search is running" });
   });
   it("is disabled with the missing items", () => {
     const b = approveButton(search({ approval_missing: ["a role title", "a location or remote work"] }));
@@ -114,6 +114,26 @@ describe("specSummaryLine", () => {
   });
 });
 
+const FRESH = Date.parse("2026-11-30T10:05:00Z");
+const LATER = Date.parse("2026-11-30T10:25:00Z");
+
+describe("isSearchLocked (N1)", () => {
+  it("locks a fresh sampling search", () => {
+    expect(isSearchLocked(search({ status: "sampling" }), FRESH)).toBe(true);
+  });
+  it("does not lock a stale sampling or running search, which the backend lets start again", () => {
+    expect(isSearchLocked(search({ status: "sampling" }), LATER)).toBe(false);
+    expect(isSearchLocked(search({ status: "running" }), LATER)).toBe(false);
+  });
+  it("never locks a settled search", () => {
+    expect(isSearchLocked(search({ status: "sampled" }), FRESH)).toBe(false);
+  });
+  it("lets approve through when stale", () => {
+    expect(approveButton(search({ status: "running" }), LATER).enabled).toBe(true);
+    expect(approveButton(search({ status: "running" }), FRESH).enabled).toBe(false);
+  });
+});
+
 describe("isSearchBusy (I4)", () => {
   it("is busy while sampling, searching or running, and only then", () => {
     for (const status of ["sampling", "searching", "running"] as const) expect(isSearchBusy(status)).toBe(true);
@@ -123,7 +143,7 @@ describe("isSearchBusy (I4)", () => {
   });
   it("disables approve with the running reason for every busy status", () => {
     for (const status of ["sampling", "searching", "running"] as const) {
-      expect(approveButton(search({ status }))).toMatchObject({ enabled: false, reason: "A search is running" });
+      expect(approveButton(search({ status }), FRESH)).toMatchObject({ enabled: false, reason: "A search is running" });
     }
   });
 });

@@ -1,4 +1,4 @@
-import { sourceLabel } from "./logic";
+import { isStale, sourceLabel } from "./logic";
 import type { SearchListItem, SearchSpec, SearchStatus, TalentSearch, TemplatedJD } from "./types";
 
 const STALE_SAMPLING_MS = 20 * 60 * 1000;
@@ -11,6 +11,11 @@ const BUSY: readonly SearchStatus[] = ["sampling", "running", "searching"];
 /** A search is in flight: the JD page locks every control that would answer 409. */
 export function isSearchBusy(status: SearchStatus): boolean {
   return BUSY.includes(status);
+}
+
+/** In flight and not lost: a search stale for 20 minutes is startable again, as on the backend. */
+export function isSearchLocked(search: Pick<TalentSearch, "status" | "updated_at">, now: number): boolean {
+  return isSearchBusy(search.status) && !isStale(search.status, search.updated_at, now);
 }
 
 /** The `?job=` param as a navigation search object, so the job context survives every hop. */
@@ -44,11 +49,11 @@ export function jdHeaderLine(jd: TemplatedJD): string {
     .join(" · ");
 }
 
-export function approveButton(search: TalentSearch): { enabled: boolean; label: string; reason: string | null } {
+export function approveButton(search: TalentSearch, now: number = Date.now()): { enabled: boolean; label: string; reason: string | null } {
   const label = search.jd_approved && search.jd_edited_since_approval
     ? "Approve changes and search again"
     : "Approve and search";
-  if (isSearchBusy(search.status)) return { enabled: false, label, reason: "A search is running" };
+  if (isSearchLocked(search, now)) return { enabled: false, label, reason: "A search is running" };
   if (search.approval_missing.length > 0) {
     return { enabled: false, label, reason: `Still needed: ${search.approval_missing.join(", ")}` };
   }
