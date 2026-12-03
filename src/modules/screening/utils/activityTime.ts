@@ -1,4 +1,5 @@
 import type { ActivityTimeFilter, ActivityType } from "@/modules/screening/types/searchSchema";
+import { isAfter, subMonths, subYears } from "date-fns";
 
 export const ACTIVITY_PRESETS = [
   "today",
@@ -145,14 +146,18 @@ export function resolveRelativeActivityTime(
   activityType: ActivityType,
   now = new Date(),
 ): ActivityTimeFilter {
-  const min = new Date(now);
+  const elapsedMilliseconds = {
+    minutes: 60 * 1000,
+    hours: 60 * 60 * 1000,
+    days: 24 * 60 * 60 * 1000,
+    weeks: 7 * 24 * 60 * 60 * 1000,
+  } as const;
 
-  if (unit === "minutes") min.setMinutes(min.getMinutes() - amount);
-  if (unit === "hours") min.setHours(min.getHours() - amount);
-  if (unit === "days") min.setDate(min.getDate() - amount);
-  if (unit === "weeks") min.setDate(min.getDate() - amount * 7);
-  if (unit === "months") min.setMonth(min.getMonth() - amount);
-  if (unit === "years") min.setFullYear(min.getFullYear() - amount);
+  const min = unit === "months"
+    ? subMonths(now, amount)
+    : unit === "years"
+      ? subYears(now, amount)
+      : new Date(now.getTime() - amount * elapsedMilliseconds[unit]);
 
   return {
     activity_type: activityType,
@@ -167,6 +172,14 @@ export function localDateTimeToIso(value: string): string | null {
   // then converts that exact instant to UTC for the API.
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+export function isPastOrPresentLocalDateTime(
+  value: string,
+  now = new Date(),
+): boolean {
+  const iso = localDateTimeToIso(value);
+  return Boolean(iso && !isAfter(new Date(iso), now));
 }
 
 export function normalizeActivityTimeForApi(

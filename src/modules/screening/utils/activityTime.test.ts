@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  isPastOrPresentLocalDateTime,
   localDateTimeToIso,
   normalizeActivityTimeForApi,
   parseTimestampInput,
   resolveActivityPreset,
+  resolveRelativeActivityTime,
   resolveTimestampWindow,
 } from "./activityTime";
 
@@ -73,6 +75,35 @@ describe("activity time ranges", () => {
       time_min: new Date(2026, 11, 3, 10, 15).toISOString(),
     });
     expect(normalized?.time_min).toMatch(/Z$/);
+  });
+
+  it("uses exact elapsed durations for relative minutes, hours, days, and weeks", () => {
+    const now = new Date("2026-03-08T07:30:00.000Z");
+
+    expect(resolveRelativeActivityTime(1, "hours", "parsed", now).time_min)
+      .toBe("2026-03-08T06:30:00.000Z");
+    expect(resolveRelativeActivityTime(1, "days", "parsed", now).time_min)
+      .toBe("2026-03-07T07:30:00.000Z");
+    expect(resolveRelativeActivityTime(2, "weeks", "parsed", now).time_min)
+      .toBe("2026-02-22T07:30:00.000Z");
+  });
+
+  it("clamps relative months and years at calendar boundaries", () => {
+    expect(
+      resolveRelativeActivityTime(1, "months", "parsed", new Date("2026-03-31T12:00:00.000Z")).time_min,
+    ).toBe("2026-02-28T12:00:00.000Z");
+    expect(
+      resolveRelativeActivityTime(1, "years", "parsed", new Date("2024-02-29T12:00:00.000Z")).time_min,
+    ).toBe("2023-02-28T12:00:00.000Z");
+  });
+
+  it("rejects future custom starts and accepts past or present starts", () => {
+    const now = new Date(2026, 11, 3, 12, 0);
+
+    expect(isPastOrPresentLocalDateTime("2026-12-03T11:59", now)).toBe(true);
+    expect(isPastOrPresentLocalDateTime("2026-12-03T12:00", now)).toBe(true);
+    expect(isPastOrPresentLocalDateTime("2026-12-03T12:01", now)).toBe(false);
+    expect(isPastOrPresentLocalDateTime("", now)).toBe(false);
   });
 });
 

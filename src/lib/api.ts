@@ -599,6 +599,31 @@ export async function downloadScorecard(
   return { blob: await res.blob(), filename };
 }
 
+export async function downloadVoiceScorecard(
+  screeningId: string,
+  resumeId: string,
+): Promise<{ blob: Blob; filename: string | null }> {
+  const authHeaders = await getAuthHeader();
+  const res = await fetch(
+    `${API_BASE}/api/v1/screenings/${encodeURIComponent(screeningId)}/voice/candidates/${encodeURIComponent(resumeId)}/scorecard/download`,
+    {
+      method: "GET",
+      headers: authHeaders,
+    },
+  );
+
+  if (!res.ok) {
+    if (res.status === 401) clearSessionHint();
+    const body = await res.json().catch(() => ({}));
+    throw toApiError(body, res.status);
+  }
+
+  const disposition = res.headers.get("Content-Disposition");
+  const match = disposition?.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+  const filename = match ? decodeURIComponent(match[1].trim()) : null;
+  return { blob: await res.blob(), filename };
+}
+
 export async function deleteScreening(id: string): Promise<void> {
   return request<void>(`/api/screenings/${id}`, { method: "DELETE" });
 }

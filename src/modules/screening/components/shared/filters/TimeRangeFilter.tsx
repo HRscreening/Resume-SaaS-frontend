@@ -1,16 +1,20 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, Check, ChevronDown, ChevronLeft, Minus, Plus } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, ChevronLeft, Clock3, Minus, Plus } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/input";
 import type { ActivityTimeFilter, ActivityType } from "@/modules/screening/types/searchSchema";
 import {
   ACTIVITY_PRESETS,
   ACTIVITY_PRESET_LABELS,
+  isPastOrPresentLocalDateTime,
   localDateTimeToIso,
   parseTimestampInput,
   resolveActivityPreset,
@@ -94,8 +98,8 @@ export function TimeRangeFilter({
     const start = localDateTimeToIso(customStart);
     const end = localDateTimeToIso(customEnd);
 
-    if (customMode === "from-date" && start) {
-      onChange({ activity_type: activityType, time_min: start, time_max: new Date().toISOString() });
+    if (customMode === "from-date" && start && isPastOrPresentLocalDateTime(customStart)) {
+      onChange({ activity_type: activityType, time_min: start });
       setTimeLabel("From custom date");
       closeMenu();
     }
@@ -127,7 +131,7 @@ export function TimeRangeFilter({
     ? Boolean(startIso && endIso && startIso < endIso)
     : customMode === "timestamp"
       ? Boolean(parseTimestampInput(timestampInput))
-      : Boolean(startIso);
+      : isPastOrPresentLocalDateTime(customStart);
 
   return (
     <div className="flex items-center gap-1.5">
@@ -151,7 +155,7 @@ export function TimeRangeFilter({
         <DropdownMenuContent
           align="start"
           sideOffset={6}
-          className="max-h-[calc(100vh-5rem)] w-72 overflow-y-auto rounded-xl border border-[#E5E5E5] bg-white p-1.5 shadow-lg"
+          className="max-h-[calc(100vh-5rem)] w-[calc(100vw-1rem)] max-w-lg overflow-y-auto rounded-xl border border-[#E5E5E5] bg-white p-2 shadow-lg sm:w-[32rem]"
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
           {activityTypes.length > 1 && (
@@ -182,30 +186,39 @@ export function TimeRangeFilter({
 
           {customMode ? (
             <div className="p-2" onPointerDown={(event) => event.stopPropagation()}>
-              {customMode !== "timestamp" && (
-                <button
+              <div className="mb-4 flex items-center gap-2">
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Back to time presets"
                   onClick={() => setCustomMode(null)}
-                  className="mb-3 flex items-center gap-1 text-xs font-medium text-[#737373] hover:text-[#262626]"
+                  className="-ml-1 text-[#737373]"
                 >
-                  <ChevronLeft size={14} /> Back
-                </button>
-              )}
-              <p className="mb-3 text-sm font-medium text-[#262626]">
-                {customMode === "from-date" && "From custom date until now"}
-                {customMode === "fixed-range" && "Custom fixed date range"}
-                {customMode === "timestamp" && "Jump to timestamp"}
-              </p>
+                  <ChevronLeft />
+                </Button>
+                <div>
+                  <p className="text-sm font-semibold text-[#262626]">
+                    {customMode === "from-date" && "From custom date until now"}
+                    {customMode === "fixed-range" && "Custom fixed date range"}
+                    {customMode === "timestamp" && "Jump to timestamp"}
+                  </p>
+                  <p className="text-xs text-[#737373]">Times use your local timezone</p>
+                </div>
+              </div>
               {customMode === "timestamp" ? (
                 <>
-                  <input
-                    type="text"
-                    aria-label="ISO or Unix timestamp"
-                    placeholder="e.g. 2026-12-02T18:24:34Z, 1796235874"
-                    value={timestampInput}
-                    onChange={(event) => setTimestampInput(event.target.value)}
-                    className="h-9 w-full rounded-md border border-[#D4D4D4] px-2 text-sm text-[#262626] outline-none placeholder:text-[#A3A3A3] focus:border-[#A3A3A3]"
-                  />
+                  <div className="relative">
+                    <Clock3 className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-[#A3A3A3]" />
+                    <Input
+                      type="text"
+                      aria-label="ISO or Unix timestamp"
+                      placeholder="e.g. 2026-12-02T18:24:34Z, 1796235874"
+                      value={timestampInput}
+                      onChange={(event) => setTimestampInput(event.target.value)}
+                      className="h-9 pl-9 text-sm"
+                    />
+                  </div>
                   <div className="mt-3 flex items-center gap-2 text-xs text-[#262626]">
                     <span className="font-medium">Window:</span>
                     <select
@@ -231,73 +244,63 @@ export function TimeRangeFilter({
                   </div>
                 </>
               ) : (
-                <label className="block text-xs text-[#737373]">
-                  {customMode === "fixed-range" ? "Start (inclusive)" : "Local date and time"}
-                  <input
-                    type="datetime-local"
-                    value={customStart}
-                    onChange={(event) => setCustomStart(event.target.value)}
-                    className="mt-1 h-9 w-full rounded-md border border-[#D4D4D4] px-2 text-sm text-[#262626] outline-none focus:border-[#A3A3A3]"
-                  />
-                </label>
-              )}
-              {customMode === "fixed-range" && (
-                <label className="mt-3 block text-xs text-[#737373]">
-                  End (exclusive)
-                  <input
-                    type="datetime-local"
-                    value={customEnd}
-                    onChange={(event) => setCustomEnd(event.target.value)}
-                    className="mt-1 h-9 w-full rounded-md border border-[#D4D4D4] px-2 text-sm text-[#262626] outline-none focus:border-[#A3A3A3]"
-                  />
-                </label>
-              )}
-              {customMode === "timestamp" ? (
-                <div className="mt-4 flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setCustomMode(null)}
-                    className="flex h-8 items-center gap-1 rounded-md border border-[#D4D4D4] px-2.5 text-xs font-medium text-[#404040] hover:bg-[#F5F5F5]"
-                  >
-                    <ChevronLeft size={14} /> Back
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!customIsValid}
-                    onClick={applyCustomRange}
-                    className="h-8 rounded-md border border-[#E4A853] px-3 text-xs font-medium text-[#737373] hover:bg-[#FFF8EE] disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Apply
-                  </button>
+                <div className={customMode === "fixed-range" ? "grid gap-3 sm:grid-cols-2" : ""}>
+                  <label className="block text-xs font-medium text-[#737373]">
+                    {customMode === "fixed-range" ? "Start (inclusive)" : "Local date and time"}
+                    <Input
+                      type="datetime-local"
+                      value={customStart}
+                      onChange={(event) => setCustomStart(event.target.value)}
+                      className="mt-1.5 h-9 text-sm"
+                    />
+                  </label>
+                  {customMode === "fixed-range" && (
+                    <label className="block text-xs font-medium text-[#737373]">
+                      End (exclusive)
+                      <Input
+                        type="datetime-local"
+                        value={customEnd}
+                        onChange={(event) => setCustomEnd(event.target.value)}
+                        className="mt-1.5 h-9 text-sm"
+                      />
+                    </label>
+                  )}
                 </div>
-              ) : (
-                <button
+              )}
+              <div className="mt-4 flex justify-end">
+                <Button
                   type="button"
                   disabled={!customIsValid}
                   onClick={applyCustomRange}
-                  className="mt-4 h-8 w-full rounded-md bg-[#171717] text-xs font-medium text-white hover:bg-[#262626] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="min-w-24 bg-[#171717] text-white hover:bg-[#262626]"
                 >
                   Apply
-                </button>
-              )}
+                </Button>
+              </div>
             </div>
           ) : (
             <>
-              {ACTIVITY_PRESETS.map((preset) => {
-                const label = ACTIVITY_PRESET_LABELS[preset];
-                return (
-                  <DropdownMenuItem
-                    key={preset}
-                    onSelect={() => selectPreset(preset)}
-                    className="flex min-h-9 cursor-pointer items-center justify-between rounded-md px-2.5 text-sm text-[#262626] focus:bg-[#F1F1F1] focus:text-[#171717]"
-                  >
-                    <span>{label}</span>
-                    {timeLabel === label && <Check size={14} className="text-[#C17A3D]" />}
-                  </DropdownMenuItem>
-                );
-              })}
+              <div className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wide text-[#A3A3A3]">
+                Quick ranges
+              </div>
+              <DropdownMenuGroup className="grid grid-cols-2 gap-0.5">
+                {ACTIVITY_PRESETS.map((preset) => {
+                  const label = ACTIVITY_PRESET_LABELS[preset];
+                  return (
+                    <DropdownMenuItem
+                      key={preset}
+                      onSelect={() => selectPreset(preset)}
+                      className="flex min-h-8 cursor-pointer items-center justify-between rounded-md px-2.5 text-sm text-[#262626] focus:bg-[#F1F1F1] focus:text-[#171717]"
+                    >
+                      <span>{label}</span>
+                      {timeLabel === label && <Check size={14} className="text-[#C17A3D]" />}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuGroup>
 
-              <div className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-[#262626]" onPointerDown={(event) => event.stopPropagation()}>
+              <DropdownMenuSeparator className="my-1.5 bg-[#E5E5E5]" />
+              <div className="flex items-center gap-2 rounded-lg bg-[#FAFAFA] px-2.5 py-2 text-sm text-[#262626]" onPointerDown={(event) => event.stopPropagation()}>
                 <span className="shrink-0">In the last</span>
                 <div className="flex h-8 items-center rounded-md border border-[#D4D4D4] bg-white">
                   <button
@@ -328,25 +331,25 @@ export function TimeRangeFilter({
                 </select>
               </div>
 
-              <DropdownMenuSeparator className="my-1 bg-[#E5E5E5]" />
-              <DropdownMenuItem
-                onSelect={(event) => { event.preventDefault(); setCustomMode("from-date"); }}
-                className="min-h-9 cursor-pointer rounded-md px-2.5 text-sm text-[#262626]"
-              >
-                From custom date until now...
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={(event) => { event.preventDefault(); setCustomMode("fixed-range"); }}
-                className="min-h-9 cursor-pointer rounded-md px-2.5 text-sm text-[#262626]"
-              >
-                Custom fixed date range...
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="my-1 bg-[#E5E5E5]" />
+              <DropdownMenuGroup className="mt-1 grid grid-cols-2 gap-0.5">
+                <DropdownMenuItem
+                  onSelect={(event) => { event.preventDefault(); setCustomMode("from-date"); }}
+                  className="min-h-9 cursor-pointer rounded-md px-2.5 text-sm text-[#262626]"
+                >
+                  <CalendarDays className="text-[#737373]" /> From date
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={(event) => { event.preventDefault(); setCustomMode("fixed-range"); }}
+                  className="min-h-9 cursor-pointer rounded-md px-2.5 text-sm text-[#262626]"
+                >
+                  <CalendarDays className="text-[#737373]" /> Date range
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
               <DropdownMenuItem
                 onSelect={(event) => { event.preventDefault(); setCustomMode("timestamp"); }}
                 className="min-h-9 cursor-pointer rounded-md px-2.5 text-sm text-[#262626]"
               >
-                Jump to timestamp...
+                <Clock3 className="text-[#737373]" /> Jump to timestamp
               </DropdownMenuItem>
               {value && (
                 <>
