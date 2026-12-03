@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approveButton, carryJob, isSearchBusy, isSearchLocked, legacyTarget, showViewCandidates, orderedSections, processingOutcome, processingSteps, specSummaryLine } from "./flow";
+import { approveButton, carryJob, isSearchBusy, isSearchLocked, legacyTarget, candidatesOpen, orderedSections, processingOutcome, processingSteps, specSummaryLine } from "./flow";
 import type { TalentSearch, TemplatedJD } from "./types";
 
 function search(over: Partial<TalentSearch> = {}): TalentSearch {
@@ -155,11 +155,11 @@ describe("approveButton with a missing JD (I3)", () => {
   });
 });
 
-describe("showViewCandidates (M5)", () => {
-  it("shows only when approved and not edited since approval", () => {
-    expect(showViewCandidates(search({ jd_approved: true, jd_edited_since_approval: false }))).toBe(true);
-    expect(showViewCandidates(search({ jd_approved: true, jd_edited_since_approval: true }))).toBe(false);
-    expect(showViewCandidates(search({ jd_approved: false }))).toBe(false);
+describe("candidatesOpen", () => {
+  it("opens the candidates page only when approved and not edited since approval", () => {
+    expect(candidatesOpen(search({ jd_approved: true, jd_edited_since_approval: false }))).toBe(true);
+    expect(candidatesOpen(search({ jd_approved: true, jd_edited_since_approval: true }))).toBe(false);
+    expect(candidatesOpen(search({ jd_approved: false }))).toBe(false);
   });
 });
 

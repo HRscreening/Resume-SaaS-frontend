@@ -6,7 +6,7 @@ import {
   talentSearchKeys, useCoverage, useDeleteProspect, usePool, useResults, useRunSearch, useSampleResults, useSearch,
   useSkipCalibration, useVerdict,
 } from "../api";
-import { specSummaryLine } from "../flow";
+import { candidatesOpen, specSummaryLine } from "../flow";
 import {
   CAPPED_STATUSES, DEFAULT_TARGET, MAX_POLL_MS, SPEC_CHANGED_NOTICE, STALE_NOTICE, actionErrorText, errorText,
   finishedRun, isStale, poolEntryToResult, providerNotice, staleAt, verdictsDiscarded,
@@ -106,9 +106,9 @@ export default function CandidatesPage() {
     return () => clearInterval(timer);
   }, [s?.status]);
 
-  // Nothing to show before the JD is approved.
+  // Nothing to show before the JD is approved, or once it changed since approval.
   useEffect(() => {
-    if (s && !s.jd_approved) navigate({ to: "/talent-search/$id", params: { id }, search: jobParam ? { job: jobParam } : {}, replace: true });
+    if (s && !candidatesOpen(s)) navigate({ to: "/talent-search/$id", params: { id }, search: jobParam ? { job: jobParam } : {}, replace: true });
   }, [s, id, jobParam, navigate]);
 
   if (search.isError) {
@@ -119,7 +119,7 @@ export default function CandidatesPage() {
       </div>
     );
   }
-  if (!s || !s.jd_approved) return <div className="p-8 text-sm text-[#737373]">Loading…</div>;
+  if (!s || !candidatesOpen(s)) return <div className="p-8 text-sm text-[#737373]">Loading…</div>;
 
   const openPoolEntry = (entry: PoolEntry) =>
     setOpen(results.data?.find((r) => r.prospect_id === entry.prospect_id) ?? poolEntryToResult(entry));

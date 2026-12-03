@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { downloadJdPdf, useApprove, useChat, useEditJd, useSearch, useUndoJd, useUpdateSpec } from "../api";
-import { approveButton, carryJob, isSearchLocked, showViewCandidates } from "../flow";
+import { approveButton, carryJob, isSearchLocked, candidatesOpen } from "../flow";
 import { staleAt, CHAT_TOO_LONG, chatPayload, chatTooLong, errorText } from "../logic";
 import { ChatPanel } from "../components/ChatPanel";
 import { JdDocument } from "../components/JdDocument";
@@ -153,7 +153,7 @@ export default function JdPage() {
         >
           {approve.isPending ? "Approving…" : button.label}
         </button>
-        {showViewCandidates(s) && (
+        {candidatesOpen(s) && (
           <Link
             to="/talent-search/$id/candidates"
             params={{ id }}

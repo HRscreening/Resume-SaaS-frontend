@@ -23,8 +23,9 @@ export function carryJob(job: string | undefined): { job?: string } {
   return job ? { job } : {};
 }
 
-/** An approved JD with no change since: the recruiter can go straight back to the results. */
-export function showViewCandidates(search: Pick<TalentSearch, "jd_approved" | "jd_edited_since_approval">): boolean {
+/** An approved JD with no change since. Only then are the candidates shown (and a full run offered):
+ * after a change the preview no longer matches the brief, so the JD page asks for approval again. */
+export function candidatesOpen(search: Pick<TalentSearch, "jd_approved" | "jd_edited_since_approval">): boolean {
   return search.jd_approved && !search.jd_edited_since_approval;
 }
 
