@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { shareCandidateReport } from "@/lib/api";
+import { SenderConnectionSelect } from "@/modules/oauth/SenderConnectionSelect";
+import { oauthErrorMessage } from "@/modules/oauth/oauthState";
 import {
     Dialog,
     DialogContent,
@@ -29,6 +31,7 @@ export function ShareReportDialog({
 }: ShareReportDialogProps) {
     const [emails, setEmails] = useState("");
     const [note, setNote] = useState("");
+    const [sender, setSender] = useState("system");
 
     const parsed = emails
         .split(/[,;\s]+/)
@@ -42,33 +45,21 @@ export function ShareReportDialog({
             shareCandidateReport(screeningId, resumeId, {
                 emails: parsed,
                 note: note.trim() || undefined,
+                ...(sender !== "system" ? { oauth_connection_id: sender } : {}),
             }),
 
-        onSuccess: (res) => {
-            if (res.failed.length) {
-                toast.warning(
-                    `Sent to ${res.sent.length}. Could not send to: ${res.failed.join(", ")}`,
-                );
-            } else {
-                toast.success(
-                    `Report sent to ${
-                        res.sent.length === 1
-                            ? res.sent[0]
-                            : `${res.sent.length} people`
-                    }`,
-                );
-            }
+        onSuccess: () => {
+            toast.success("Report generation and delivery queued.");
 
             setEmails("");
             setNote("");
+            setSender("system");
             onClose();
         },
 
         onError: (e: unknown) =>
             toast.error(
-                e instanceof Error
-                    ? e.message
-                    : "Could not share the report",
+                oauthErrorMessage(e, e instanceof Error ? e.message : "Could not share the report"),
             ),
     });
 
@@ -145,6 +136,8 @@ export function ShareReportDialog({
                         ? `At most ${MAX_RECIPIENTS} people at once.`
                         : `Separate multiple addresses with a comma. Up to ${MAX_RECIPIENTS}.`}
                 </p>
+
+                <SenderConnectionSelect value={sender} onChange={setSender} disabled={share.isPending} />
 
                 <label className="mt-3 block text-xs font-medium text-[#404040]">
                     Note{" "}

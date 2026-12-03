@@ -932,19 +932,19 @@ export async function getCallArtifacts(
 
 // ─── Share candidate report ────────────────────────────────────────────────
 
-export interface ShareReportResult {
-  sent: string[];
-  failed: string[];
-}
-
-/** Email the candidate's resume + voice report as a PDF attachment. */
+/** Queue the candidate's resume + voice report for email delivery. */
 export async function shareCandidateReport(
   screeningId: string,
   resumeId: string,
-  body: { emails: string[]; note?: string },
-): Promise<ShareReportResult> {
-  return request(`/api/v1/screenings/${screeningId}/candidates/${resumeId}/share`, {
+  body: { emails: string[]; note?: string; oauth_connection_id?: string },
+): Promise<void> {
+  return request<void>(`/api/v1/screenings/${screeningId}/share-report`, {
     method: "POST",
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      emails: body.emails,
+      resume_ids: [resumeId],
+      ...(body.note ? { note: body.note } : {}),
+      ...(body.oauth_connection_id ? { oauth_connection_id: body.oauth_connection_id } : {}),
+    }),
   });
 }

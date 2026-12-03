@@ -13,6 +13,7 @@ import { sortedStages } from "@/lib/stages";
 
 import { FilterDialog } from "@/modules/screening/components/Screening/filters/FilterDialog";
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
+import { TimeRangeFilter } from "@/modules/screening/components/shared/filters/TimeRangeFilter";
 
 interface ScreeningToolbarProps {
   screeningId: string;
@@ -64,11 +65,14 @@ export function ScreeningToolbar({
     state.screenOverallScore !== undefined ||
     Object.keys(state.screenCategoryScores ?? {}).length > 0;
 
+  const hasActiveActivityFilter = Boolean(state.screenActivityTime);
+
   const hasActiveFilters =
     activeFilters.length > 0 ||
     hasActiveStageFilter ||
     hasActiveMatchFilter ||
-    hasActiveScoreFilter;
+    hasActiveScoreFilter ||
+    hasActiveActivityFilter;
 
 
   const filtersToRender = newFilter && !activeFilters.includes(newFilter)
@@ -80,14 +84,15 @@ export function ScreeningToolbar({
       activeFilters.length +
       (hasActiveStageFilter ? 1 : 0) +
       (hasActiveMatchFilter ? 1 : 0) +
-      (hasActiveScoreFilter ? 1 : 0);
+      (hasActiveScoreFilter ? 1 : 0) +
+      (hasActiveActivityFilter ? 1 : 0);
     if (filterCount > 0) {
       analytics.track(AnalyticsEvent.FILTERS_APPLIED, {
         screeningId,
         filterCount,
       });
     }
-  }, [activeFilters.length, analytics, hasActiveMatchFilter, hasActiveScoreFilter, hasActiveStageFilter, screeningId]);
+  }, [activeFilters.length, analytics, hasActiveActivityFilter, hasActiveMatchFilter, hasActiveScoreFilter, hasActiveStageFilter, screeningId]);
 
 
 
@@ -100,6 +105,12 @@ export function ScreeningToolbar({
         <div className="flex flex-wrap items-center gap-1.5">
 
           <AddNewFilterDropDown handleFilterSelect={setNewFilter} AlreadyAppliedFilters={filtersToRender} />
+          <TimeRangeFilter
+            value={state.screenActivityTime}
+            onChange={candidateQuery.setActivityTime}
+            activityTypes={["parsed", "scored", "voice", "interview"]}
+            defaultActivityType="scored"
+          />
           <ExperienceRangeSelector setExperienceRange={candidateQuery.setExperience} initialRange={candidateQuery.state.sExp} />
 
           <MultiSelectPopover

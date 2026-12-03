@@ -228,7 +228,7 @@ const CandidateMultiSelectToolBar = ({
 
   }
 
-  async function handleShare(emails: string[], note?: string) {
+  async function handleShare(emails: string[], note?: string, oauthConnectionId?: string) {
 
     if (!totalSelected) {
       toast.error("No candidates selected for Sharing.");
@@ -246,7 +246,7 @@ const CandidateMultiSelectToolBar = ({
         return;
       }
 
-      const res = await multiShareMutation.mutateAsync({ screeningId: screening_id, resumeIds: resumeIds, emails, note }, { onSuccess: closeToolBar });
+      await multiShareMutation.mutateAsync({ screeningId: screening_id, resumeIds: resumeIds, emails, note, oauthConnectionId }, { onSuccess: closeToolBar });
       setIsShareDialogOpen(false);
     }
     catch {
@@ -682,7 +682,7 @@ const TOAST_MESSAGES: Record<string, MultiMutationOptions> = {
   },
 
   SHARE: {
-    successMessage: "Resumes shared successfully",
+    successMessage: "Report generation and delivery queued.",
     errorMessage: "Failed to share resumes",
   },
 

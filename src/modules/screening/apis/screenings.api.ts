@@ -165,13 +165,14 @@ export async function rescoreScreenings(
 
 //Share
 export async function shareScreenings(
-  { screeningId, resumeIds,emails,note }: BaseMultiResumeVariables & { emails: string[]; note?: string }
+  { screeningId, resumeIds,emails,note,oauthConnectionId }: BaseMultiResumeVariables & { emails: string[]; note?: string; oauthConnectionId?: string }
 ): Promise<void> {
 
   const body = {
     emails: emails ?? [],
     note: note || null,
     resume_ids: resumeIds ?? [],
+    ...(oauthConnectionId ? { oauth_connection_id: oauthConnectionId } : {}),
   }
 
   return request(
