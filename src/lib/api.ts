@@ -763,7 +763,7 @@ export async function cancelSubscription(): Promise<{
   previous_plan?: string;
   already_free?: boolean;
 }> {
-  return request("/api/billing/cancel", { method: "POST" });
+  return request("/api/v1/subscription/cancel", { method: "POST" });
 }
 
 
