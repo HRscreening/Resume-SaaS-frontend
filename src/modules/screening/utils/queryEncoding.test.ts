@@ -63,3 +63,52 @@ describe("the slider can express a senior search", () => {
     expect(DEFAULT_MAX).toBeGreaterThanOrEqual(40);
   });
 });
+
+describe("activity time request bodies", () => {
+  it("sends null when applications have no activity filter", () => {
+    const body = buildApplicationFiltersBody({
+      appType: "Active",
+      appExperience: { min: DEFAULT_MIN, max: DEFAULT_MAX },
+    } as never);
+
+    expect(body.activity_time).toBeNull();
+  });
+
+  it("passes parsed activity time to get-applications", () => {
+    const activity = {
+      activity_type: "parsed" as const,
+      time_min: "2026-12-01T00:00:00.000Z",
+      time_max: "2026-12-02T00:00:00.000Z",
+    };
+    const body = buildApplicationFiltersBody({
+      appType: "Active",
+      appActivityTime: activity,
+    } as never);
+
+    expect(body.activity_time).toEqual(activity);
+  });
+
+  it("never sends unsupported activity types to get-applications", () => {
+    const body = buildApplicationFiltersBody({
+      appType: "Active",
+      appActivityTime: {
+        activity_type: "voice",
+        time_min: null,
+        time_max: null,
+      },
+    } as never);
+
+    expect(body.activity_time).toBeNull();
+  });
+
+  it("passes all supported result activity types", () => {
+    for (const activity_type of ["parsed", "scored", "voice", "interview"] as const) {
+      const body = buildScreeningFiltersBody({
+        screenType: "Active",
+        screenActivityTime: { activity_type, time_min: null, time_max: null },
+      } as never);
+
+      expect(body.activity_time).toEqual({ activity_type, time_min: null, time_max: null });
+    }
+  });
+});

@@ -3,6 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { shareCandidateReport } from "@/lib/api";
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
+import { SenderConnectionSelect } from "@/modules/oauth/SenderConnectionSelect";
+import { oauthErrorMessage } from "@/modules/oauth/oauthState";
 
 interface ShareReportDialogProps {
   screeningId: string;
@@ -27,6 +29,7 @@ export function ShareReportDialog({
 }: ShareReportDialogProps) {
   const [emails, setEmails] = useState("");
   const [note, setNote] = useState("");
+  const [sender, setSender] = useState("system");
   const analytics = useAnalytics();
 
   // Split on the separators people actually paste from address books.
@@ -40,30 +43,21 @@ export function ShareReportDialog({
     mutationFn: () => shareCandidateReport(screeningId, resumeId, {
       emails: parsed,
       note: note.trim() || undefined,
+      ...(sender !== "system" ? { oauth_connection_id: sender } : {}),
     }),
-    onSuccess: (res) => {
+    onSuccess: () => {
       analytics.track(AnalyticsEvent.RESUME_ANALYSIS_SHARED, {
         screeningId,
         resumeId,
-        recipientCount: res.sent.length,
+        recipientCount: parsed.length,
       });
-      if (res.failed.length) {
-        // Naming who failed matters: re-sending to everyone would mail the
-        // report twice to people who already have it.
-        toast.warning(
-          `Sent to ${res.sent.length}. Could not send to: ${res.failed.join(", ")}`,
-        );
-      } else {
-        toast.success(
-          `Report sent to ${res.sent.length === 1 ? res.sent[0] : `${res.sent.length} people`}`,
-        );
-      }
+      toast.success("Report generation and delivery queued.");
       setEmails("");
       setNote("");
+      setSender("system");
       onClose();
     },
-    onError: (e: unknown) =>
-      toast.error(e instanceof Error ? e.message : "Could not share the report"),
+    onError: (e: unknown) => toast.error(oauthErrorMessage(e, e instanceof Error ? e.message : "Could not share the report")),
   });
 
   if (!open) return null;
@@ -103,6 +97,8 @@ export function ShareReportDialog({
             ? `At most ${MAX_RECIPIENTS} people at once.`
             : `Separate multiple addresses with a comma. Up to ${MAX_RECIPIENTS}.`}
         </p>
+
+        <SenderConnectionSelect value={sender} onChange={setSender} disabled={share.isPending} />
 
         <label className="mt-3 block text-xs font-medium text-[#404040]">
           Note <span className="font-normal text-[#737373]">(optional)</span>

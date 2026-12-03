@@ -67,6 +67,7 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
     // Only the unfiltered active list can show the initial upload state.
     const isUnfilteredActiveView = state.appType === "Active" &&
         !APPLICATION_FILTER_KEYS.some(key => state[key] !== undefined && state[key] !== "") &&
+        !state.appActivityTime &&
         (state.appExperience.min ?? DEFAULT_MIN) === DEFAULT_MIN &&
         (state.appExperience.max ?? DEFAULT_MAX) === DEFAULT_MAX;
 
@@ -121,6 +122,38 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
         applications.length,
     ]);
 
+    const renderTableControls = (showAddResumesButton = true) => (
+        <div className="my-3 w-full flex justify-between items-center gap-4">
+            <ApplicationsToolbar applicationQuery={ApplicationQuery} />
+
+            <div className="shrink-0 flex items-center gap-2">
+                {showAddResumesButton && (
+                    <button
+                        type="button"
+                        className="my-2 px-3 py-1 rounded-lg bg-[#0F0F0F] text-white text-sm font-medium cursor-pointer"
+                        disabled={!canWrite || search.appType !== "Active"}
+                        onClick={() => {
+                            setShowUploadMore((visible) => {
+                                const next = !visible;
+                                if (next) analytics.track(AnalyticsEvent.RESUME_UPLOAD_PANEL_OPENED, {
+                                    screeningId: screening_id,
+                                    uploadedCount: applications.length,
+                                });
+                                return next;
+                            });
+                        }}
+                    >
+                        {showUploadMore ? "Cancel" : "Add Resumes"}
+                    </button>
+                )}
+                <CustomMenuButton selectedOption={search.appType} options={options} handleOptionClick={(option: TableOptions) => {
+                    setType(option as ScreeningDetailsSearchParams["appType"]);
+                    clearSelection();
+                }} />
+            </div>
+        </div>
+    );
+
     if (
         applications.length === 0 &&
         !isLoading &&
@@ -129,6 +162,7 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
     ) {
         return (
             <div className="space-y-4">
+                {renderTableControls()}
                 <div className="my-4 space-y-3">
                     {active_batches?.parsing_batch_ids?.map((batch_id) => (
                         <ResumeParsingProgress
@@ -148,8 +182,11 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
 
     if (applications.length === 0 && !isLoading && !isFetching && !hasActiveParsing && isUnfilteredActiveView && canWrite) {
         return (
-            <div className="my-4 flex flex-col px-4 pb-6 sm:px-6 md:px-8 md:pb-8 gap-4">
-                {<UploadResumes screening_id={screening_id} user_id={user?.id ?? ""} setShowUploadMore={setShowUploadMore} />}
+            <div>
+                {renderTableControls(false)}
+                <div className="my-4 flex flex-col px-4 pb-6 sm:px-6 md:px-8 md:pb-8 gap-4">
+                    <UploadResumes screening_id={screening_id} user_id={user?.id ?? ""} setShowUploadMore={setShowUploadMore} />
+                </div>
             </div>
         );
     }
@@ -169,36 +206,7 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
                 ))}
             </div>
 
-            <div className="my-3 w-full flex justify-between items-center gap-4">
-                <ApplicationsToolbar applicationQuery={ApplicationQuery} />
-
-                <div className="shrink-0 flex items-center gap-2">
-                    <button
-                        type="button"
-                        className="my-2 px-3 py-1 rounded-lg bg-[#0F0F0F] text-white text-sm font-medium cursor-pointer"
-                        disabled={!canWrite || search.appType !== "Active"}
-                        onClick={() => {
-                            setShowUploadMore((v) => {
-                                const next = !v;
-                                if (next) analytics.track(AnalyticsEvent.RESUME_UPLOAD_PANEL_OPENED, {
-                                    screeningId: screening_id,
-                                    uploadedCount: applications.length,
-                                });
-                                return next;
-                            });
-                        }}
-                    >
-                        {showUploadMore ? "Cancel" : "Add Resumes"}
-                    </button>
-                    <CustomMenuButton selectedOption={search.appType} options={options} handleOptionClick={(e: TableOptions) => {
-                        setType(e as ScreeningDetailsSearchParams["appType"]);
-                        clearSelection();
-                    }} />
-
-
-
-                </div>
-            </div>
+            {renderTableControls()}
             {
                 (applications.length > 0 ||
                     (!showSelectedOnly)) &&

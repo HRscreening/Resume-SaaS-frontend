@@ -6,6 +6,7 @@ import { getFilterLabel } from "@/modules/screening/components/Application/filte
 import { FilterButton } from "@/modules/screening/components/shared/filters/FilterButton";
 import { DEFAULT_RANGE } from "@/modules/screening/types/searchSchema";
 import ExperienceRangeSelector from "@/modules/screening/components/shared/filters/ExperienceRangeSelector";
+import { TimeRangeFilter } from "@/modules/screening/components/shared/filters/TimeRangeFilter";
 
 interface CandidatesToolbarProps {
   applicationQuery: ApplicationQuery;
@@ -41,10 +42,16 @@ export function ApplicationsToolbar({
         <div className="flex flex-wrap items-center gap-1.5">
 
           <AddNewFilterDropDown handleFilterSelect={setNewFilter} AlreadyAppliedFilters={filtersToRender} />
+          <TimeRangeFilter
+            value={state.appActivityTime}
+            onChange={applicationQuery.setActivityTime}
+            activityTypes={["parsed"]}
+            defaultActivityType="parsed"
+          />
           <ExperienceRangeSelector setExperienceRange={applicationQuery.setExperience} initialRange={applicationQuery.state.appExperience} />
 
 
-          {(activeFilters.length > 0) && (
+          {(activeFilters.length > 0 || state.appActivityTime) && (
             <button
               type="button"
               onClick={() => {

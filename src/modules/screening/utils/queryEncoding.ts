@@ -2,6 +2,7 @@ import { ScreeningSearchParams as ScoredResumeSearchFilterSchema, ApplicationsSe
 import { Application } from "../types/application.type";
 import { DEFAULT_MIN, DEFAULT_MAX } from "@/modules/screening/types/searchSchema";
 import type { RangeFilter } from "@/modules/screening/types/searchSchema";
+import { normalizeActivityTimeForApi } from "@/modules/screening/utils/activityTime";
 
 /**
  * The experience range is always present, because the schema gives it a
@@ -139,6 +140,8 @@ export function buildScreeningFiltersBody(
 
     type: params.screenType,
 
+    activity_time: normalizeActivityTimeForApi(params.screenActivityTime),
+
     exp: experienceFilter(params.sExp),
 
     current_role:
@@ -268,6 +271,14 @@ export function buildApplicationFiltersBody(params: ApplicationsSearchParams) {
   return {
     name: params.appName || undefined,
     type: params.appType,
+
+    // /get-applications only accepts parsed activity. Keep this guard at the
+    // request boundary as well as in the UI so stale/manually-edited URL state
+    // can never send scored, voice, or interview and trigger a 422.
+    activity_time:
+      params.appActivityTime?.activity_type === "parsed"
+        ? normalizeActivityTimeForApi(params.appActivityTime)
+        : null,
 
     sort: params.appSort?.length
       ? params.appSort

@@ -9,13 +9,14 @@ import {
   listVoiceCalls,
   triggerVoiceCalls,
   cancelScheduledCall,
+  downloadVoiceScorecard,
   rescheduleVoiceCall,
 } from "@/lib/api";
 import type { CallListItem, CallCandidate, CallDisplayStatus } from "@/types";
 import { VoiceScorecardDetails } from "./VoiceScorecardDetails";
 import { InterruptionNotice } from "./InterruptionNotice";
 import { toInputValue, defaultScheduleValue } from "@/lib/scheduleTime";
-import { ExternalLink, Loader2 } from "lucide-react";
+import { Download, ExternalLink, Loader2 } from "lucide-react";
 import { useAccount } from "@/hooks/useAccount";
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
 
@@ -87,6 +88,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
   const queryClient = useQueryClient();
   const [scheduling, setScheduling] = useState(false);
   const [scheduleAt, setScheduleAt] = useState("");
+  const [downloadingScorecard, setDownloadingScorecard] = useState(false);
   // Non-null ⇒ the picker is moving THIS existing call rather than booking a
   // new one. Drives which mutation Confirm fires.
   const [movingCallId, setMovingCallId] = useState<string | null>(null);
@@ -200,6 +202,28 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
     });
   }, [analytics, latestCall, resumeId, screeningId]);
   const busy = callMut.isPending || cancelMut.isPending || rescheduleMut.isPending;
+
+  const handleDownloadScorecard = async () => {
+    if (downloadingScorecard) return;
+    setDownloadingScorecard(true);
+
+    try {
+      const { blob, filename } = await downloadVoiceScorecard(screeningId, resumeId);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename ?? `voice-scorecard-${resumeId}.pdf`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      showError(
+        error,
+        error instanceof Error ? error.message : "Could not download voice scorecard",
+      );
+    } finally {
+      setDownloadingScorecard(false);
+    }
+  };
 
   // TEMPORARY (2026-07-13): the number we'll actually dial. Defaults to the
   // candidate's resume phone; the recruiter can override it for a test call.
@@ -386,6 +410,22 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
                 <span className="text-[11px] text-amber-700 font-medium">partial</span>
               )}
             </div>
+
+            {done && (
+              <button
+                type="button"
+                onClick={handleDownloadScorecard}
+                disabled={downloadingScorecard}
+                className="shrink-0 inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#E8E5DF] px-2.5 text-xs font-medium text-[#404040] transition-colors hover:bg-[#F5F3EE] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {downloadingScorecard ? (
+                  <Loader2 size={12} className="animate-spin" />
+                ) : (
+                  <Download size={12} />
+                )}
+                {downloadingScorecard ? "Downloading…" : "Download"}
+              </button>
+            )}
 
             {latestCall.display_detail && (
               <p className={`text-[11px] ${withdrew ? "text-rose-700" : "text-[#737373]"}`}>

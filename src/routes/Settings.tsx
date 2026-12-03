@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getUsage, getPlans, deleteAccount, cancelSubscription } from "@/lib/api";
 import { clearAuthCache } from "@/lib/auth";
@@ -12,15 +12,23 @@ import { cn } from "@/lib/utils";
 import type { SubscriptionPlan } from "@/types";
 import { TalentSearchSettingsPanel } from "@/modules/talent-search/components/TalentSearchSettingsPanel";
 import {AnalyticsEvent, useAnalytics} from "@/analytics";
+import { IntegrationsPanel } from "@/modules/oauth/IntegrationsPanel";
 
 
-type TabKey = "general" | "account" | "privacy" | "billing" | "usage" | "capabilities" | "connectors";
+type TabKey = "general" | "account" | "privacy" | "billing" | "usage" | "capabilities" | "integrations";
 
 const BILLING_TAB: { key: TabKey; label: string } = { key: "billing", label: "Billing" };
 const USAGE_TAB: { key: TabKey; label: string } = { key: "usage", label: "Usage" };
 
 export default function Settings() {
-  const [activeTab, setActiveTab] = useState<TabKey>("account");
+  const navigate = useNavigate();
+  const search = useRouterState({ select: (state) => state.location.search }) as { tab?: string; oauth?: "connected" | "failed" };
+  const validTabs: readonly TabKey[] = ["general", "account", "privacy", "billing", "usage", "capabilities", "integrations"];
+  const activeTab: TabKey = search.oauth
+    ? "integrations"
+    : validTabs.includes(search.tab as TabKey)
+      ? search.tab as TabKey
+      : "account";
   const { unlimited } = useUsage();
 
 
@@ -43,10 +51,10 @@ export default function Settings() {
   const TABS: { key: TabKey; label: string }[] = [
     // { key: "general", label: "General" },
     { key: "account", label: "Account" },
+    { key: "integrations", label: "Integrations" },
     // { key: "privacy", label: "Privacy" },
     unlimited ? USAGE_TAB : BILLING_TAB,
     // { key: "capabilities", label: "Capabilities" },
-    // { key: "connectors", label: "Connectors" },
   ];
 
   return (
@@ -64,7 +72,11 @@ export default function Settings() {
               return (
                 <li key={tab.key} className="shrink-0 md:shrink">
                   <button
-                    onClick={() => setActiveTab(tab.key)}
+                    onClick={() => navigate({
+                      to: "/settings",
+                      search: tab.key === "account" ? {} : { tab: tab.key },
+                      replace: true,
+                    })}
                     className={cn(
                       "text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap md:w-full",
                       active
@@ -93,7 +105,7 @@ export default function Settings() {
           {effectiveTab === "billing" && !unlimited && <BillingPanel />}
           {effectiveTab === "usage" && <UsagePanel />}
           {effectiveTab === "capabilities" && <ComingSoon title="Capabilities" />}
-          {effectiveTab === "connectors" && <ComingSoon title="Connectors" />}
+          {effectiveTab === "integrations" && <IntegrationsPanel />}
         </div>
       </div>
     </div>

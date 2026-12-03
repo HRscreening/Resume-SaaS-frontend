@@ -222,6 +222,12 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
     );
     const setSort = useCallback((sort: ScreeningSortRule[]) => pushState({ ...screenSearchParams, screenSort: sort }), [screenSearchParams]);
 
+    const setActivityTime = useCallback(
+        (activityTime: ScreeningSearchParams["screenActivityTime"]) =>
+            pushState({ ...screenSearchParams, screenActivityTime: activityTime }),
+        [screenSearchParams],
+    );
+
 
 
     const setFilter = useCallback(
@@ -258,6 +264,7 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
         setOverallRange,
         setCategoryRange,
         setSort,
+        setActivityTime,
         setFilter,
         clearAll,
         // Surface the underlying query for parent components that need

@@ -269,6 +269,16 @@ export function useApplicationQuery(
         [applicationSearchParams]
     );
 
+    const setActivityTime = useCallback(
+        (activityTime: ApplicationsSearchParams["appActivityTime"]) => {
+            pushState({
+                ...applicationSearchParams,
+                appActivityTime: activityTime,
+            });
+        },
+        [applicationSearchParams]
+    );
+
 
     const setFilter = useCallback(
         <K extends ApplicationFilterKey>(
@@ -329,6 +339,7 @@ export function useApplicationQuery(
         setSkills,
         setLanguages,
         setSort,
+        setActivityTime,
 
         setFilter,
 
