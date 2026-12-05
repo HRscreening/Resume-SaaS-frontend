@@ -43,13 +43,19 @@ export function useScreening(id: string) {
 
 
     const postJob = () => {
-        const postedJobUrl = `https://hiresort.ai/careers/${id}`;
+        const postedJobUrl = new URL(`https://hiresort.ai/careers/${id}`);
+
+        if (import.meta.env.VITE_ENVIROMENT?.toLowerCase() === "uat" || import.meta.env.VITE_ENVIROMENT?.toLowerCase() === "development") {
+            postedJobUrl.searchParams.set("uat", "true");
+        }
+
+        const postedJobUrlString = postedJobUrl.toString();
 
         // Copy the URL to the clipboard
-        navigator.clipboard.writeText(postedJobUrl).then(() => {
+        navigator.clipboard.writeText(postedJobUrlString).then(() => {
             toast.success("JobPost URL copied to clipboard.Redirecting...");
             setTimeout(() => {
-                window.open(postedJobUrl, "_blank");
+                window.open(postedJobUrlString, "_blank");
             }, 1000);
         }).catch((err) => {
             console.error("Failed to copy URL to clipboard:", err);
