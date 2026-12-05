@@ -20,6 +20,7 @@ const UploadResumes = ({ screening_id, user_id, setShowUploadMore }: UploadResum
     const [uploadNonce, setUploadNonce] = useState(0);
     const [uploadMoreFiles, setUploadMoreFiles] = useState<File[]>([]);
     const [uploadMoreDragActive, setUploadMoreDragActive] = useState(false);
+    const [screenAll, setScreenAll] = useState(false);
     const uploadMoreFileInputRef = useRef<HTMLInputElement>(null);
     const [dragActive, setDragActive] = useState(false);
 
@@ -112,7 +113,11 @@ const UploadResumes = ({ screening_id, user_id, setShowUploadMore }: UploadResum
         try {
             const result = await resumeUploadService.uploadResumes(uploadMoreFiles, screening_id, user_id)
 
-            const res = await UploadResumes({ resumes: result, screening_id: screening_id })
+            const res = await UploadResumes({
+                resumes: result,
+                screening_id: screening_id,
+                screen_all: screenAll,
+            })
             analytics.track(AnalyticsEvent.RESUME_UPLOADED, {
                 screeningId: screening_id,
                 fileCount: uploadMoreFiles.length,
@@ -147,10 +152,32 @@ const UploadResumes = ({ screening_id, user_id, setShowUploadMore }: UploadResum
                         </div>
                         <p className="text-xs text-[#737373] mt-1">Upload a ZIP archive or one-or-more PDF/DOCX files. New resumes are scored and re-ranked against all existing candidates.</p>
                     </div>
-                    <button onClick={() => { setShowUploadMore(false); setUploadMoreFiles([]); setUploadError(null); }}
-                        className="h-7 w-7 rounded-lg hover:bg-[#F5F3EE] flex items-center justify-center text-[#737373] shrink-0 ml-4">
-                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 2l8 8M10 2l-8 8" /></svg>
-                    </button>
+                    <div className="flex items-center gap-3 shrink-0 ml-4">
+                        <div className="flex items-center gap-2">
+                            <span id="screen-all-label" className="text-xs font-medium text-[#404040] whitespace-nowrap">
+                                Screen all
+                            </span>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={screenAll}
+                                aria-labelledby="screen-all-label"
+                                disabled={uploading || isUploading}
+                                onClick={() => setScreenAll((enabled) => !enabled)}
+                                className={`relative h-6 w-11 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${screenAll ? "bg-[#0F0F0F]" : "bg-[#D4D1CB]"}`}
+                            >
+                                <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${screenAll ? "translate-x-5" : ""}`} />
+                            </button>
+                        </div>
+                        <button
+                            type="button"
+                            aria-label="Close add resumes"
+                            onClick={() => { setShowUploadMore(false); setUploadMoreFiles([]); setUploadError(null); setScreenAll(false); }}
+                            className="h-7 w-7 rounded-lg hover:bg-[#F5F3EE] flex items-center justify-center text-[#737373] shrink-0"
+                        >
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 2l8 8M10 2l-8 8" /></svg>
+                        </button>
+                    </div>
                 </div>
                 {uploadError && (
                     <div className="mt-3 mb-2 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">{uploadError}</div>
