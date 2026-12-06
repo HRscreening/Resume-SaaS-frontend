@@ -31,6 +31,8 @@ export default function CandidatesPage() {
   const [open, setOpen] = useState<SearchResult | null>(null);
   const [progress, setProgress] = useState(0);
   const [runSlotOpen, setRunSlotOpen] = useState(false);
+  // "Start full run" opens the job picker below a long sample list, so it is scrolled into view.
+  const runBarRef = useRef<HTMLDivElement>(null);
   // null until the user picks: the run bar is prefilled from the search's last run.
   const [jobChoice, setJobChoice] = useState<string | null>(null);
   const [targetChoice, setTargetChoice] = useState<number | null>(null);
@@ -107,6 +109,10 @@ export default function CandidatesPage() {
     return () => clearInterval(timer);
   }, [s?.status]);
 
+  const scrollToRunBar = () => runBarRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // First click: the picker mounts after this render, so scroll once it exists.
+  useEffect(() => { if (runSlotOpen) scrollToRunBar(); }, [runSlotOpen]);
+
   // Nothing to show before the JD is approved, or once it changed since approval.
   useEffect(() => {
     if (s && !candidatesOpen(s)) navigate({ to: "/talent-search/$id", params: { id }, search: jobParam ? { job: jobParam } : {}, replace: true });
@@ -174,17 +180,21 @@ export default function CandidatesPage() {
               results={sample.data}
               verdictsGiven={s.verdicts_given}
               skipped={s.calibration_skipped}
-              busy={verdict.isPending || skip.isPending}
+              busy={skip.isPending}
               onVerdict={(r, v, reason) => verdict.mutate({ resultId: r.id, verdict: v, reason })}
               onOpen={setOpen}
               onSkip={() => skip.mutate()}
-              onStartRun={() => setRunSlotOpen(true)}
+              onStartRun={() => { setRunSlotOpen(true); scrollToRunBar(); }}
             />
           )}
         </>
       )}
 
-      {sampleRunBar && <RunBar key={s.id} {...runBarProps} search={s} />}
+      {sampleRunBar && (
+        <div ref={runBarRef} className="scroll-mt-6">
+          <RunBar key={s.id} {...runBarProps} search={s} />
+        </div>
+      )}
 
       {fullRun && (
         <section className="space-y-4">

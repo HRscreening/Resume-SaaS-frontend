@@ -3,6 +3,7 @@ import { API_BASE, ApiError, getAuthHeader, request, requestFormData } from "@/l
 import { shouldPoll } from "./logic";
 import { EMPTY_FILTERS, keepForSameSearch, resultQuery, type Metrics, type ResultFilters } from "./metrics";
 import { applyInChunks, applyStatus } from "./pool";
+import { applyVerdict, verdictCountChange } from "./verdictCache";
 import type { Answer, ChatRequest, ChatResponse, Coverage, ManualPoolStatus, OutreachPreview, OutreachStatus, OutreachStep, PoolEntry, RevealedContact, SearchListItem, SearchResult, SearchSpec, StartSequenceResult, TalentSearch, TalentSettings } from "./types";
 
 const BASE = "/api/v1/talent-search";
@@ -129,8 +130,29 @@ export function useVerdict(searchId: string | undefined) {
         method: "POST",
         body: JSON.stringify({ verdict: vars.verdict, reason: vars.reason }),
       }),
+    // The click shows at once (each request is a few database round trips); the server's
+    // answer then replaces the guess, and a failure puts the previous rows back.
+    onMutate: async (vars) => {
+      const sampleKey = talentSearchKeys.sample(searchId ?? "");
+      const searchKey = talentSearchKeys.search(searchId ?? "");
+      await qc.cancelQueries({ queryKey: sampleKey });
+      const rows = qc.getQueryData<SearchResult[]>(sampleKey);
+      const search = qc.getQueryData<TalentSearch>(searchKey);
+      if (rows) {
+        const before = rows.find((r) => r.id === vars.resultId)?.verdict;
+        qc.setQueryData(sampleKey, applyVerdict(rows, vars.resultId, vars.verdict, vars.reason));
+        if (search) {
+          qc.setQueryData(searchKey, { ...search, verdicts_given: search.verdicts_given + verdictCountChange(before, vars.verdict) });
+        }
+      }
+      return { sampleKey, rows, searchKey, search };
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.rows) qc.setQueryData(context.sampleKey, context.rows);
+      if (context?.search) qc.setQueryData(context.searchKey, context.search);
+    },
     // verdicts_given on the search is what unlocks the full run, so it refreshes with the rows.
-    onSuccess: () => {
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: talentSearchKeys.results(searchId ?? "") });
       qc.invalidateQueries({ queryKey: talentSearchKeys.search(searchId ?? "") });
     },
