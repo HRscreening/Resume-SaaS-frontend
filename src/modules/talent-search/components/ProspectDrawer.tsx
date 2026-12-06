@@ -3,7 +3,8 @@ import { formatScore } from "../scoreExplain";
 import { Check, Minus, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { FIT_LABEL, SWITCH_LABEL, formatMonths, lastCheckedLabel, sourceLabel } from "../logic";
-import type { Freshness, SearchResult } from "../types";
+import { canStop, outreachLabel } from "../outreach";
+import type { Freshness, OutreachStatus, SearchResult } from "../types";
 import { FreshnessBadge } from "./FreshnessBadge";
 import { LinkedInIcon } from "./LinkedInIcon";
 import { ProspectAvatar } from "./ProspectAvatar";
@@ -18,6 +19,10 @@ interface ProspectDrawerProps {
   onForget?: (prospectId: string) => void;
   forgetting?: boolean;
   forgetError?: string | null;
+  outreach?: OutreachStatus | null;
+  onStopOutreach?: (enrollmentId: string) => void;
+  stoppingOutreach?: boolean;
+  stopOutreachError?: string | null;
 }
 
 function dateRange(start?: string | null, end?: string | null, current?: boolean) {
@@ -35,7 +40,7 @@ export function FreshnessLine({ freshness, refreshedAt, sources, needsReview }: 
   );
 }
 
-export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, forgetting, forgetError }: ProspectDrawerProps) {
+export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, forgetting, forgetError, outreach, onStopOutreach, stoppingOutreach, stopOutreachError }: ProspectDrawerProps) {
   const [rawOpen, setRawOpen] = useState(false);
   const [confirmForget, setConfirmForget] = useState(false);
   return (
@@ -72,6 +77,22 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, 
                 <h3 className="text-sm font-semibold">Contact</h3>
                 <RevealButton key={result.prospect_id} prospectId={result.prospect_id} revealed={result.contact_revealed} maskedEmail={result.email_masked} maskedPhone={result.phone_masked} />
               </section>
+
+              {outreach && (
+                <section className="space-y-2">
+                  <h3 className="text-sm font-semibold">Outreach</h3>
+                  <p className="text-sm text-[#3D3D3D]">{outreachLabel(outreach)}</p>
+                  {canStop(outreach) && onStopOutreach && (
+                    <button
+                      type="button" disabled={stoppingOutreach} onClick={() => onStopOutreach(outreach.enrollment_id)}
+                      className="rounded-md border border-[#E5E3DF] px-3 py-1.5 text-sm font-medium disabled:opacity-50"
+                    >
+                      {stoppingOutreach ? "Stopping…" : "Stop outreach"}
+                    </button>
+                  )}
+                  {stopOutreachError && <p role="alert" className="text-sm text-red-600">{stopOutreachError}</p>}
+                </section>
+              )}
 
               {result.tenure.role_count > 0 && (
               <section className="grid grid-cols-3 gap-3 rounded-xl bg-[#FAFAF8] p-4 text-center">

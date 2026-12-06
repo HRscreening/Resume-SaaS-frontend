@@ -1,14 +1,14 @@
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { cn } from "@/lib/utils";
 import { formatScore } from "../scoreExplain";
-import { POOL_STATUSES, POOL_STATUS_LABEL, nextStatusOnDrop } from "../pool";
-import type { PoolEntry, PoolStatus } from "../types";
+import { MANUAL_POOL_STATUSES, POOL_STATUSES, POOL_STATUS_LABEL, nextStatusOnDrop } from "../pool";
+import type { ManualPoolStatus, PoolEntry, PoolStatus } from "../types";
 import { ProspectAvatar } from "./ProspectAvatar";
 
 interface PoolBoardProps {
   entries: PoolEntry[];
   onOpen: (entry: PoolEntry) => void;
-  onMove: (entry: PoolEntry, status: PoolStatus) => void;
+  onMove: (entry: PoolEntry, status: ManualPoolStatus) => void;
   error: string | null;
 }
 
@@ -34,7 +34,7 @@ function Card({ entry, onOpen }: { entry: PoolEntry; onOpen: (entry: PoolEntry) 
 }
 
 function Column({ status, entries, onOpen }: { status: PoolStatus; entries: PoolEntry[]; onOpen: (entry: PoolEntry) => void }) {
-  const { setNodeRef, isOver } = useDroppable({ id: status });
+  const { setNodeRef, isOver } = useDroppable({ id: status, disabled: !MANUAL_POOL_STATUSES.some((s) => s === status) });
   return (
     <div ref={setNodeRef} className={cn("min-h-[8rem] space-y-2 rounded-2xl bg-[#FAFAF8] p-3", isOver && "ring-2 ring-[#C85A17]")}>
       <h3 className="text-xs font-semibold uppercase tracking-wide text-[#737373]">{POOL_STATUS_LABEL[status]} ({entries.length})</h3>
@@ -56,7 +56,7 @@ export function PoolBoard({ entries, onOpen, onMove, error }: PoolBoardProps) {
     <div className="space-y-2">
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-6">
           {POOL_STATUSES.map((status) => (
             <Column key={status} status={status} entries={entries.filter((e) => e.status === status)} onOpen={onOpen} />
           ))}

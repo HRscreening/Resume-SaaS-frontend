@@ -1,6 +1,7 @@
 import type { PoolEntry } from "../types";
 import { formatScore } from "../scoreExplain";
 import { REVEAL_CREDITS, poolSkillColumns } from "../pool";
+import { outreachLabel } from "../outreach";
 import { FreshnessBadge } from "./FreshnessBadge";
 import { LinkedInIcon } from "./LinkedInIcon";
 import { ProspectAvatar } from "./ProspectAvatar";
@@ -61,6 +62,7 @@ export function PoolTable({ entries, onOpen, selected, onToggle, onToggleAll, on
             ))}
             <th className="px-3 py-3 font-semibold">Data</th>
             <th className="px-3 py-3 font-semibold">Contact</th>
+            <th className="px-3 py-3 font-semibold">Outreach</th>
           </tr>
         </thead>
         <tbody>
@@ -100,6 +102,7 @@ export function PoolTable({ entries, onOpen, selected, onToggle, onToggleAll, on
               <td className="px-3 py-3">
                 <ContactCell entry={e} revealing={revealingId === e.entry_id} onReveal={() => onReveal(e)} />
               </td>
+              <td className="px-3 py-3 text-xs text-[#3D3D3D]">{outreachLabel(e.outreach)}</td>
             </tr>
           ))}
         </tbody>

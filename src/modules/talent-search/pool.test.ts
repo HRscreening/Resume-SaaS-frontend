@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_BULK_STATUS, applyInChunks, chunk, filterPool, nextStatusOnDrop, poolSkillColumns, revealCost, revealPlan, revealSummary } from "./pool";
+import { MAX_BULK_STATUS, MANUAL_POOL_STATUSES, POOL_STATUSES, applyInChunks, chunk, filterPool, nextStatusOnDrop, poolSkillColumns, revealCost, revealPlan, revealSummary } from "./pool";
 import type { PoolEntry } from "./types";
 
 function make(over: Partial<PoolEntry>): PoolEntry {
@@ -7,7 +7,7 @@ function make(over: Partial<PoolEntry>): PoolEntry {
     entry_id: "e", added_at: null, result_id: null, score: 70, fit_band: null, summary: null, verdict: null, prospect_id: "p",
     full_name: "A", headline: null, current_title: null, current_company: "Acme", location: "Noida", linkedin_url: null,
     freshness: "fresh", contact_revealed: false, email_masked: null, phone_masked: null, status: "new", search_id: null,
-    skill_verdicts: {}, must_have_skills: [], photo_url: null, sources: [], refreshed_at: null, ...over,
+    skill_verdicts: {}, must_have_skills: [], photo_url: null, sources: [], refreshed_at: null, outreach: null, ...over,
   };
 }
 
@@ -54,6 +54,17 @@ describe("nextStatusOnDrop", () => {
     expect(nextStatusOnDrop("new", "new")).toBeNull();
     expect(nextStatusOnDrop("new", null)).toBeNull();
     expect(nextStatusOnDrop("new", "bogus")).toBeNull();
+  });
+});
+
+describe("system pool statuses", () => {
+  it("lists invited and applied after shortlisted", () => {
+    expect(POOL_STATUSES).toEqual(["new", "shortlisted", "invited", "applied", "contacted", "rejected"]);
+  });
+  it("never offers invited or applied as a manual target", () => {
+    expect(MANUAL_POOL_STATUSES).toEqual(["new", "shortlisted", "contacted", "rejected"]);
+    expect(nextStatusOnDrop("new", "invited")).toBeNull();
+    expect(nextStatusOnDrop("new", "applied")).toBeNull();
   });
 });
 

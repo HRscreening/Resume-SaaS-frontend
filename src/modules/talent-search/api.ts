@@ -3,7 +3,7 @@ import { API_BASE, ApiError, getAuthHeader, request, requestFormData } from "@/l
 import { shouldPoll } from "./logic";
 import { EMPTY_FILTERS, keepForSameSearch, resultQuery, type Metrics, type ResultFilters } from "./metrics";
 import { applyInChunks, applyStatus } from "./pool";
-import type { Answer, ChatRequest, ChatResponse, Coverage, PoolEntry, PoolStatus, RevealedContact, SearchListItem, SearchResult, SearchSpec, TalentSearch, TalentSettings } from "./types";
+import type { Answer, ChatRequest, ChatResponse, Coverage, ManualPoolStatus, OutreachPreview, OutreachStatus, OutreachStep, PoolEntry, RevealedContact, SearchListItem, SearchResult, SearchSpec, StartSequenceResult, TalentSearch, TalentSettings } from "./types";
 
 const BASE = "/api/v1/talent-search";
 const POLL_MS = 3000;
@@ -160,7 +160,7 @@ export function useSetPoolStatus(screeningId: string | undefined) {
   const qc = useQueryClient();
   const key = talentSearchKeys.pool(screeningId ?? "");
   return useMutation({
-    mutationFn: (vars: { entryId: string; status: PoolStatus }) =>
+    mutationFn: (vars: { entryId: string; status: ManualPoolStatus }) =>
       request<PoolEntry>(`${BASE}/pool/${vars.entryId}`, { method: "PATCH", body: JSON.stringify({ status: vars.status }) }),
     onMutate: async (vars) => {
       await qc.cancelQueries({ queryKey: key });
@@ -178,13 +178,41 @@ export function useSetPoolStatus(screeningId: string | undefined) {
 export function useBulkPoolStatus(screeningId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { entryIds: string[]; status: PoolStatus }) =>
+    mutationFn: (vars: { entryIds: string[]; status: ManualPoolStatus }) =>
       applyInChunks(vars.entryIds, (part) =>
         request<{ updated: number }>(`${BASE}/pool/status`, {
           method: "POST",
           body: JSON.stringify({ entry_ids: part, status: vars.status }),
         })),
     onSettled: () => qc.invalidateQueries({ queryKey: talentSearchKeys.pool(screeningId ?? "") }),
+  });
+}
+
+export function useOutreachPreview() {
+  return useMutation({
+    mutationFn: (vars: { screening_id: string; pool_entry_id: string; steps: OutreachStep[] | null }) =>
+      request<OutreachPreview>(`${BASE}/outreach/preview`, { method: "POST", body: JSON.stringify(vars) }),
+  });
+}
+
+export function useStartSequence(screeningId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { pool_entry_ids: string[]; oauth_connection_id: string; steps: OutreachStep[] }) =>
+      request<StartSequenceResult>(`${BASE}/outreach/sequences`, {
+        method: "POST",
+        body: JSON.stringify({ ...vars, screening_id: screeningId }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: talentSearchKeys.pool(screeningId ?? "") }),
+  });
+}
+
+export function useStopSequence(screeningId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (enrollmentId: string) =>
+      request<OutreachStatus>(`${BASE}/outreach/sequences/${enrollmentId}/stop`, { method: "POST" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: talentSearchKeys.pool(screeningId ?? "") }),
   });
 }
 

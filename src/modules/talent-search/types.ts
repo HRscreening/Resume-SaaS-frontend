@@ -213,7 +213,8 @@ export interface PoolEntry {
   contact_revealed: boolean;
   email_masked: string | null;
   phone_masked: string | null;
-  status: "new" | "shortlisted" | "contacted" | "rejected";
+  status: "new" | "shortlisted" | "invited" | "applied" | "contacted" | "rejected";
+  outreach: OutreachStatus | null;
   search_id: string | null;
   skill_verdicts: Record<string, SkillVerdict>;
   must_have_skills: string[];
@@ -224,6 +225,40 @@ export interface PoolEntry {
 }
 
 export type PoolStatus = PoolEntry["status"];
+// invited and applied are set by the system only; the API rejects them on a manual change.
+export type ManualPoolStatus = Exclude<PoolStatus, "invited" | "applied">;
+
+export interface OutreachStep {
+  subject: string;
+  body: string;
+}
+
+export interface OutreachStatus {
+  enrollment_id: string;
+  status: "active" | "completed" | "applied" | "unsubscribed" | "stopped" | "send_failed";
+  sent_steps: number;
+  total_steps: number;
+  stop_reason: string | null;
+}
+
+export interface OutreachPreviewStep {
+  subject: string;
+  html: string;
+  send_at_offset_days: number;
+}
+
+export interface OutreachPreview {
+  steps: OutreachPreviewStep[];
+  recipient_email_masked: string | null;
+  sender_email: string | null;
+}
+
+export type SkipReason = "no_email" | "suppressed" | "already_invited" | "not_found";
+
+export interface StartSequenceResult {
+  started: string[];
+  skipped: { pool_entry_id: string; reason: SkipReason }[];
+}
 
 export interface TalentSettings {
   hide_photos: boolean;

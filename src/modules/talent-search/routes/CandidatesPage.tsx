@@ -4,7 +4,7 @@ import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useScreeningsQuery } from "@/modules/screening/hooks/screening/queries/ListScreenings";
 import {
   talentSearchKeys, useCoverage, useDeleteProspect, usePool, useResults, useRunSearch, useSampleResults, useSearch,
-  useSkipCalibration, useVerdict,
+  useSkipCalibration, useStopSequence, useVerdict,
 } from "../api";
 import { candidatesOpen, specSummaryLine } from "../flow";
 import {
@@ -58,6 +58,8 @@ export default function CandidatesPage() {
   // The Pool of the job this search last filled, whatever its status.
   const poolJobId = s?.screening_id ?? jobParam ?? "";
   const pool = usePool(poolJobId || undefined);
+  const stopOutreach = useStopSequence(poolJobId || undefined);
+  const openOutreach = pool.data?.find((e) => e.prospect_id === open?.prospect_id)?.outreach ?? null;
 
   const qc = useQueryClient();
   const previousStatus = useRef<string | undefined>(undefined);
@@ -123,7 +125,7 @@ export default function CandidatesPage() {
 
   const openPoolEntry = (entry: PoolEntry) =>
     setOpen(results.data?.find((r) => r.prospect_id === entry.prospect_id) ?? poolEntryToResult(entry));
-  const closeDrawer = () => { setOpen(null); deleteProspect.reset(); };
+  const closeDrawer = () => { setOpen(null); deleteProspect.reset(); stopOutreach.reset(); };
   const forget = (prospectId: string) => deleteProspect.mutate(prospectId, { onSuccess: () => setOpen(null) });
 
   const staleSample = stale && s.status !== "running";
@@ -229,6 +231,8 @@ export default function CandidatesPage() {
         result={open} mustHaves={s.spec.must_have_skills} showRaw={!!s.test_mode} onClose={closeDrawer}
         onForget={forget} forgetting={deleteProspect.isPending}
         forgetError={deleteProspect.error ? errorText(deleteProspect.error) : null}
+        outreach={openOutreach} onStopOutreach={(enrollmentId) => stopOutreach.mutate(enrollmentId)}
+        stoppingOutreach={stopOutreach.isPending} stopOutreachError={stopOutreach.error ? errorText(stopOutreach.error) : null}
       />
     </div>
   );

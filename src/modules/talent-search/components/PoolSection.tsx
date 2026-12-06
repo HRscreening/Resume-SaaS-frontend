@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { talentSearchKeys, useBulkPoolStatus, useQuietReveal, useReveal, useSetPoolStatus } from "../api";
 import { errorText, isNoContactData, revealMessage } from "../logic";
 import { NO_FILTERS, filterPool, revealPlan, revealSummary, type PoolFilters, type RevealOutcome, type RevealPlan } from "../pool";
-import type { PoolEntry, PoolStatus } from "../types";
+import type { ManualPoolStatus, PoolEntry } from "../types";
 import { BulkRevealDialog } from "./BulkRevealDialog";
 import { PoolBoard } from "./PoolBoard";
 import { PoolTable } from "./PoolTable";
@@ -64,7 +64,7 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
   const toggleAll = () =>
     setSelectedIds(visible.every((e) => selectedIds.has(e.entry_id)) ? new Set() : new Set(visible.map((e) => e.entry_id)));
 
-  const bulkMove = (status: PoolStatus) =>
+  const bulkMove = (status: ManualPoolStatus) =>
     bulkStatus.mutate({ entryIds: selected.map((e) => e.entry_id), status }, { onSuccess: () => setSelectedIds(new Set()) });
 
   const revealOne = async (entry: PoolEntry) => {

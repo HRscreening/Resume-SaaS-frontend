@@ -1,9 +1,11 @@
-import type { PoolEntry, PoolStatus } from "./types";
+import type { ManualPoolStatus, PoolEntry, PoolStatus } from "./types";
 
-export const POOL_STATUSES: PoolStatus[] = ["new", "shortlisted", "contacted", "rejected"];
+export const POOL_STATUSES: PoolStatus[] = ["new", "shortlisted", "invited", "applied", "contacted", "rejected"];
 export const POOL_STATUS_LABEL: Record<PoolStatus, string> = {
-  new: "New", shortlisted: "Shortlisted", contacted: "Contacted", rejected: "Rejected",
+  new: "New", shortlisted: "Shortlisted", invited: "Invited", applied: "Applied", contacted: "Contacted", rejected: "Rejected",
 };
+// What a recruiter may set by hand: invited and applied are display and filter values only.
+export const MANUAL_POOL_STATUSES: ManualPoolStatus[] = ["new", "shortlisted", "contacted", "rejected"];
 
 export const MAX_SKILL_COLUMNS = 6;
 export const REVEAL_CREDITS = 2;
@@ -70,8 +72,8 @@ export function applyStatus(entries: PoolEntry[], ids: string[], status: PoolSta
 }
 
 // The target column's id is a status; anything else (dropped outside, same column) changes nothing.
-export function nextStatusOnDrop(current: PoolStatus, overId: string | null): PoolStatus | null {
-  const target = POOL_STATUSES.find((s) => s === overId);
+export function nextStatusOnDrop(current: PoolStatus, overId: string | null): ManualPoolStatus | null {
+  const target = MANUAL_POOL_STATUSES.find((s) => s === overId);
   return target && target !== current ? target : null;
 }
 

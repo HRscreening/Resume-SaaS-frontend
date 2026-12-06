@@ -1,5 +1,5 @@
-import { MATCH_BANDS, POOL_STATUSES, POOL_STATUS_LABEL, type PoolFilters } from "../pool";
-import type { PoolStatus } from "../types";
+import { MANUAL_POOL_STATUSES, MATCH_BANDS, POOL_STATUS_LABEL, type PoolFilters } from "../pool";
+import type { ManualPoolStatus } from "../types";
 
 export type PoolView = "table" | "board";
 
@@ -11,7 +11,7 @@ interface PoolToolbarProps {
   selectedCount: number;
   busy: boolean;
   onBulkReveal: () => void;
-  onMove: (status: PoolStatus) => void;
+  onMove: (status: ManualPoolStatus) => void;
   onReject: () => void;
   onMoreCandidates: () => void;
 }
@@ -67,11 +67,11 @@ export function PoolToolbar(p: PoolToolbarProps) {
           <span className="text-sm font-medium">{p.selectedCount} selected</span>
           <button type="button" disabled={p.busy} onClick={p.onBulkReveal} className={BTN}>Reveal contacts</button>
           <select
-            aria-label="Move to" value="" disabled={p.busy} onChange={(e) => e.target.value && p.onMove(e.target.value as PoolStatus)}
+            aria-label="Move to" value="" disabled={p.busy} onChange={(e) => e.target.value && p.onMove(e.target.value as ManualPoolStatus)}
             className={FIELD}
           >
             <option value="">Move to…</option>
-            {POOL_STATUSES.map((s) => <option key={s} value={s}>{POOL_STATUS_LABEL[s]}</option>)}
+            {MANUAL_POOL_STATUSES.map((s) => <option key={s} value={s}>{POOL_STATUS_LABEL[s]}</option>)}
           </select>
           <button type="button" disabled={p.busy} onClick={p.onReject} className={BTN}>Reject</button>
         </div>
