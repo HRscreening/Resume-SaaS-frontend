@@ -11,6 +11,8 @@ interface RunBarProps {
   error: string | null;
   // A run whose worker was lost: it reads as running but may be started again.
   stale?: boolean;
+  // Set when the search has no job yet: the empty choice then means "create this job from the JD".
+  newJobTitle?: string;
   onJob: (id: string) => void;
   onTarget: (n: number) => void;
   onStart: (target: number) => void;
@@ -18,7 +20,7 @@ interface RunBarProps {
 
 export { DEFAULT_TARGET };
 
-export function RunBar({ jobs, jobId, target, search, pending, error, stale = false, onJob, onTarget, onStart }: RunBarProps) {
+export function RunBar({ jobs, jobId, target, search, pending, error, stale = false, newJobTitle, onJob, onTarget, onStart }: RunBarProps) {
   const [raw, setRaw] = useState(String(target));
   const notices = runBarNotices(search);
   const running = search.status === "running" && !stale;
@@ -34,7 +36,7 @@ export function RunBar({ jobs, jobId, target, search, pending, error, stale = fa
         <label className="space-y-1 text-sm">
           <span className="block font-medium">Add candidates to job</span>
           <select value={jobId} onChange={(e) => onJob(e.target.value)} disabled={running} className="h-9 min-w-[14rem] rounded-md border border-[#E5E3DF] bg-white px-2">
-            <option value="">Choose a job</option>
+            <option value="">{newJobTitle ? `New job: ${newJobTitle}` : "Choose a job"}</option>
             {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}</option>)}
           </select>
         </label>
@@ -49,7 +51,7 @@ export function RunBar({ jobs, jobId, target, search, pending, error, stale = fa
         </label>
         <button
           type="button"
-          disabled={running || parsed === null || !canPressStart(jobId, search.status, pending, stale)}
+          disabled={running || parsed === null || !canPressStart(jobId, search.status, pending, stale, !!newJobTitle)}
           onClick={() => { if (parsed !== null) { commit(); onStart(parsed); } }}
           className="h-9 rounded-md bg-[#C85A17] px-4 text-sm font-semibold text-white disabled:opacity-40"
         >

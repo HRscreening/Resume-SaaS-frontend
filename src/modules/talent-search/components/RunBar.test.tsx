@@ -30,6 +30,11 @@ describe("RunBar", () => {
     const html = renderToStaticMarkup(<RunBar {...base} jobId="j1" />);
     expect(html).not.toMatch(/<button[^>]*\sdisabled=""[^>]*>Start run/);
   });
+  it("offers a new job from the search's JD when the search has none, and can start without picking", () => {
+    const html = renderToStaticMarkup(<RunBar {...base} newJobTitle="Senior Frontend Engineer" />);
+    expect(html).toContain("New job: Senior Frontend Engineer");
+    expect(html).not.toMatch(/<button[^>]*\sdisabled=""[^>]*>Start run/);
+  });
   it("shows the out-of-credits notice with a link to Usage", () => {
     const html = renderToStaticMarkup(<RunBar {...base} jobId="j1" search={{ ...base.search, status: "stopped_no_credits" as const, found_count: 3, target_count: 10 }} />);
     expect(html).toContain("Out of credits: added 3 of 10.");

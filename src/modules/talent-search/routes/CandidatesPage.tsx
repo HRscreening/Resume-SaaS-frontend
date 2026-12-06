@@ -140,6 +140,7 @@ export default function CandidatesPage() {
   const actionError = actionErrorText([skip.error, verdict.error, runBarShown ? null : run.error]);
   const runBarProps = {
     jobs, jobId: runJob, target: runTarget, pending: run.isPending, error: run.error ? errorText(run.error) : null, stale,
+    newJobTitle: s.screening_id ? undefined : (s.jd_structured?.job_title || s.spec.role_title || "this search"),
     onJob: setJobChoice, onTarget: setTargetChoice, onStart: (targetCount: number) => run.mutate({ screeningId: runJob, targetCount }),
   };
   const summary = specSummaryLine(s.spec);

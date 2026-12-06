@@ -200,8 +200,9 @@ export function runBarNotices(search: RunSummary): { credits: string | null; deg
 const STARTABLE_STATUSES = ["sampled", "completed", "stopped_no_credits", "done"];
 const RAN_STATUSES = ["completed", "stopped_no_credits", "done"];
 
-export function canPressStart(jobId: string, status: string, pending: boolean, stale = false): boolean {
-  return !!jobId && !pending && (stale || STARTABLE_STATUSES.includes(status));
+// An empty jobId may start only when `newJob` is set: the server then creates the job from the search's JD.
+export function canPressStart(jobId: string, status: string, pending: boolean, stale = false, newJob = false): boolean {
+  return (!!jobId || newJob) && !pending && (stale || STARTABLE_STATUSES.includes(status));
 }
 
 export function runButtonLabel(status: string, stale = false): string {

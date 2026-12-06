@@ -160,12 +160,19 @@ export function useVerdict(searchId: string | undefined) {
 }
 
 export function useRunSearch(id: string | undefined) {
-  return useSearchMutation(id, (vars: { screeningId: string; targetCount: number }) =>
-    request<TalentSearch>(`${BASE}/${id}/run`, {
-      method: "POST",
-      body: JSON.stringify({ screening_id: vars.screeningId, target_count: vars.targetCount }),
-    }),
-  );
+  const qc = useQueryClient();
+  return useMutation({
+    // No screeningId: the server creates the job from the search's approved JD.
+    mutationFn: (vars: { screeningId?: string; targetCount: number }) =>
+      request<TalentSearch>(`${BASE}/${id}/run`, {
+        method: "POST",
+        body: JSON.stringify({ screening_id: vars.screeningId || null, target_count: vars.targetCount }),
+      }),
+    onSuccess: (search) => {
+      qc.setQueryData(talentSearchKeys.search(id ?? search.id), search);
+      qc.invalidateQueries({ queryKey: ["screenings"] }); // a job may have just been created
+    },
+  });
 }
 
 export function usePool(screeningId: string | undefined) {
