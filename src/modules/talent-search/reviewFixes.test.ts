@@ -27,10 +27,9 @@ describe("errorText", () => {
 
 describe("starting another run (finding 2)", () => {
   it("allows a run from sampled, completed or out-of-credits", () => {
-    for (const status of ["sampled", "completed", "stopped_no_credits"]) expect(canPressStart("j1", status, false)).toBe(true);
-    expect(canPressStart("j1", "running", false)).toBe(false);
-    expect(canPressStart("", "completed", false)).toBe(false);
-    expect(canPressStart("j1", "completed", true)).toBe(false);
+    for (const status of ["sampled", "completed", "stopped_no_credits"]) expect(canPressStart(status, false)).toBe(true);
+    expect(canPressStart("running", false)).toBe(false);
+    expect(canPressStart("completed", true)).toBe(false);
   });
   it("labels the button Run again once a run happened", () => {
     expect(runButtonLabel("sampled")).toBe("Start run");
@@ -57,8 +56,8 @@ describe("lost runs (finding 3)", () => {
     expect(STALE_NOTICE).not.toContain("—");
   });
   it("lets a stale run be started again", () => {
-    expect(canPressStart("j1", "running", false, true)).toBe(true);
-    expect(canPressStart("j1", "sampling", false, true)).toBe(true);
+    expect(canPressStart("running", false, true)).toBe(true);
+    expect(canPressStart("sampling", false, true)).toBe(true);
   });
 });
 

@@ -1,26 +1,24 @@
 import { useState } from "react";
 import { DEFAULT_TARGET, MAX_TARGET, MIN_TARGET, canPressStart, parseTarget, runBarNotices, runButtonLabel } from "../logic";
-import type { JobOption, TalentSearch } from "../types";
+import type { TalentSearch } from "../types";
 
 interface RunBarProps {
-  jobs: JobOption[];
-  jobId: string;
+  // The job this search fills. `jobIsNew`: it does not exist yet and is created from the JD on Start.
+  jobTitle: string;
+  jobIsNew: boolean;
   target: number;
   search: Pick<TalentSearch, "status" | "found_count" | "target_count" | "provider_status">;
   pending: boolean;
   error: string | null;
   // A run whose worker was lost: it reads as running but may be started again.
   stale?: boolean;
-  // Set when the search has no job yet: the empty choice then means "create this job from the JD".
-  newJobTitle?: string;
-  onJob: (id: string) => void;
   onTarget: (n: number) => void;
   onStart: (target: number) => void;
 }
 
 export { DEFAULT_TARGET };
 
-export function RunBar({ jobs, jobId, target, search, pending, error, stale = false, newJobTitle, onJob, onTarget, onStart }: RunBarProps) {
+export function RunBar({ jobTitle, jobIsNew, target, search, pending, error, stale = false, onTarget, onStart }: RunBarProps) {
   const [raw, setRaw] = useState(String(target));
   const notices = runBarNotices(search);
   const running = search.status === "running" && !stale;
@@ -33,13 +31,11 @@ export function RunBar({ jobs, jobId, target, search, pending, error, stale = fa
   return (
     <div data-slot="run-bar" className="space-y-3 rounded-2xl border border-[#E5E3DF] bg-white p-5">
       <div className="flex flex-wrap items-end gap-4">
-        <label className="space-y-1 text-sm">
-          <span className="block font-medium">Add candidates to job</span>
-          <select value={jobId} onChange={(e) => onJob(e.target.value)} disabled={running} className="h-9 min-w-[14rem] rounded-md border border-[#E5E3DF] bg-white px-2">
-            <option value="">{newJobTitle ? `New job: ${newJobTitle}` : "Choose a job"}</option>
-            {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}</option>)}
-          </select>
-        </label>
+        <div className="space-y-1 text-sm">
+          <span className="block font-medium">Adds candidates to</span>
+          <span className="flex h-9 items-center font-semibold text-[#0F0F0F]">{jobTitle}</span>
+          {jobIsNew && <span className="block text-xs text-[#737373]">This job is created when the run starts.</span>}
+        </div>
         <label className="space-y-1 text-sm">
           <span className="block font-medium">How many</span>
           <input
@@ -51,7 +47,7 @@ export function RunBar({ jobs, jobId, target, search, pending, error, stale = fa
         </label>
         <button
           type="button"
-          disabled={running || parsed === null || !canPressStart(jobId, search.status, pending, stale, !!newJobTitle)}
+          disabled={running || parsed === null || !canPressStart(search.status, pending, stale)}
           onClick={() => { if (parsed !== null) { commit(); onStart(parsed); } }}
           className="h-9 rounded-md bg-[#C85A17] px-4 text-sm font-semibold text-white disabled:opacity-40"
         >

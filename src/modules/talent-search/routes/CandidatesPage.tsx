@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
-import { useScreeningsQuery } from "@/modules/screening/hooks/screening/queries/ListScreenings";
 import {
   talentSearchKeys, useCoverage, useDeleteProspect, usePool, useResults, useRunSearch, useSampleResults, useSearch,
   useSkipCalibration, useStopSequence, useVerdict,
@@ -11,7 +10,7 @@ import {
   CAPPED_STATUSES, DEFAULT_TARGET, MAX_POLL_MS, SPEC_CHANGED_NOTICE, STALE_NOTICE, actionErrorText, errorText,
   finishedRun, isStale, providerNotice, staleAt, verdictsDiscarded,
 } from "../logic";
-import type { JobOption, SearchResult } from "../types";
+import type { SearchResult } from "../types";
 import { EMPTY_FILTERS, type ResultFilters as Filters } from "../metrics";
 import { ResultFilters } from "../components/ResultFilters";
 import { CalibrationList } from "../components/CalibrationList";
@@ -34,7 +33,6 @@ export default function CandidatesPage() {
   // "Start full run" opens the job picker below a long sample list, so it is scrolled into view.
   const runBarRef = useRef<HTMLDivElement>(null);
   // null until the user picks: the run bar is prefilled from the search's last run.
-  const [jobChoice, setJobChoice] = useState<string | null>(null);
   const [targetChoice, setTargetChoice] = useState<number | null>(null);
   const [, setStaleTick] = useState(0);
   const [pollUntil, setPollUntil] = useState<number | undefined>(undefined);
@@ -52,9 +50,9 @@ export default function CandidatesPage() {
   const verdict = useVerdict(id);
   const run = useRunSearch(id);
   const deleteProspect = useDeleteProspect();
-  const jobsQuery = useScreeningsQuery({ type: "Active" });
-  const jobs: JobOption[] = (jobsQuery.data ?? []).map((j) => ({ id: j.id, title: j.title }));
-  const runJob = jobChoice ?? jobParam ?? s?.screening_id ?? "";
+  // A search fills one job: the one it is linked to, or the job page it was started from. With
+  // neither, the server creates the job from the approved JD when the run starts.
+  const runJob = s?.screening_id ?? jobParam ?? undefined;
   const runTarget = targetChoice ?? (s?.target_count || DEFAULT_TARGET);
   // The Pool of the job this search last filled, whatever its status.
   const poolJobId = s?.screening_id ?? jobParam ?? "";
@@ -101,7 +99,7 @@ export default function CandidatesPage() {
     previousFound.current = found;
   }, [s?.found_count, poolJobId, qc]);
 
-  useEffect(() => { setJobChoice(null); setTargetChoice(null); setFilters(EMPTY_FILTERS); }, [id]);
+  useEffect(() => { setTargetChoice(null); setFilters(EMPTY_FILTERS); }, [id]);
 
   useEffect(() => {
     if (s?.status !== "sampling") { setProgress(0); return; }
@@ -139,9 +137,8 @@ export default function CandidatesPage() {
   // Run errors show in the run bar itself; every other action error shows here, on its own.
   const actionError = actionErrorText([skip.error, verdict.error, runBarShown ? null : run.error]);
   const runBarProps = {
-    jobs, jobId: runJob, target: runTarget, pending: run.isPending, error: run.error ? errorText(run.error) : null, stale,
-    newJobTitle: s.screening_id ? undefined : (s.jd_structured?.job_title || s.spec.role_title || "this search"),
-    onJob: setJobChoice, onTarget: setTargetChoice, onStart: (targetCount: number) => run.mutate({ screeningId: runJob, targetCount }),
+    jobTitle: s.jd_structured?.job_title || s.spec.role_title || "This search", jobIsNew: !runJob, target: runTarget, pending: run.isPending, error: run.error ? errorText(run.error) : null, stale,
+    onTarget: setTargetChoice, onStart: (targetCount: number) => run.mutate({ screeningId: runJob, targetCount }),
   };
   const summary = specSummaryLine(s.spec);
 
