@@ -6,7 +6,7 @@ import { canSendEmail } from "@/modules/oauth/types";
 import { useOAuthConnections } from "@/modules/oauth/useOAuthConnections";
 import { useOutreachPreview, useStartSequence } from "../api";
 import { errorText } from "../logic";
-import { DEFAULT_STEPS, buildStartPayload, inviteToast, validateSteps } from "../outreach";
+import { DEFAULT_STEPS, buildStartPayload, inviteLimitError, inviteToast, validateSteps } from "../outreach";
 import type { OutreachStep, PoolEntry } from "../types";
 import { InviteDialogBody } from "./InviteDialogBody";
 
@@ -48,7 +48,7 @@ function InviteForm({ screeningId, entries, onClose }: Omit<InviteDialogProps, "
 
   const preview = useOutreachPreview();
   const start = useStartSequence(screeningId);
-  const validationError = validateSteps(steps);
+  const validationError = validateSteps(steps) ?? inviteLimitError(entries.length);
   const hasSender = sender !== "" && sender !== "system";
 
   const change = (index: number, patch: Partial<OutreachStep>) => {

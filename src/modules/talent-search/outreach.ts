@@ -99,6 +99,13 @@ export function validateSteps(steps: OutreachStep[]): string | null {
   return null;
 }
 
+// Mirrors the backend cap on pool_entry_ids in one start request.
+export const MAX_INVITES = 50;
+
+export function inviteLimitError(count: number): string | null {
+  return count > MAX_INVITES ? `Select up to ${MAX_INVITES} candidates at a time. You selected ${count}.` : null;
+}
+
 export function buildStartPayload(entryIds: string[], connectionId: string, steps: OutreachStep[]) {
   return { pool_entry_ids: entryIds, oauth_connection_id: connectionId, steps };
 }

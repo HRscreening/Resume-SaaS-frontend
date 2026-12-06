@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_STEPS, buildStartPayload, canStop, inviteToast, outreachLabel, skipSummary, validateSteps } from "./outreach";
+import { DEFAULT_STEPS, MAX_INVITES, buildStartPayload, canStop, inviteLimitError, inviteToast, outreachLabel, skipSummary, validateSteps } from "./outreach";
 import type { OutreachStatus } from "./types";
 
 const make = (patch: Partial<OutreachStatus>): OutreachStatus => ({
@@ -75,5 +75,12 @@ describe("inviteToast", () => {
     expect(inviteToast({ started: ["a", "b"], skipped: [] })).toBe("Invited 2.");
     expect(inviteToast({ started: ["a"], skipped: [{ pool_entry_id: "x", reason: "no_email" }] }))
       .toBe("Invited 1. 1 skipped: 1 without an email");
+  });
+});
+
+describe("inviteLimitError", () => {
+  it("blocks more candidates than one request may invite", () => {
+    expect(inviteLimitError(MAX_INVITES)).toBeNull();
+    expect(inviteLimitError(MAX_INVITES + 1)).toBe("Select up to 50 candidates at a time. You selected 51.");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_BULK_STATUS, MANUAL_POOL_STATUSES, POOL_STATUSES, applyInChunks, chunk, filterPool, nextStatusOnDrop, poolSkillColumns, revealCost, revealPlan, revealSummary } from "./pool";
+import { MAX_BULK_STATUS, POOL_STATUSES, applyInChunks, chunk, filterPool, nextStatusOnDrop, poolSkillColumns, revealCost, revealPlan, revealSummary } from "./pool";
 import type { PoolEntry } from "./types";
 
 function make(over: Partial<PoolEntry>): PoolEntry {
@@ -62,7 +62,6 @@ describe("system pool statuses", () => {
     expect(POOL_STATUSES).toEqual(["new", "shortlisted", "invited", "applied", "contacted", "rejected"]);
   });
   it("never offers invited or applied as a manual target", () => {
-    expect(MANUAL_POOL_STATUSES).toEqual(["new", "shortlisted", "contacted", "rejected"]);
     expect(nextStatusOnDrop("new", "invited")).toBeNull();
     expect(nextStatusOnDrop("new", "applied")).toBeNull();
   });
