@@ -23,6 +23,14 @@ export function carryJob(job: string | undefined): { job?: string } {
   return job ? { job } : {};
 }
 
+/** The back link on the pool page: to the search's candidates when it was opened from one, else to Find candidates. */
+export function poolBackLink(from: string | undefined, job: string | undefined):
+  { label: string; to: "/talent-search/$id/candidates" | "/talent-search"; params?: { id: string }; search: { job?: string } } {
+  return from
+    ? { label: "Back to candidates", to: "/talent-search/$id/candidates", params: { id: from }, search: carryJob(job) }
+    : { label: "Back to Find candidates", to: "/talent-search", search: carryJob(job) };
+}
+
 /** An approved JD with no change since. Only then are the candidates shown (and a full run offered):
  * after a change the preview no longer matches the brief, so the JD page asks for approval again. */
 export function candidatesOpen(search: Pick<TalentSearch, "jd_approved" | "jd_edited_since_approval">): boolean {

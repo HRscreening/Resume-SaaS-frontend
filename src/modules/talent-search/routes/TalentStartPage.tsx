@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
-import { Upload } from "lucide-react";
-import { useScreeningsQuery } from "@/modules/screening/hooks/screening/queries/ListScreenings";
+import { ChevronRight, Upload } from "lucide-react";
 import { cacheChatSearch, createSearch, useChat, useSearch, useSearches } from "../api";
 import { carryJob, legacyTarget, recentTarget } from "../flow";
 import { chatPayload, errorText } from "../logic";
-import { JobPoolPicker } from "../components/JobPoolPicker";
-import { StartPool } from "../components/StartPool";
-import type { JobOption } from "../types";
 
 const route = getRouteApi("/app-layout/talent-search");
 const PLACEHOLDER = "Tell us who you are hiring, or paste a job description. For example: Senior React and Node engineers in Noida, in office, 5+ years.";
@@ -39,9 +35,6 @@ export default function TalentStartPage() {
 function StartScreen({ job }: { job: string | undefined }) {
   const navigate = useNavigate();
   const [draft, setDraft] = useState("");
-  // null until the recruiter picks: the Pool starts on the job the page was opened for (?job=).
-  const [poolChoice, setPoolChoice] = useState<string | null>(null);
-  const poolJob = poolChoice ?? job ?? "";
   const fileRef = useRef<HTMLInputElement>(null);
   const chat = useChat(undefined);
   const qc = useQueryClient();
@@ -50,8 +43,6 @@ function StartScreen({ job }: { job: string | undefined }) {
     onSuccess: (search) => cacheChatSearch(qc, search),
   });
   const searches = useSearches();
-  const jobsQuery = useScreeningsQuery({ type: "Active" });
-  const jobs: JobOption[] = (jobsQuery.data ?? []).map((j) => ({ id: j.id, title: j.title }));
   const busy = chat.isPending || upload.isPending;
   const error = chat.error ?? upload.error;
   const open = (searchId: string) => navigate({ to: "/talent-search/$id", params: { id: searchId }, search: carryJob(job) });
@@ -115,12 +106,10 @@ function StartScreen({ job }: { job: string | undefined }) {
         </section>
       )}
 
-      {jobs.length > 0 && (
-        <section className="space-y-3 rounded-2xl border border-[#E5E3DF] bg-white p-5">
-          <JobPoolPicker jobs={jobs} jobId={poolJob} onJob={setPoolChoice} />
-        </section>
-      )}
-      {poolJob && <StartPool jobId={poolJob} title={jobs.find((j) => j.id === poolJob)?.title} />}
+      <Link to="/talent-search/pool" search={carryJob(job)} className="flex items-center justify-between rounded-2xl border border-[#E5E3DF] bg-white px-4 py-3 text-sm font-medium text-[#0F0F0F] hover:bg-[#FAFAF8]">
+        Candidate pools
+        <ChevronRight size={16} className="text-[#737373]" />
+      </Link>
     </div>
   );
 }

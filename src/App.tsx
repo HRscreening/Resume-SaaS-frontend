@@ -2,6 +2,7 @@ import TalentStartPage from "@/modules/talent-search/routes/TalentStartPage";
 import JdPage from "@/modules/talent-search/routes/JdPage";
 import ProcessingPage from "@/modules/talent-search/routes/ProcessingPage";
 import CandidatesPage from "@/modules/talent-search/routes/CandidatesPage";
+import PoolPage from "@/modules/talent-search/routes/PoolPage";
 import QualityPage from "@/modules/talent-search/routes/QualityPage";
 import {
   createRouter,
@@ -361,6 +362,16 @@ const talentQualityRoute = createRoute({
   component: QualityPage,
 });
 
+const talentPoolRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/talent-search/pool",
+  validateSearch: (search: Record<string, unknown>): { job?: string; from?: string } => ({
+    ...(typeof search.job === "string" ? { job: search.job } : {}),
+    ...(typeof search.from === "string" ? { from: search.from } : {}),
+  }),
+  component: PoolPage,
+});
+
 const jobSearchParam = (search: Record<string, unknown>): { job?: string } =>
   typeof search.job === "string" ? { job: search.job } : {};
 
@@ -498,6 +509,7 @@ const routeTree = rootRoute.addChildren([
     screeningsRoute,
     talentSearchRoute,
     talentQualityRoute,
+    talentPoolRoute,
     talentJdRoute,
     talentProcessingRoute,
     talentCandidatesRoute,

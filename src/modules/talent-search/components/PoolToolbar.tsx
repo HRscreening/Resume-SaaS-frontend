@@ -1,11 +1,7 @@
 import { MANUAL_POOL_STATUSES, MATCH_BANDS, POOL_STATUS_LABEL, type PoolFilters } from "../pool";
 import type { ManualPoolStatus } from "../types";
 
-export type PoolView = "table" | "board";
-
 interface PoolToolbarProps {
-  view: PoolView;
-  onView: (view: PoolView) => void;
   filters: PoolFilters;
   onFilters: (filters: PoolFilters) => void;
   selectedCount: number;
@@ -23,17 +19,7 @@ const FIELD = "h-9 rounded-md border border-[#E5E3DF] bg-white px-2 text-sm";
 export function PoolToolbar(p: PoolToolbarProps) {
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label="View" className="inline-flex overflow-hidden rounded-md border border-[#E5E3DF]">
-          {(["table", "board"] as const).map((v) => (
-            <button
-              key={v} type="button" aria-pressed={p.view === v} onClick={() => p.onView(v)}
-              className={`h-9 px-3 text-sm font-medium ${p.view === v ? "bg-[#0F0F0F] text-white" : "bg-white"}`}
-            >
-              {v === "table" ? "Table" : "Board"}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" disabled={p.selectedCount === 0 || p.busy} onClick={p.onInvite} className={BTN}>Invite to apply</button>
           <button type="button" onClick={p.onMoreCandidates} className={BTN}>Get more candidates</button>

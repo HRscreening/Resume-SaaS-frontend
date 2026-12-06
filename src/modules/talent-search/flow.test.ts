@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approveButton, carryJob, isSearchBusy, isSearchLocked, legacyTarget, candidatesOpen, orderedSections, processingOutcome, processingSteps, specSummaryLine } from "./flow";
+import { approveButton, carryJob, poolBackLink, isSearchBusy, isSearchLocked, legacyTarget, candidatesOpen, orderedSections, processingOutcome, processingSteps, specSummaryLine } from "./flow";
 import type { TalentSearch, TemplatedJD } from "./types";
 
 function search(over: Partial<TalentSearch> = {}): TalentSearch {
@@ -168,5 +168,13 @@ describe("carryJob (I6)", () => {
     expect(carryJob("j1")).toEqual({ job: "j1" });
     expect(carryJob(undefined)).toEqual({});
     expect(carryJob("")).toEqual({});
+  });
+});
+
+describe("poolBackLink", () => {
+  it("goes back to the search's candidates when opened from one, else to Find candidates, keeping the job", () => {
+    expect(poolBackLink("s1", "j1")).toEqual({ label: "Back to candidates", to: "/talent-search/$id/candidates", params: { id: "s1" }, search: { job: "j1" } });
+    expect(poolBackLink(undefined, "j1")).toEqual({ label: "Back to Find candidates", to: "/talent-search", search: { job: "j1" } });
+    expect(poolBackLink(undefined, undefined).search).toEqual({});
   });
 });

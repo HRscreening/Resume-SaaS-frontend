@@ -9,15 +9,14 @@ import {
 import { candidatesOpen, specSummaryLine } from "../flow";
 import {
   CAPPED_STATUSES, DEFAULT_TARGET, MAX_POLL_MS, SPEC_CHANGED_NOTICE, STALE_NOTICE, actionErrorText, errorText,
-  finishedRun, isStale, poolEntryToResult, providerNotice, staleAt, verdictsDiscarded,
+  finishedRun, isStale, providerNotice, staleAt, verdictsDiscarded,
 } from "../logic";
-import type { JobOption, PoolEntry, SearchResult } from "../types";
+import type { JobOption, SearchResult } from "../types";
 import { EMPTY_FILTERS, type ResultFilters as Filters } from "../metrics";
 import { ResultFilters } from "../components/ResultFilters";
 import { CalibrationList } from "../components/CalibrationList";
 import { CoveragePanel } from "../components/CoveragePanel";
 import { ProspectDrawer } from "../components/ProspectDrawer";
-import { PoolSection } from "../components/PoolSection";
 import { ResultsTable } from "../components/ResultsTable";
 import { RunBar } from "../components/RunBar";
 
@@ -123,8 +122,6 @@ export default function CandidatesPage() {
   }
   if (!s || !candidatesOpen(s)) return <div className="p-8 text-sm text-[#737373]">Loading…</div>;
 
-  const openPoolEntry = (entry: PoolEntry) =>
-    setOpen(results.data?.find((r) => r.prospect_id === entry.prospect_id) ?? poolEntryToResult(entry));
   const closeDrawer = () => { setOpen(null); deleteProspect.reset(); stopOutreach.reset(); };
   const forget = (prospectId: string) => deleteProspect.mutate(prospectId, { onSuccess: () => setOpen(null) });
 
@@ -139,7 +136,6 @@ export default function CandidatesPage() {
     jobs, jobId: runJob, target: runTarget, pending: run.isPending, error: run.error ? errorText(run.error) : null, stale,
     onJob: setJobChoice, onTarget: setTargetChoice, onStart: (targetCount: number) => run.mutate({ screeningId: runJob, targetCount }),
   };
-  const poolTitle = jobs.find((j) => j.id === poolJobId)?.title;
   const summary = specSummaryLine(s.spec);
 
   return (
@@ -215,16 +211,9 @@ export default function CandidatesPage() {
       )}
 
       {poolJobId && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-[#0F0F0F]">Candidate pool{poolTitle ? `: ${poolTitle}` : ""}</h2>
-          {pool.error && <p className="text-sm text-red-600">{errorText(pool.error)}</p>}
-          {pool.data && (
-            <PoolSection
-              screeningId={poolJobId} entries={pool.data} onOpen={openPoolEntry}
-              onMoreCandidates={() => { setOpen(null); navigate({ to: "/talent-search", search: { job: poolJobId } as never }); }}
-            />
-          )}
-        </section>
+        <Link to="/talent-search/pool" search={{ job: poolJobId, from: id }} className="inline-block text-sm font-medium text-[#C85A17] underline">
+          Open candidate pool{pool.data ? ` (${pool.data.length})` : ""}
+        </Link>
       )}
 
       <ProspectDrawer

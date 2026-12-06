@@ -71,12 +71,6 @@ export function applyStatus(entries: PoolEntry[], ids: string[], status: PoolSta
   return entries.map((e) => (ids.includes(e.entry_id) ? { ...e, status } : e));
 }
 
-// The target column's id is a status; anything else (dropped outside, same column) changes nothing.
-export function nextStatusOnDrop(current: PoolStatus, overId: string | null): ManualPoolStatus | null {
-  const target = MANUAL_POOL_STATUSES.find((s) => s === overId);
-  return target && target !== current ? target : null;
-}
-
 export interface RevealOutcome {
   total: number;
   found: number;

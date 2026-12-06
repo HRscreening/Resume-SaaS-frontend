@@ -1,32 +1,13 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { talentSearchKeys, useBulkPoolStatus, useQuietReveal, useReveal, useSetPoolStatus } from "../api";
+import { talentSearchKeys, useBulkPoolStatus, useQuietReveal, useReveal } from "../api";
 import { errorText, isNoContactData, revealMessage } from "../logic";
 import { NO_FILTERS, filterPool, revealPlan, revealSummary, type PoolFilters, type RevealOutcome, type RevealPlan } from "../pool";
 import type { ManualPoolStatus, PoolEntry } from "../types";
 import { BulkRevealDialog } from "./BulkRevealDialog";
 import { InviteDialog } from "./InviteDialog";
-import { PoolBoard } from "./PoolBoard";
 import { PoolTable } from "./PoolTable";
-import { PoolToolbar, type PoolView } from "./PoolToolbar";
-
-const VIEW_KEY = "talent-search.pool-view";
-
-function readView(): PoolView {
-  try {
-    return localStorage.getItem(VIEW_KEY) === "board" ? "board" : "table";
-  } catch {
-    return "table";
-  }
-}
-
-function saveView(view: PoolView) {
-  try {
-    localStorage.setItem(VIEW_KEY, view);
-  } catch {
-    // Storage can be blocked; the choice then lasts for this visit only.
-  }
-}
+import { PoolToolbar } from "./PoolToolbar";
 
 interface PoolSectionProps {
   screeningId: string;
@@ -36,7 +17,6 @@ interface PoolSectionProps {
 }
 
 export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: PoolSectionProps) {
-  const [view, setView] = useState<PoolView>(readView);
   const [filters, setFilters] = useState<PoolFilters>(NO_FILTERS);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [plan, setPlan] = useState<RevealPlan | null>(null);
@@ -49,14 +29,11 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
   const qc = useQueryClient();
   const reveal = useReveal();
   const quietReveal = useQuietReveal();
-  const setStatus = useSetPoolStatus(screeningId);
   const bulkStatus = useBulkPoolStatus(screeningId);
 
   const visible = useMemo(() => filterPool(entries, filters), [entries, filters]);
   const selected = useMemo(() => visible.filter((e) => selectedIds.has(e.entry_id)), [visible, selectedIds]);
 
-  // The board has no checkboxes, so a hidden selection must not stay armed for the toolbar.
-  const changeView = (next: PoolView) => { setView(next); saveView(next); setSelectedIds(new Set()); };
   const toggle = (id: string) =>
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -112,22 +89,15 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
   return (
     <div className="space-y-3">
       <PoolToolbar
-        view={view} onView={changeView} filters={filters} onFilters={setFilters} selectedCount={selected.length}
+        filters={filters} onFilters={setFilters} selectedCount={selected.length}
         busy={bulkStatus.isPending || revealing} onBulkReveal={() => setPlan(revealPlan(selected))} onInvite={() => setInviting(selected)} onMove={bulkMove}
         onReject={() => bulkMove("rejected")} onMoreCandidates={onMoreCandidates}
       />
       {actionError && <p role="alert" className="text-sm text-red-600">{actionError}</p>}
-      {view === "table" ? (
-        <PoolTable
-          entries={visible} onOpen={onOpen} selected={selectedIds} onToggle={toggle} onToggleAll={toggleAll}
-          onReveal={revealOne} revealingId={rowRevealId} filtered={entries.length > 0 && visible.length === 0}
-        />
-      ) : (
-        <PoolBoard
-          entries={visible} onOpen={onOpen} onMove={(e, status) => setStatus.mutate({ entryId: e.entry_id, status })}
-          error={setStatus.error ? errorText(setStatus.error) : null}
-        />
-      )}
+      <PoolTable
+        entries={visible} onOpen={onOpen} selected={selectedIds} onToggle={toggle} onToggleAll={toggleAll}
+        onReveal={revealOne} revealingId={rowRevealId} filtered={entries.length > 0 && visible.length === 0}
+      />
       <InviteDialog
         screeningId={screeningId} entries={inviting ?? []} open={inviting !== null}
         onClose={() => { setInviting(null); }}

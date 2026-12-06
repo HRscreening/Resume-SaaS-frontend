@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_BULK_STATUS, POOL_STATUSES, applyInChunks, chunk, filterPool, nextStatusOnDrop, poolSkillColumns, revealCost, revealPlan, revealSummary } from "./pool";
+import { MANUAL_POOL_STATUSES, MAX_BULK_STATUS, POOL_STATUSES, applyInChunks, chunk, filterPool, poolSkillColumns, revealCost, revealPlan, revealSummary } from "./pool";
 import type { PoolEntry } from "./types";
 
 function make(over: Partial<PoolEntry>): PoolEntry {
@@ -48,22 +48,13 @@ describe("revealCost", () => {
   });
 });
 
-describe("nextStatusOnDrop", () => {
-  it("returns a new status only when the card lands in a different valid column", () => {
-    expect(nextStatusOnDrop("new", "shortlisted")).toBe("shortlisted");
-    expect(nextStatusOnDrop("new", "new")).toBeNull();
-    expect(nextStatusOnDrop("new", null)).toBeNull();
-    expect(nextStatusOnDrop("new", "bogus")).toBeNull();
-  });
-});
-
 describe("system pool statuses", () => {
   it("lists invited and applied after shortlisted", () => {
     expect(POOL_STATUSES).toEqual(["new", "shortlisted", "invited", "applied", "contacted", "rejected"]);
   });
   it("never offers invited or applied as a manual target", () => {
-    expect(nextStatusOnDrop("new", "invited")).toBeNull();
-    expect(nextStatusOnDrop("new", "applied")).toBeNull();
+    expect(MANUAL_POOL_STATUSES).not.toContain("invited");
+    expect(MANUAL_POOL_STATUSES).not.toContain("applied");
   });
 });
 
