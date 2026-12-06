@@ -11,6 +11,7 @@ interface PoolToolbarProps {
   selectedCount: number;
   busy: boolean;
   onBulkReveal: () => void;
+  onInvite: () => void;
   onMove: (status: ManualPoolStatus) => void;
   onReject: () => void;
   onMoreCandidates: () => void;
@@ -34,7 +35,7 @@ export function PoolToolbar(p: PoolToolbarProps) {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled title="Coming soon" className={BTN}>Invite to apply</button>
+          <button type="button" disabled={p.selectedCount === 0 || p.busy} onClick={p.onInvite} className={BTN}>Invite to apply</button>
           <button type="button" onClick={p.onMoreCandidates} className={BTN}>Get more candidates</button>
         </div>
       </div>

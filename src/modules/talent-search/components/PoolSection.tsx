@@ -5,6 +5,7 @@ import { errorText, isNoContactData, revealMessage } from "../logic";
 import { NO_FILTERS, filterPool, revealPlan, revealSummary, type PoolFilters, type RevealOutcome, type RevealPlan } from "../pool";
 import type { ManualPoolStatus, PoolEntry } from "../types";
 import { BulkRevealDialog } from "./BulkRevealDialog";
+import { InviteDialog } from "./InviteDialog";
 import { PoolBoard } from "./PoolBoard";
 import { PoolTable } from "./PoolTable";
 import { PoolToolbar, type PoolView } from "./PoolToolbar";
@@ -43,6 +44,7 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
   const [summary, setSummary] = useState<string | null>(null);
   const [rowRevealId, setRowRevealId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
+  const [inviting, setInviting] = useState<PoolEntry[] | null>(null);
 
   const qc = useQueryClient();
   const reveal = useReveal();
@@ -111,7 +113,7 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
     <div className="space-y-3">
       <PoolToolbar
         view={view} onView={changeView} filters={filters} onFilters={setFilters} selectedCount={selected.length}
-        busy={bulkStatus.isPending || revealing} onBulkReveal={() => setPlan(revealPlan(selected))} onMove={bulkMove}
+        busy={bulkStatus.isPending || revealing} onBulkReveal={() => setPlan(revealPlan(selected))} onInvite={() => setInviting(selected)} onMove={bulkMove}
         onReject={() => bulkMove("rejected")} onMoreCandidates={onMoreCandidates}
       />
       {actionError && <p role="alert" className="text-sm text-red-600">{actionError}</p>}
@@ -126,6 +128,10 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
           error={setStatus.error ? errorText(setStatus.error) : null}
         />
       )}
+      <InviteDialog
+        screeningId={screeningId} entries={inviting ?? []} open={inviting !== null}
+        onClose={() => { setInviting(null); }}
+      />
       <BulkRevealDialog
         open={plan !== null} count={plan?.count ?? 0} credits={plan?.credits ?? 0} running={revealing}
         summary={summary} onConfirm={confirmBulkReveal} onClose={closeDialog}

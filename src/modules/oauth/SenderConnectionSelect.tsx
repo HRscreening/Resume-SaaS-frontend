@@ -6,9 +6,11 @@ interface SenderConnectionSelectProps {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
+  // Set false where the HireSort system sender must not be offered (outreach sequences).
+  allowSystem?: boolean;
 }
 
-export function SenderConnectionSelect({ value, onChange, disabled }: SenderConnectionSelectProps) {
+export function SenderConnectionSelect({ value, onChange, disabled, allowSystem = true }: SenderConnectionSelectProps) {
   const connections = useOAuthConnections();
   const eligible = (connections.data ?? []).filter(canSendEmail);
 
@@ -31,7 +33,7 @@ export function SenderConnectionSelect({ value, onChange, disabled }: SenderConn
         disabled={disabled || connections.isLoading}
         className="mt-1 h-10 w-full rounded-xl border border-[#D4D4D4] bg-white px-3 text-sm text-[#0F0F0F] focus:border-[#0F0F0F] focus:outline-none disabled:opacity-60"
       >
-        <option value="system">HireSort system email</option>
+        {allowSystem && <option value="system">HireSort system email</option>}
         {eligible.map((connection) => (
           <option key={connection.id} value={connection.id}>
             {connection.account_display_name
@@ -41,9 +43,11 @@ export function SenderConnectionSelect({ value, onChange, disabled }: SenderConn
         ))}
       </select>
       {connections.isError && (
-        <p className="mt-1 text-[11px] text-red-600">Connected senders could not be loaded. System email is still available.</p>
+        <p className="mt-1 text-[11px] text-red-600">
+          Connected senders could not be loaded.{allowSystem ? " System email is still available." : ""}
+        </p>
       )}
-      {!connections.isLoading && !connections.isError && eligible.length === 0 && (
+      {allowSystem && !connections.isLoading && !connections.isError && eligible.length === 0 && (
         <p className="mt-1 text-[11px] text-[#737373]">
           Want replies from your Gmail?{" "}
           <a href="/settings?tab=integrations" className="underline underline-offset-2">

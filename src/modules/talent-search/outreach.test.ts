@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canStop, outreachLabel, skipSummary } from "./outreach";
+import { DEFAULT_STEPS, buildStartPayload, canStop, inviteToast, outreachLabel, skipSummary, validateSteps } from "./outreach";
 import type { OutreachStatus } from "./types";
 
 const make = (patch: Partial<OutreachStatus>): OutreachStatus => ({
@@ -43,5 +43,37 @@ describe("skipSummary", () => {
   it("groups mixed reasons in a stable order", () => {
     expect(skipSummary([{ reason: "already_invited" }, { reason: "no_email" }]))
       .toBe("2 skipped: 1 without an email, 1 already invited");
+  });
+});
+
+describe("validateSteps", () => {
+  it("accepts the default sequence, which has no em dashes", () => {
+    expect(validateSteps(DEFAULT_STEPS)).toBeNull();
+    expect(JSON.stringify(DEFAULT_STEPS)).not.toContain("\u2014");
+  });
+  it("requires the apply link in every body", () => {
+    const steps = DEFAULT_STEPS.map((s, i) => (i === 0 ? { ...s, body: "Hi there" } : s));
+    expect(validateSteps(steps)).toBe("Step 1 needs the apply link");
+  });
+  it("rejects unknown merge fields", () => {
+    const steps = DEFAULT_STEPS.map((s, i) => (i === 1 ? { ...s, subject: "Pay {{salary}}" } : s));
+    expect(validateSteps(steps)).toBe("Unknown field {{salary}} in step 2");
+  });
+});
+
+describe("buildStartPayload", () => {
+  it("sends the edited steps and the chosen connection", () => {
+    const steps = DEFAULT_STEPS.map((s, i) => (i === 0 ? { ...s, subject: "Edited {{job_title}}" } : s));
+    expect(buildStartPayload(["a", "b"], "conn1", steps)).toEqual({
+      pool_entry_ids: ["a", "b"], oauth_connection_id: "conn1", steps,
+    });
+  });
+});
+
+describe("inviteToast", () => {
+  it("adds the skip summary only when someone was skipped", () => {
+    expect(inviteToast({ started: ["a", "b"], skipped: [] })).toBe("Invited 2.");
+    expect(inviteToast({ started: ["a"], skipped: [{ pool_entry_id: "x", reason: "no_email" }] }))
+      .toBe("Invited 1. 1 skipped: 1 without an email");
   });
 });
