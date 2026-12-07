@@ -1,4 +1,3 @@
-import { assertWithinCallingWindow } from "@/lib/callingWindow";
 import { getAccessToken } from "@/lib/auth";
 import { assertWritable, setAccountRole } from "@/lib/accountSession";
 import { clearSessionHint } from "@/lib/sessionHint";
@@ -880,13 +879,8 @@ export async function triggerVoiceCalls(
   // TEMPORARY (2026-07-13): dial a UI-entered number for a single candidate.
   phoneOverride?: string | null,
 ): Promise<import("@/types").TriggerCallsResponse> {
-  // Refresh at click time so a changed window or elapsed boundary is respected.
-  // Scheduled calls are validated by the scheduling API, not against "now".
-  // ! Why frontend is responsible for this validation . Two API call for one task ?
-  if (!scheduledAt) {
-    const { voice_config } = await getVoiceConfig(screeningId);
-    assertWithinCallingWindow(voice_config?.calling_window);
-  }
+  // The server authoritatively validates configuration, timing, phone,
+  // permissions, active calls, duplicates and quota for both single and bulk.
   return request(`/api/v1/screenings/${screeningId}/voice/calls`, {
     method: "POST",
     body: JSON.stringify({
@@ -926,8 +920,20 @@ export async function listVoiceCalls(
 
 export async function listCallCandidates(
   screeningId: string,
+  offset = 0,
+  limit = 100,
 ): Promise<import("@/types").CallCandidatesResponse> {
-  return request(`/api/v1/screenings/${screeningId}/voice/candidates`);
+  const qs = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  return request(`/api/v1/screenings/${screeningId}/voice/candidates?${qs.toString()}`);
+}
+
+export async function getCallCandidate(
+  screeningId: string,
+  resumeId: string,
+): Promise<import("@/types").CallCandidateResponse> {
+  return request(
+    `/api/v1/screenings/${screeningId}/voice/candidates/${encodeURIComponent(resumeId)}`,
+  );
 }
 
 export async function getCallScorecard(
@@ -935,6 +941,13 @@ export async function getCallScorecard(
   callId: string,
 ): Promise<import("@/types").CallScorecardDetail> {
   return request(`/api/v1/screenings/${screeningId}/voice/calls/${callId}/scorecard`);
+}
+
+export async function getCallTranscript(
+  screeningId: string,
+  callId: string,
+): Promise<import("@/types").CallTranscriptResponse> {
+  return request(`/api/v1/screenings/${screeningId}/voice/calls/${callId}/transcript`);
 }
 
 export async function overrideCallScorecard(

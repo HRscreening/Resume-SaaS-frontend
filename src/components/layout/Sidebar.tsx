@@ -6,6 +6,7 @@ import { clearAuthCache } from "@/lib/auth";
 import { getUsage, listScreenings } from "@/lib/api";
 import { useUserKey, userKey } from "@/lib/userKey";
 import { useAccount } from "@/hooks/useAccount";
+import { useProfile } from "@/hooks/useProfile";
 import { useUsage } from "@/hooks/useUsage";
 import { creditBalance } from "@/modules/subscription/credits";
 import { useUserUsageQuotas } from "@/modules/subscription/useSubscription";
@@ -70,8 +71,9 @@ export function SidebarInner({ onNavigate, collapsed = false, onToggleCollapsed 
   const { unlimited } = useUsage();
 
 
-  const [displayName, setDisplayName] = useState<string | null>(null);
-  const [email, setEmail] = useState<string | null>(null);
+  const { data: profile } = useProfile();
+  const displayName = profile?.full_name ?? null;
+  const email = profile?.email ?? null;
   const [loggingOut, setLoggingOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { data: quotaUsage, isPending: creditsLoading } = useUserUsageQuotas(menuOpen);
@@ -111,17 +113,6 @@ export function SidebarInner({ onNavigate, collapsed = false, onToggleCollapsed 
     // queryClient.prefetchQuery({ queryKey: userKey("screenings"), queryFn: listScreenings });
     //! Not requuired
   }
-
-  useEffect(() => {
-    const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        setEmail(data.user.email ?? null);
-        const meta = data.user.user_metadata;
-        setDisplayName(meta?.full_name ?? meta?.name ?? null);
-      }
-    });
-  }, []);
 
   // Close menu on outside click
   useEffect(() => {

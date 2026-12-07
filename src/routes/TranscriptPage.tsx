@@ -1,7 +1,7 @@
 import { useParams, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { getCallScorecard } from "@/lib/api";
-import type { CallScorecardDetail, TranscriptTurn } from "@/types";
+import { getCallScorecard, getCallTranscript } from "@/lib/api";
+import type { CallScorecardDetail, CallTranscriptResponse } from "@/types";
 import { formatDuration, scoreTone, recommendationChip, verdictChip, TONE_HEX, TONE_CHIP } from "@/components/screening/voice/scorecard/scorecardUtils";
 import type { Chip } from "@/components/screening/voice/scorecard/scorecardUtils";
 import { ArrowLeft, Printer } from "lucide-react";
@@ -30,11 +30,21 @@ export default function TranscriptPage() {
     callId: string;
   };
 
-  const { data, isLoading, isError } = useQuery<CallScorecardDetail>({
+  const scorecardQuery = useQuery<CallScorecardDetail>({
     queryKey: ["call-scorecard", screeningId, callId],
     queryFn: () => getCallScorecard(screeningId, callId),
     staleTime: 60_000,
   });
+
+  const transcriptQuery = useQuery<CallTranscriptResponse>({
+    queryKey: ["call-transcript", screeningId, callId],
+    queryFn: () => getCallTranscript(screeningId, callId),
+    staleTime: 60_000,
+  });
+
+  const isLoading = scorecardQuery.isLoading || transcriptQuery.isLoading;
+  const isError = scorecardQuery.isError || transcriptQuery.isError;
+  const data = scorecardQuery.data;
 
   if (isLoading) {
     return (
@@ -66,12 +76,13 @@ export default function TranscriptPage() {
     );
   }
 
-  const turns: TranscriptTurn[] = data.transcript ?? [];
+  const turns = transcriptQuery.data?.transcript ?? [];
   const rec = recommendationChip(data.recommendation);
   const ver = verdictChip(data.qualification?.verdict);
   const tone = scoreTone(data.overall_score);
+  const lastTimestamp = turns[turns.length - 1]?.timestamp ?? null;
   const duration = formatDuration(
-    turns.length > 0 ? Math.ceil(turns[turns.length - 1].ts) : null,
+    lastTimestamp == null ? null : Math.ceil(lastTimestamp),
   );
 
   return (
@@ -172,7 +183,7 @@ export default function TranscriptPage() {
                         {isAgent ? "AI Interviewer" : "Candidate"}
                       </span>
                       <span className="text-[10px] tabular-nums text-[#A3A3A3] opacity-0 group-hover:opacity-100 transition-opacity">
-                        {formatTimestamp(turn.ts)}
+                        {turn.timestamp == null ? "--:--" : formatTimestamp(turn.timestamp)}
                       </span>
                     </div>
                     <p className="text-sm leading-relaxed text-[#404040]">{turn.text}</p>

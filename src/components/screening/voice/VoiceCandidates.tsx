@@ -7,17 +7,17 @@ import type { CandidateCallReason } from "@/types";
 import { defaultScheduleValue } from "@/lib/scheduleTime";
 import { useAccount } from "@/hooks/useAccount";
 
-const REASON: Record<CandidateCallReason, { label: string; style: string }> = {
+const REASON: Partial<Record<CandidateCallReason, { label: string; style: string }>> = {
   callable: { label: "Callable", style: "bg-green-100 text-green-700" },
   recall: { label: "Called before", style: "bg-sky-100 text-sky-700" },
-  in_progress: { label: "Call in progress", style: "bg-indigo-100 text-indigo-700" },
+  already_in_progress: { label: "Call in progress", style: "bg-indigo-100 text-indigo-700" },
   no_phone: { label: "No phone number", style: "bg-amber-100 text-amber-700" },
 };
 
 // Keep refreshing while a call is live so a row flips back to callable/recall
 // once the interview finishes.
 function hasLiveCall(reasons: CandidateCallReason[]): boolean {
-  return reasons.includes("in_progress");
+  return reasons.includes("already_in_progress");
 }
 
 /** `datetime-local` value (local wall-clock, no tz) → ISO 8601 with offset. */
@@ -40,7 +40,7 @@ export function VoiceCandidates({ screeningId }: VoiceCandidatesProps) {
     queryKey: ["voice-candidates", screeningId],
     queryFn: () => listCallCandidates(screeningId),
     refetchInterval: (q) =>
-      hasLiveCall((q.state.data?.candidates ?? []).map((c) => c.reason)) ? 3000 : false,
+      hasLiveCall((q.state.data?.candidates ?? []).map((c) => c.reason_code)) ? 3000 : false,
   });
 
   const invalidate = () => {
@@ -132,7 +132,10 @@ export function VoiceCandidates({ screeningId }: VoiceCandidatesProps) {
           </thead>
           <tbody>
             {candidates.map((c) => {
-              const reason = REASON[c.reason];
+              const reason = REASON[c.reason_code] ?? {
+                label: c.reason,
+                style: "bg-slate-100 text-slate-700",
+              };
               const calling = callMut.isPending && callMut.variables === c.resume_id;
               const scheduling =
                 scheduleMut.isPending && scheduleMut.variables?.resumeId === c.resume_id;
@@ -157,7 +160,7 @@ export function VoiceCandidates({ screeningId }: VoiceCandidatesProps) {
                   <td className="px-4 py-3 text-right">
                     {!c.eligible ? (
                       <span className="text-xs text-[#A3A3A3]">
-                        {c.reason === "in_progress" ? "In progress" : "Not callable"}
+                        {c.reason}
                       </span>
                     ) : !canWrite ? null : isOpen ? (
                       <div className="flex flex-col items-end gap-2">
@@ -198,7 +201,7 @@ export function VoiceCandidates({ screeningId }: VoiceCandidatesProps) {
                           disabled={busy}
                           className="h-8 px-3 border border-[#0F0F0F] bg-[#0F0F0F] text-white text-xs font-medium rounded-lg hover:bg-[#262626] disabled:opacity-50"
                         >
-                          {calling ? "Starting…" : c.reason === "recall" ? "Call again" : "Call now"}
+                          {calling ? "Starting…" : c.reason_code === "recall" ? "Call again" : "Call now"}
                         </button>
                       </div>
                     )}

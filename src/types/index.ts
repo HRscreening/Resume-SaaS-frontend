@@ -598,10 +598,27 @@ export interface SkippedResume {
   resume_id: string;
   candidate_name: string | null;
   candidate_phone: string | null;
+  code: VoiceEligibilityCode;
   reason: string;
 }
 
-export type CandidateCallReason = "callable" | "recall" | "in_progress" | "no_phone";
+export type VoiceEligibilityCode =
+  | "callable"
+  | "recall"
+  | "voice_round_not_ready"
+  | "candidate_not_found"
+  | "candidate_not_in_screening"
+  | "no_phone"
+  | "invalid_phone"
+  | "already_in_progress"
+  | "scheduled_time_in_past"
+  | "outside_calling_window"
+  | "quota_exceeded"
+  | "duplicate_resume_id"
+  | "phone_override_not_allowed";
+
+/** @deprecated Use VoiceEligibilityCode. */
+export type CandidateCallReason = VoiceEligibilityCode;
 
 export interface CallCandidate {
   resume_id: string;
@@ -609,7 +626,8 @@ export interface CallCandidate {
   candidate_phone: string | null;
   phone_e164: string | null;
   eligible: boolean;
-  reason: CandidateCallReason;
+  reason_code: VoiceEligibilityCode;
+  reason: string;
   last_call_id: string | null;
   last_call_status: CallDisplayStatus | null;
   voice_score: number | null;
@@ -620,6 +638,43 @@ export interface CallCandidatesResponse {
   hiring_company?: string | null;
   default_country_code: string;
   candidates: CallCandidate[];
+  has_more: boolean;
+  next_offset: number | null;
+}
+
+/** Compact eligibility data returned by the single-candidate Phone-tab API. */
+export interface VoiceCandidateSummary {
+  candidate_phone: string | null;
+  phone_e164: string | null;
+  eligible: boolean;
+  reason_code: VoiceEligibilityCode;
+  reason: string;
+}
+
+/** Compact latest-call projection used by the Phone tab. The full call model
+ * remains available from GET /voice/calls for call-management screens. */
+export interface CandidateLatestCall {
+  id: string;
+  display_status: CallDisplayStatus;
+  display_detail: string | null;
+  duration_seconds: number | null;
+  has_transcript: boolean;
+  recording_status: RecordingStatus | null;
+  attempt_no: number;
+  is_partial: boolean;
+  interruption_stage: "opening" | "mid_interview" | "closing" | null;
+  questions_remaining: number | null;
+  scheduled_at: string | null;
+  ended_at: string | null;
+  rescheduled_by_candidate: boolean;
+  reschedule_no: number;
+  reschedule_requested_time: string | null;
+}
+
+export interface CallCandidateResponse {
+  voice_ready: boolean;
+  candidate: VoiceCandidateSummary;
+  latest_call: CandidateLatestCall | null;
 }
 
 export interface TriggerCallsResponse {
@@ -632,10 +687,15 @@ export interface CallsListResponse {
 }
 
 export interface TranscriptTurn {
-  speaker: string;
+  speaker: "agent" | "candidate";
   text: string;
-  ts: number;
-  confidence: number | null;
+  timestamp: number | null;
+}
+
+export interface CallTranscriptResponse {
+  call_id: string;
+  available: boolean;
+  transcript: TranscriptTurn[];
 }
 
 export interface ScoreDriverCategory {
@@ -706,7 +766,6 @@ export interface CallScorecardDetail {
   flags: string[] | null;
   is_partial: boolean;
   reviewer_override: Record<string, unknown> | null;
-  transcript: TranscriptTurn[] | null;
   recording_url: string | null;
   score_drivers: ScoreDrivers | null;
   qualification: Qualification | null;

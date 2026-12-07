@@ -58,7 +58,7 @@ export function CandidatesTable({
   onLoadMore
 }: CandidatesTableProps) {
 
-  const { search, setScreenId, setAnalysisTab } = useScreeningDetailsNavigation()
+  const { search, setScreenId, openAnalysisTab } = useScreeningDetailsNavigation()
   const { canWrite } = useAccount();
 
   const { selectedCandidates, toggleSelection, togglePageSelection } = useSelectedCandidates();
@@ -78,13 +78,11 @@ export function CandidatesTable({
   // const screeningSearchParams: ScreeningsSearchParams = screeningSearchSchema.parse(search);
 
   const handleViewAllNotes = (resumeId: string) => {
-    setScreenId(resumeId);
-    setAnalysisTab("note");
+    openAnalysisTab(resumeId, "note");
   };
 
   const onVoiceIconClick = (resumeId: string) => {
-    setScreenId(resumeId);
-    setAnalysisTab("voice");
+    openAnalysisTab(resumeId, "voice");
   };
 
 

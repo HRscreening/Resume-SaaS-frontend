@@ -4,21 +4,29 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useErrorToast } from "@/lib/useErrorToast";
 import {
-  getVoiceConfig,
-  listCallCandidates,
-  listVoiceCalls,
+  getCallCandidate,
   triggerVoiceCalls,
   cancelScheduledCall,
   downloadVoiceScorecard,
   rescheduleVoiceCall,
 } from "@/lib/api";
-import type { CallListItem, CallCandidate, CallDisplayStatus } from "@/types";
+import type {
+  CandidateLatestCall,
+  CallDisplayStatus,
+  VoiceCandidateSummary,
+} from "@/types";
 import { VoiceScorecardDetails } from "./VoiceScorecardDetails";
 import { InterruptionNotice } from "./InterruptionNotice";
 import { toInputValue, defaultScheduleValue } from "@/lib/scheduleTime";
 import { Download, ExternalLink, Loader2 } from "lucide-react";
 import { useAccount } from "@/hooks/useAccount";
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 
 interface CandidateVoicePanelProps {
   screeningId: string;
@@ -30,7 +38,7 @@ interface CandidateVoicePanelProps {
 // Call display buckets still moving through the pipeline → keep polling.
 const ACTIVE: CallDisplayStatus[] = ["queued", "calling", "in_interview", "processing"];
 
-function isScheduledPending(c: CallListItem): boolean {
+function isScheduledPending(c: CandidateLatestCall): boolean {
   return (
     c.display_status === "queued" &&
     c.scheduled_at != null &&
@@ -52,18 +60,29 @@ function statusBadge(s: CallDisplayStatus): { label: string; cls: string } {
   }
 }
 
-function scoreColor(n: number | null | undefined): string {
-  if (n == null) return "text-[#A3A3A3]";
-  if (n >= 75) return "text-green-700";
-  if (n >= 50) return "text-amber-600";
-  return "text-red-600";
-}
-
 function formatDuration(seconds: number | null | undefined): string | null {
   if (seconds == null || seconds <= 0) return null;
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
   return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+}
+
+function interruptionLabel(stage: CandidateLatestCall["interruption_stage"]): string | null {
+  switch (stage) {
+    case "opening": return "Ended during opening";
+    case "mid_interview": return "Ended during interview";
+    case "closing": return "Ended during closing";
+    default: return null;
+  }
+}
+
+function recordingLabel(status: CandidateLatestCall["recording_status"]): string {
+  switch (status) {
+    case "ready": return "Available";
+    case "processing": return "Processing";
+    case "failed": return "Unavailable";
+    default: return "Not available";
+  }
 }
 
 /** Default the schedule picker to ~1 hour out, in the user's local time. */
@@ -98,31 +117,32 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
   const [phoneDraft, setPhoneDraft] = useState<string | null>(null);
   const [editingPhone, setEditingPhone] = useState(false);
 
-  const { data: config, isLoading: configLoading } = useQuery({
-    queryKey: ["voice-config", screeningId],
-    queryFn: () => getVoiceConfig(screeningId),
-    staleTime: 60_000,
-  });
-
-  const { data: candidatesResp, isLoading: candidatesLoading } = useQuery({
-    queryKey: ["voice-candidates", screeningId],
-    queryFn: () => listCallCandidates(screeningId),
+  const {
+    data: candidateResp,
+    isPending: candidatePending,
+    isFetching: candidateFetching,
+    isError: candidateError,
+    error: candidateQueryError,
+    refetch: refetchCandidate,
+  } = useQuery({
+    queryKey: ["voice-candidate", screeningId, resumeId],
+    queryFn: () => getCallCandidate(screeningId, resumeId),
     staleTime: 15_000,
-  });
-
-
-  const { data: callsResp, isLoading: callsLoading } = useQuery({
-    queryKey: ["voice-calls", screeningId],
-    queryFn: () => listVoiceCalls(screeningId),
-    // Poll while this candidate has a live call so the panel advances on its own.
+    // Opening Phone should always reconcile with the server. Otherwise a
+    // cached pre-call response can hide a call created in another surface.
+    refetchOnMount: "always",
+    // The candidate endpoint includes its latest call. Poll only this compact
+    // resource while it can change instead of reloading every call in the screening.
     refetchInterval: (q) => {
-      const calls = (q.state.data?.calls ?? []).filter((c) => c.resume_id === resumeId);
-      return calls.some((c) => ACTIVE.includes(c.display_status)) ? 3000 : false;
+      const call = q.state.data?.latest_call;
+      if (!call || !ACTIVE.includes(call.display_status)) return false;
+      return isScheduledPending(call) ? 15_000 : 3000;
     },
   });
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["voice-calls", screeningId] });
+    queryClient.invalidateQueries({ queryKey: ["voice-candidate", screeningId, resumeId] });
     queryClient.invalidateQueries({ queryKey: ["voice-candidates", screeningId] });
   };
 
@@ -182,16 +202,10 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
       toast.error(e instanceof Error ? e.message : "Could not move this interview"),
   });
 
-  const isLoading = configLoading || candidatesLoading || callsLoading;
-
-  const voiceReady = Boolean(
-    config?.voice_config?.enabled &&
-    (config.voice_config.question_plan?.length ?? 0) > 0,
-  );
-
-  const candidate: CallCandidate | undefined = candidatesResp?.candidates.find((c) => c.resume_id === resumeId);
-  // Calls list is newest-first → first match is the latest attempt.
-  const latestCall: CallListItem | undefined = callsResp?.calls.find((c) => c.resume_id === resumeId);
+  const isLoading = candidatePending;
+  const voiceReady = candidateResp?.voice_ready ?? false;
+  const candidate: VoiceCandidateSummary | undefined = candidateResp?.candidate;
+  const latestCall: CandidateLatestCall | null | undefined = candidateResp?.latest_call;
   useEffect(() => {
     if (!latestCall || latestCall.display_status !== "ready" || trackedVoiceCalls.current.has(latestCall.id)) return;
     trackedVoiceCalls.current.add(latestCall.id);
@@ -227,7 +241,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
 
   // TEMPORARY (2026-07-13): the number we'll actually dial. Defaults to the
   // candidate's resume phone; the recruiter can override it for a test call.
-  const knownPhone = candidate?.candidate_phone ?? candidate?.phone_e164 ?? latestCall?.phone_e164 ?? "";
+  const knownPhone = candidate?.candidate_phone ?? candidate?.phone_e164 ?? "";
   const phoneValue = phoneDraft ?? knownPhone;
   // Phone override stays available (test calls need it) but no longer occupies
   // the panel by default: plain text + "edit" until the recruiter asks for it.
@@ -260,19 +274,44 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
   // ── Loading state ──────────────────────────────────────────────────────────
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-16">
-        <div className="h-6 w-6 rounded-full border-2 border-[#0F0F0F] border-t-transparent animate-spin" />
+      <div role="status" className="flex items-center justify-center gap-2 py-16 text-xs text-[#737373]">
+        <Loader2 size={16} className="animate-spin" />
+        Loading phone interview…
+      </div>
+    );
+  }
+
+  if (candidateError) {
+    return (
+      <div role="alert" className="space-y-3 rounded-xl border border-red-100 bg-red-50 p-4">
+        <p className="text-xs text-red-700">
+          {candidateQueryError instanceof Error
+            ? candidateQueryError.message
+            : "Could not load this candidate's phone interview."}
+        </p>
+        <button
+          type="button"
+          onClick={() => void refetchCandidate()}
+          className="h-8 rounded-lg border border-red-200 bg-white px-3 text-xs font-medium text-red-700 hover:bg-red-50"
+        >
+          Try again
+        </button>
       </div>
     );
   }
 
   // ── Voice round not configured ───────────────────────────────────────────
-  if (!voiceReady) {
+  if (!voiceReady && !latestCall) {
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-2">
           <span className="text-[#404040]"><PhoneIcon size={14} /></span>
           <p className="text-xs font-semibold text-[#737373] uppercase tracking-wide">Voice Screening</p>
+          {candidateFetching && (
+            <span className="inline-flex items-center gap-1 text-[11px] text-[#A3A3A3]">
+              <Loader2 size={11} className="animate-spin" /> Updating…
+            </span>
+          )}
         </div>
         <div className="bg-[#F5F3EE] rounded-xl p-4">
           <p className="text-xs text-[#404040] leading-relaxed">
@@ -298,7 +337,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
 
   /** Open the same picker prefilled with the booking's current time, so a small
    *  correction ("half an hour later") is an edit rather than a re-entry. */
-  const openReschedule = (call: CallListItem) => {
+  const openReschedule = (call: CandidateLatestCall) => {
     setMovingCallId(call.id);
     setScheduleAt(call.scheduled_at ? toInputValue(new Date(call.scheduled_at))
                                     : defaultScheduleValue());
@@ -380,11 +419,27 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
       <div className="space-y-4">
         {/* Section header */}
 
-        <div className="flex flex-row w-full justify-between">
+        <div className="space-y-2.5">
 
-          <div className="flex items-center gap-2">
-            <span className="text-[#404040]"><PhoneIcon size={14} /></span>
-            <p className="text-xs font-semibold text-[#737373] uppercase tracking-wide">Voice Screening</p>
+          <div className="flex w-full items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+            <span className="shrink-0 text-[#404040]"><PhoneIcon size={14} /></span>
+            <p className="whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-[#737373]">Voice Screening</p>
+            {candidateFetching && (
+              <Loader2 size={12} className="shrink-0 animate-spin text-[#A3A3A3]" aria-label="Updating voice screening" />
+            )}
+            </div>
+            {scheduled ? (
+              <span className="flex shrink-0 items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1 text-xs font-semibold text-purple-700">
+                <span className="h-2 w-2 rounded-full bg-purple-500" />
+                {latestCall.rescheduled_by_candidate ? "Rescheduled" : "Scheduled"}
+              </span>
+            ) : (
+              <span className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${chip.cls}`}>
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: withdrew ? "#E11D48" : quitMidway ? "#EA580C" : done ? "#22C55E" : "#A3A3A3" }} />
+                {chip.label}
+              </span>
+            )}
           </div>
 
           {/* Sharing is deliberately NOT here. The report covers resume plus
@@ -392,25 +447,14 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
               it lives once in the drawer header (AnalysisSheet). Mounting it
               here too put two Share buttons in the same open drawer. */}
 
-          {/* Status + Score row */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              {scheduled ? (
-                <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold bg-purple-50 border-purple-200 text-purple-700">
-                  <div className="h-2 w-2 rounded-full bg-purple-500" />
-                  {latestCall.rescheduled_by_candidate ? "Rescheduled" : "Scheduled"}
-                </span>
-              ) : (
-                <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${chip.cls}`}>
-                  <div className="h-2 w-2 rounded-full" style={{ backgroundColor: withdrew ? "#E11D48" : quitMidway ? "#EA580C" : done ? "#22C55E" : "#A3A3A3" }} />
-                  {chip.label}
-                </span>
-              )}
-              {latestCall.is_partial && !quitMidway && (
-                <span className="text-[11px] text-amber-700 font-medium">partial</span>
-              )}
-            </div>
-
+          {/* Secondary actions get their own row so the status remains readable. */}
+          {(done || latestCall.display_detail) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {latestCall.display_detail && (
+              <p className={`mr-auto text-[11px] ${withdrew ? "text-rose-700" : "text-[#737373]"}`}>
+                {latestCall.display_detail}
+              </p>
+            )}
             {done && (
               <button
                 type="button"
@@ -427,35 +471,55 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
               </button>
             )}
 
-            {latestCall.display_detail && (
-              <p className={`text-[11px] ${withdrew ? "text-rose-700" : "text-[#737373]"}`}>
-                {latestCall.display_detail}
-              </p>
-            )}
-
-            {/* {done && latestCall.voice_score != null && (
-            <span className={`text-sm font-bold ${scoreColor(latestCall.voice_score)}`}>
-              {latestCall.voice_score?.toFixed(1)} <span className="text-[11px] font-normal text-[#737373]">voice</span>
-            </span>
-          )} */}
-
             {done && latestCall.has_transcript && (
-              <div className="flex items-center gap-2">
-                <a
-                  href={`/screenings/${screeningId}/voice/calls/${latestCall.id}/transcript`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-[#E8E5DF] text-xs font-medium text-[#404040] hover:bg-[#F5F3EE] transition-colors"
-                >
-                  <ExternalLink size={12} />
-                  View Transcript
-                </a>
-              </div>
+              <a
+                href={`/screenings/${screeningId}/voice/calls/${latestCall.id}/transcript`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-[#E8E5DF] px-2.5 text-xs font-medium text-[#404040] transition-colors hover:bg-[#F5F3EE]"
+              >
+                <ExternalLink size={12} />
+                View Transcript
+              </a>
             )}
-
           </div>
+          )}
 
         </div>
+
+        {/* Re-call is secondary when a scorecard exists, so keep it collapsed
+            until the recruiter explicitly wants to place another call. */}
+        {!scheduled && !active && (
+          <Accordion
+            type="single"
+            collapsible
+            defaultValue={done ? undefined : "call-actions"}
+            className="rounded-xl border border-[#E8E5DF] px-4"
+          >
+            <AccordionItem value="call-actions">
+              <AccordionTrigger className="py-3">
+                <span className="flex min-w-0 items-center gap-2">
+                  <PhoneIcon />
+                  <span>Call candidate again</span>
+                  {phoneValue && (
+                    <span className="truncate text-xs font-normal text-[#737373]">{phoneValue}</span>
+                  )}
+                </span>
+              </AccordionTrigger>
+              <AccordionContent>
+                {voiceReady ? (
+                  scheduling
+                    ? scheduler()
+                    : <div className="space-y-2">{phoneEditor}{canWrite && callButtons(true)}</div>
+                ) : (
+                  <p className="rounded-xl bg-[#F5F3EE] px-4 py-3 text-xs text-[#737373]">
+                    This previous interview remains available, but the voice round must be configured before calling again.
+                  </p>
+                )}
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        )}
 
         {done && (
 
@@ -466,19 +530,52 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
           />
         )}
 
-
-
-
-        {/* Phone & duration */}
-        {/* <div className="flex items-center gap-3 text-xs text-[#737373]">
-          <span>{latestCall.phone_e164}</span>
-          {duration && (
-            <>
-              <span className="h-3 w-px bg-[#E8E5DF]" />
-              <span>{duration} call</span>
-            </>
-          )}
-        </div> */}
+        {done && (
+          <Accordion type="single" collapsible className="rounded-xl border border-[#E8E5DF] px-4">
+            <AccordionItem value="call-details">
+              <AccordionTrigger className="py-3">Call details</AccordionTrigger>
+              <AccordionContent>
+                <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+                  <div>
+                    <dt className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Completed</dt>
+                    <dd className="mt-0.5 text-xs text-[#404040]">
+                      {latestCall.ended_at
+                        ? new Date(latestCall.ended_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+                        : "Not available"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Duration</dt>
+                    <dd className="mt-0.5 text-xs text-[#404040]">{duration ?? "Not available"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Attempt</dt>
+                    <dd className="mt-0.5 text-xs text-[#404040]">{latestCall.attempt_no}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Interview</dt>
+                    <dd className="mt-0.5 text-xs text-[#404040]">
+                      {latestCall.is_partial ? "Partial" : "Completed"}
+                      {interruptionLabel(latestCall.interruption_stage) && (
+                        <span className="text-[#737373]"> · {interruptionLabel(latestCall.interruption_stage)}</span>
+                      )}
+                    </dd>
+                  </div>
+                  {latestCall.is_partial && (latestCall.questions_remaining ?? 0) > 0 && (
+                    <div>
+                      <dt className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Questions remaining</dt>
+                      <dd className="mt-0.5 text-xs text-[#404040]">{latestCall.questions_remaining}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt className="text-[11px] font-medium uppercase tracking-wide text-[#A3A3A3]">Recording</dt>
+                    <dd className="mt-0.5 text-xs text-[#404040]">{recordingLabel(latestCall.recording_status)}</dd>
+                  </div>
+                </dl>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        )}
 
         <InterruptionNotice call={latestCall} />
 
@@ -534,13 +631,6 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
             </p>
           </div>
         )}
-
-
-
-        {/* Re-call is available once the last attempt is finished (done/unreachable). */}
-        {!scheduled && !active && (
-          scheduling ? scheduler() : <div className="space-y-2">{phoneEditor}{canWrite && callButtons(true)}</div>
-        )}
       </div>
     );
   }
@@ -573,11 +663,36 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
       <div className="flex items-center gap-2">
         <span className="text-[#404040]"><PhoneIcon size={14} /></span>
         <p className="text-xs font-semibold text-[#737373] uppercase tracking-wide">Voice Screening</p>
+        {candidateFetching && (
+          <span className="inline-flex items-center gap-1 text-[11px] text-[#A3A3A3]">
+            <Loader2 size={11} className="animate-spin" /> Updating…
+          </span>
+        )}
       </div>
       <div className="bg-[#F5F3EE] rounded-xl p-4">
         <p className="text-xs text-[#404040] leading-relaxed">Run an AI phone interview with this candidate.</p>
       </div>
-      {scheduling ? scheduler() : <div className="space-y-2">{phoneEditor}{canWrite && callButtons(candidate?.reason === "recall")}</div>}
+      {!candidate?.eligible && (
+        <div className="space-y-1.5">
+          <p className="text-xs text-amber-700">
+            {candidate?.reason ?? "This candidate cannot be called right now."}
+          </p>
+          {candidate?.reason_code === "outside_calling_window" && (
+            <Link
+              to="/screenings/$id/voice"
+              params={{ id: screeningId }}
+              className="inline-flex text-xs font-semibold text-[#404040] underline decoration-[#A3A3A3] underline-offset-2 hover:text-[#0F0F0F]"
+            >
+              {canWrite ? "Change calling hours" : "View calling hours"} →
+            </Link>
+          )}
+        </div>
+      )}
+      {candidate?.eligible && (
+        scheduling
+          ? scheduler()
+          : <div className="space-y-2">{phoneEditor}{canWrite && callButtons(candidate.reason_code === "recall")}</div>
+      )}
     </div>
   );
 }

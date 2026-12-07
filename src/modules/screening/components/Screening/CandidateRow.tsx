@@ -181,7 +181,7 @@ export function CandidateRow({
                 </td>
                 {!compact && (
                     <td className="gap-1 py-3 text-center flex justify-start align-middle" onClick={(e) => e.stopPropagation()}>
-                        <AnalysisSheet resume_id={candidate.resume_id} />
+                        <AnalysisSheet resume_id={candidate.resume_id} candidate={candidate} />
                         <AddNote resumeId={candidate.resume_id} screeningId={screening_id} onViwAllNotes={onViwAllNotes} />
                         <MenuButton key={candidate.resume_id} options={MenuOptions} data={candidate} />
 
@@ -189,7 +189,7 @@ export function CandidateRow({
                 )}
                 {compact && isOpen && (
                     <td className="hidden" onClick={(e) => e.stopPropagation()}>
-                        <AnalysisSheet resume_id={candidate.resume_id} />
+                        <AnalysisSheet resume_id={candidate.resume_id} candidate={candidate} />
                     </td>
                 )}
             </ProcessingOverlay>
