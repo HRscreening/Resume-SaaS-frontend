@@ -108,7 +108,7 @@ export function ScreeningToolbar({
           <TimeRangeFilter
             value={state.screenActivityTime}
             onChange={candidateQuery.setActivityTime}
-            activityTypes={["parsed", "scored", "voice", "interview"]}
+            activityTypes={["scored", "voice", "interview"]}
             defaultActivityType="scored"
           />
           <ExperienceRangeSelector setExperienceRange={candidateQuery.setExperience} initialRange={candidateQuery.state.sExp} />

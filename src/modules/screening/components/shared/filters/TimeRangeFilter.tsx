@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, Check, ChevronDown, ChevronLeft, Clock3, Minus, Plus } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, Clock3, Minus, Plus } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -280,24 +280,29 @@ export function TimeRangeFilter({
             </div>
           ) : (
             <>
-              <div className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wide text-[#A3A3A3]">
-                Quick ranges
+              <div
+                className="p-2"
+                onPointerDown={(event) => event.stopPropagation()}
+              >
+                <label className="block text-[10px] font-semibold uppercase tracking-wide text-[#A3A3A3]">
+                  Quick ranges
+                  <select
+                    aria-label="Quick ranges"
+                    value={ACTIVITY_PRESETS.find((preset) => ACTIVITY_PRESET_LABELS[preset] === timeLabel) ?? ""}
+                    onChange={(event) => selectPreset(event.target.value as ActivityPreset)}
+                    className="mt-1.5 h-9 w-full rounded-md border border-[#D4D4D4] bg-white px-2.5 text-sm font-medium normal-case tracking-normal text-[#262626] outline-none focus:border-[#A3A3A3]"
+                  >
+                    <option value="" disabled>
+                      Select a quick range
+                    </option>
+                    {ACTIVITY_PRESETS.map((preset) => (
+                      <option key={preset} value={preset}>
+                        {ACTIVITY_PRESET_LABELS[preset]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
-              <DropdownMenuGroup className="grid grid-cols-2 gap-0.5">
-                {ACTIVITY_PRESETS.map((preset) => {
-                  const label = ACTIVITY_PRESET_LABELS[preset];
-                  return (
-                    <DropdownMenuItem
-                      key={preset}
-                      onSelect={() => selectPreset(preset)}
-                      className="flex min-h-8 cursor-pointer items-center justify-between rounded-md px-2.5 text-sm text-[#262626] focus:bg-[#F1F1F1] focus:text-[#171717]"
-                    >
-                      <span>{label}</span>
-                      {timeLabel === label && <Check size={14} className="text-[#C17A3D]" />}
-                    </DropdownMenuItem>
-                  );
-                })}
-              </DropdownMenuGroup>
 
               <DropdownMenuSeparator className="my-1.5 bg-[#E5E5E5]" />
               <div className="flex items-center gap-2 rounded-lg bg-[#FAFAFA] px-2.5 py-2 text-sm text-[#262626]" onPointerDown={(event) => event.stopPropagation()}>
