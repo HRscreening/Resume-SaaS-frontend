@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { clampTarget, degradedNotices, runBarNotices, runProgressLabel } from "../logic";
+import { clampTarget, degradedNotices, runBarNotices, runProgressLabel, showsFullRun } from "../logic";
 import { RunBar } from "./RunBar";
 
 const base = { jobTitle: "Frontend Engineer", jobIsNew: false, target: 20, search: { status: "sampled" as const, found_count: 0, target_count: 20, provider_status: {} }, pending: false, error: null, onTarget: () => {}, onStart: () => {} };
@@ -41,6 +41,13 @@ describe("RunBar after a run (finding 2 and 6)", () => {
     const html = renderToStaticMarkup(<RunBar {...base} search={done} />);
     expect(html).toMatch(/<button(?![^>]*\sdisabled="")[^>]*>Run again/);
     expect(html).not.toMatch(/<input[^>]*\sdisabled=""/);
+  });
+  it("offers Run again with the results after a full run failed, not after a failed sample", () => {
+    const failed = { ...base.search, status: "failed" as const, found_count: 5 };
+    expect(renderToStaticMarkup(<RunBar {...base} search={failed} />)).toMatch(/<button(?![^>]*\sdisabled="")[^>]*>Run again/);
+    expect(showsFullRun("failed", "job-1")).toBe(true);
+    expect(showsFullRun("failed", null)).toBe(false);
+    expect(showsFullRun("sampled", "job-1")).toBe(false);
   });
   it("stays locked while a run is in progress unless it went stale", () => {
     const running = { ...base.search, status: "running" as const };

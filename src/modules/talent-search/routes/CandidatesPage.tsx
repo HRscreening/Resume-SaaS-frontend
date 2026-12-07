@@ -8,7 +8,7 @@ import {
 import { candidatesOpen, specSummaryLine } from "../flow";
 import {
   CAPPED_STATUSES, DEFAULT_TARGET, MAX_POLL_MS, SPEC_CHANGED_NOTICE, STALE_NOTICE, actionErrorText, errorText,
-  finishedRun, isStale, providerNotice, staleAt, verdictsDiscarded,
+  finishedRun, isStale, providerNotice, showsFullRun, staleAt, verdictsDiscarded,
 } from "../logic";
 import type { SearchResult } from "../types";
 import { EMPTY_FILTERS, type ResultFilters as Filters } from "../metrics";
@@ -21,7 +21,6 @@ import { RunBar } from "../components/RunBar";
 
 const route = getRouteApi("/app-layout/talent-search/$id/candidates");
 const PROGRESS_STEPS = ["Searching 2 sources", "Removing duplicates", "Ranking the best matches"];
-const FULL_RUN_STATUSES = ["running", "completed", "stopped_no_credits", "done"];
 
 export default function CandidatesPage() {
   const { id } = route.useParams();
@@ -41,7 +40,7 @@ export default function CandidatesPage() {
   const s = search.data;
   const stale = isStale(s?.status, s?.updated_at, Date.now());
   const sampled = s?.status === "sampled";
-  const fullRun = !!s && FULL_RUN_STATUSES.includes(s.status);
+  const fullRun = !!s && showsFullRun(s.status, s.screening_id);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const results = useResults(id, fullRun, filters);
   const sample = useSampleResults(id, sampled);

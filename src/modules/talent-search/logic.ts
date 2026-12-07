@@ -197,8 +197,15 @@ export function runBarNotices(search: RunSummary): { credits: string | null; deg
 }
 
 // "done" is the legacy finished state; the backend starts a run from any settled status.
-const STARTABLE_STATUSES = ["sampled", "completed", "stopped_no_credits", "done"];
-const RAN_STATUSES = ["completed", "stopped_no_credits", "done"];
+const STARTABLE_STATUSES = ["sampled", "completed", "stopped_no_credits", "done", "failed"];
+const RAN_STATUSES = ["completed", "stopped_no_credits", "done", "failed"];
+const FULL_RUN_STATUSES = ["running", "completed", "stopped_no_credits", "done"];
+
+// A search with a job got as far as a full run, so a failure there keeps the results and
+// Run again; a failed sample has neither and is retried from the JD page.
+export function showsFullRun(status: string, screeningId: string | null | undefined): boolean {
+  return FULL_RUN_STATUSES.includes(status) || (status === "failed" && !!screeningId);
+}
 
 // A search fills one job: its own, or the one the server creates from its JD, so there is nothing to pick.
 export function canPressStart(status: string, pending: boolean, stale = false): boolean {
