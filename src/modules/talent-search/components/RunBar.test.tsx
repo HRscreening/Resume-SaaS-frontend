@@ -11,8 +11,8 @@ describe("run bar copy", () => {
     expect(runBarNotices({ status: "completed" as const, found_count: 3, target_count: 10, provider_status: {} }).credits).toBeNull();
     expect(runProgressLabel(12, 20)).toBe("12 of 20 added");
   });
-  it("names every degraded provider", () => {
-    expect(degradedNotices({ crustdata: "unavailable", apollo: "ok" })).toEqual(["Crustdata unavailable, results from other sources"]);
+  it("warns once about degraded sources without naming them", () => {
+    expect(degradedNotices({ crustdata: "unavailable", apollo: "ok" })).toEqual(["Some sources were unavailable, so you may see fewer candidates."]);
     expect(degradedNotices({ apollo: "ok" })).toEqual([]);
   });
   it("clamps the target to 1 to 100", () => {

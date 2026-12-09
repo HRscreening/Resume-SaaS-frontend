@@ -41,16 +41,28 @@ export function formatMonths(months: number): string {
   return `${rest}m`;
 }
 
-const SOURCE_LABELS: Record<string, string> = { crustdata: "Crustdata", coresignal: "Coresignal", apollo: "Apollo", internal: "Your resumes", sample: "Sample data" };
+// Recruiters never see which data vendor a person came from: every external source
+// reads as one generic label. Vendor names show only in test-mode tools (vendorLabel).
+const SOURCE_LABELS: Record<string, string> = { internal: "Your resumes", sample: "Sample data" };
+export const EXTERNAL_SOURCE_LABEL = "HireSort talent network";
+const VENDOR_LABELS: Record<string, string> = { crustdata: "Crustdata", coresignal: "Coresignal", apollo: "Apollo", prospeo: "Prospeo", contactout: "ContactOut" };
 
 export function sourceLabel(source: string): string {
-  return SOURCE_LABELS[source] ?? source;
+  return SOURCE_LABELS[source] ?? EXTERNAL_SOURCE_LABEL;
 }
 
+export function sourcesLabel(sources: string[]): string {
+  return [...new Set(sources.map(sourceLabel))].join(" + ");
+}
+
+export function vendorLabel(source: string): string {
+  return VENDOR_LABELS[source] ?? sourceLabel(source);
+}
+
+export const SOURCES_DOWN_NOTICE = "Some sources were unavailable, so you may see fewer candidates.";
+
 export function providerNotice(status: Record<string, string>): string {
-  const down = Object.entries(status).filter(([, state]) => state !== "ok").map(([name]) => sourceLabel(name));
-  if (down.length === 0) return "";
-  return `${down.length} source${down.length > 1 ? "s" : ""} unavailable: ${down.join(", ")}`;
+  return Object.values(status).some((state) => state !== "ok") ? SOURCES_DOWN_NOTICE : "";
 }
 
 export const FIT_LABEL: Record<string, string> = { strong: "Strong fit", good: "Good fit", partial: "Partial fit", weak: "Weak fit" };
@@ -180,9 +192,8 @@ export function runProgressLabel(found: number, target: number): string {
 }
 
 export function degradedNotices(status: Record<string, string>): string[] {
-  return Object.entries(status)
-    .filter(([, state]) => state !== "ok")
-    .map(([name]) => `${sourceLabel(name)} unavailable, results from other sources`);
+  const notice = providerNotice(status);
+  return notice ? [notice] : [];
 }
 
 type RunSummary = Pick<TalentSearch, "status" | "found_count" | "target_count" | "provider_status">;
@@ -244,13 +255,11 @@ export function refreshedLabel(iso: string | null | undefined): string {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const NO_CONTACT_DATA = "No contact data available";
 
-// "Last checked 12 Nov 2026 via Crustdata"; the date uses UTC parts so it never depends on the runner.
-export function lastCheckedLabel(refreshedAt: string | null | undefined, sources: string[]): string {
+// "Last checked 12 Nov 2026"; the date uses UTC parts so it never depends on the runner.
+export function lastCheckedLabel(refreshedAt: string | null | undefined): string {
   const date = refreshedAt ? new Date(refreshedAt) : null;
   if (!date || Number.isNaN(date.getTime())) return "Not checked yet";
-  const when = `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
-  const via = sources.length > 0 ? ` via ${sources.map(sourceLabel).join(" + ")}` : "";
-  return `Last checked ${when}${via}`;
+  return `Last checked ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
 // The reveal endpoint answers 404 with this detail when no vendor had data (nothing is charged).

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { formatScore } from "../scoreExplain";
 import { Check, Minus, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { FIT_LABEL, SWITCH_LABEL, formatMonths, lastCheckedLabel, sourceLabel } from "../logic";
+import { FIT_LABEL, SWITCH_LABEL, formatMonths, lastCheckedLabel, sourcesLabel, vendorLabel } from "../logic";
 import { canStop, outreachLabel } from "../outreach";
 import type { Freshness, OutreachStatus, SearchResult } from "../types";
 import { FreshnessBadge } from "./FreshnessBadge";
@@ -30,11 +30,11 @@ function dateRange(start?: string | null, end?: string | null, current?: boolean
   return `${fmt(start) || "?"} to ${current || !end ? "now" : fmt(end)}`;
 }
 
-export function FreshnessLine({ freshness, refreshedAt, sources, needsReview }: { freshness: Freshness; refreshedAt: string | null; sources: string[]; needsReview: boolean }) {
+export function FreshnessLine({ freshness, refreshedAt, needsReview }: { freshness: Freshness; refreshedAt: string | null; needsReview: boolean }) {
   return (
     <p className="flex flex-wrap items-center gap-2 text-xs text-[#737373]">
       <FreshnessBadge freshness={freshness} />
-      <span>{lastCheckedLabel(refreshedAt, sources)}</span>
+      <span>{lastCheckedLabel(refreshedAt)}</span>
       {needsReview && <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800">Needs review</span>}
     </p>
   );
@@ -63,7 +63,7 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, 
                   <p className="text-sm text-[#3D3D3D]">{result.headline ?? result.current_title}</p>
                   <p className="text-xs text-[#737373]">{result.location}</p>
                   <p className="text-sm font-semibold text-[#0F0F0F]">{FIT_LABEL[result.fit_band]} · {formatScore(result.score)}</p>
-                  <FreshnessLine freshness={result.freshness} refreshedAt={result.refreshed_at} sources={result.sources} needsReview={result.needs_review} />
+                  <FreshnessLine freshness={result.freshness} refreshedAt={result.refreshed_at} needsReview={result.needs_review} />
                 </div>
               </div>
             </SheetHeader>
@@ -154,7 +154,7 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, 
                 </section>
               )}
 
-              <p className="text-xs text-[#A3A3A3]">Source: {result.sources.map(sourceLabel).join(" + ")}</p>
+              <p className="text-xs text-[#A3A3A3]">Source: {sourcesLabel(result.sources)}</p>
 
               {onForget && (
                 <section className="space-y-2 border-t border-[#EEECE8] pt-4">
@@ -186,7 +186,7 @@ export function ProspectDrawer({ result, mustHaves, showRaw, onClose, onForget, 
                     <div className="grid gap-3">
                       {Object.entries(result.raw_records).map(([provider, raw]) => (
                         <div key={provider}>
-                          <p className="text-xs font-semibold">{sourceLabel(provider)}</p>
+                          <p className="text-xs font-semibold">{vendorLabel(provider)}</p>
                           <pre className="max-h-80 overflow-auto rounded-lg bg-[#0F0F0F] p-3 text-[11px] text-[#E5E5E5]">{JSON.stringify(raw, null, 2)}</pre>
                         </div>
                       ))}

@@ -1,6 +1,6 @@
 import { formatScore } from "../scoreExplain";
 import { cn } from "@/lib/utils";
-import { sourceLabel } from "../logic";
+import { sourcesLabel } from "../logic";
 import type { SearchResult } from "../types";
 import { FreshnessBadge } from "./FreshnessBadge";
 import { LinkedInIcon } from "./LinkedInIcon";
@@ -70,7 +70,7 @@ export function ResultsTable({ results, mustHaves, onOpen, onVerdict }: ResultsT
                 </td>
               ))}
               <td className="px-3 py-3"><FreshnessBadge freshness={r.freshness} /></td>
-              <td className="px-3 py-3 text-xs text-[#737373]">{r.sources.map(sourceLabel).join(" + ")}</td>
+              <td className="px-3 py-3 text-xs text-[#737373]">{sourcesLabel(r.sources)}</td>
               <td className="px-3 py-3">
                 <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                   <button type="button" onClick={() => onVerdict(r, r.verdict === "shortlisted" ? "pending" : "shortlisted")} className={cn("rounded-md border px-2 py-1 text-xs", r.verdict === "shortlisted" ? "border-green-600 bg-green-50 text-green-700" : "border-[#E5E3DF]")}>

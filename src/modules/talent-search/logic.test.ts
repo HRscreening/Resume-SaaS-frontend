@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
-import { avatarState, buildAnswers, formatMonths, isNoContactData, lastCheckedLabel, poolEntryToResult, providerNotice } from "./logic";
+import { avatarState, buildAnswers, formatMonths, isNoContactData, lastCheckedLabel, poolEntryToResult, providerNotice, sourcesLabel } from "./logic";
 import type { ClarifyingQuestion } from "./types";
 
 describe("avatarState", () => {
@@ -41,8 +41,8 @@ describe("formatMonths", () => {
 });
 
 describe("providerNotice", () => {
-  it("names unavailable sources", () => {
-    expect(providerNotice({ crustdata: "ok", apollo: "unavailable" })).toBe("1 source unavailable: Apollo");
+  it("warns without naming the vendor", () => {
+    expect(providerNotice({ crustdata: "ok", apollo: "unavailable" })).toBe("Some sources were unavailable, so you may see fewer candidates.");
   });
   it("is empty when all sources answered", () => {
     expect(providerNotice({ crustdata: "ok" })).toBe("");
@@ -82,14 +82,17 @@ describe("polling across the sample and full run", () => {
 });
 
 describe("lastCheckedLabel", () => {
-  it("names the date and joins sources", () => {
-    expect(lastCheckedLabel("2026-11-12T10:00:00Z", ["crustdata"])).toBe("Last checked 12 Nov 2026 via Crustdata");
-    expect(lastCheckedLabel("2026-09-05T23:59:00Z", ["crustdata", "apollo"])).toBe("Last checked 5 Sep 2026 via Crustdata + Apollo");
+  it("names the date and handles missing or invalid dates", () => {
+    expect(lastCheckedLabel("2026-09-05T23:59:00Z")).toBe("Last checked 5 Sep 2026");
+    expect(lastCheckedLabel(null)).toBe("Not checked yet");
+    expect(lastCheckedLabel("nonsense")).toBe("Not checked yet");
   });
-  it("omits the via part with no sources and handles missing or invalid dates", () => {
-    expect(lastCheckedLabel("2026-11-12T10:00:00Z", [])).toBe("Last checked 12 Nov 2026");
-    expect(lastCheckedLabel(null, ["apollo"])).toBe("Not checked yet");
-    expect(lastCheckedLabel("nonsense", ["apollo"])).toBe("Not checked yet");
+});
+
+describe("sourcesLabel", () => {
+  it("hides vendors behind one label and keeps your own resumes distinct", () => {
+    expect(sourcesLabel(["crustdata", "apollo"])).toBe("HireSort talent network");
+    expect(sourcesLabel(["internal", "prospeo"])).toBe("Your resumes + HireSort talent network");
   });
 });
 

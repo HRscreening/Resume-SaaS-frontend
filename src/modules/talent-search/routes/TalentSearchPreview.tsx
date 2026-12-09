@@ -76,7 +76,7 @@ export default function TalentSearchPreview() {
       </section>
       <SpecChips spec={SPEC} saving={false} searching={false} onSave={() => {}} onSearch={() => {}} />
       <CalibrationList results={RESULTS.slice(0, 3)} verdictsGiven={2} skipped={false} onVerdict={() => {}} onOpen={setOpen} onSkip={() => {}} onStartRun={() => {}} />
-      <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">1 source unavailable: Apollo</p>
+      <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">Some sources were unavailable, so you may see fewer candidates.</p>
       <CoveragePanel coverage={COVERAGE} />
       <ResultsTable results={RESULTS} mustHaves={SPEC.must_have_skills} onOpen={setOpen} onVerdict={() => {}} />
       <ProspectDrawer result={open} mustHaves={SPEC.must_have_skills} showRaw onClose={() => setOpen(null)} />

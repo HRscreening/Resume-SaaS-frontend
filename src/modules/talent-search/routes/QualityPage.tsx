@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMetrics } from "../api";
-import { errorText, sourceLabel } from "../logic";
+import { errorText, vendorLabel } from "../logic";
 import { PROVIDERS, rangeBounds, rateLabel, type Metrics, type Rate } from "../metrics";
 
 const RANGES = [{ days: 30, label: "Last 30 days" }, { days: 90, label: "Last 90 days" }];
@@ -63,7 +63,7 @@ export default function QualityPage() {
           Provider
           <select className="h-8 rounded-lg border border-[#E5E3DF] bg-white px-2.5 text-sm" value={provider} onChange={(e) => setProvider(e.target.value)}>
             <option value="">All providers</option>
-            {PROVIDERS.map((p) => <option key={p} value={p}>{sourceLabel(p)}</option>)}
+            {PROVIDERS.map((p) => <option key={p} value={p}>{vendorLabel(p)}</option>)}
           </select>
         </label>
       </div>

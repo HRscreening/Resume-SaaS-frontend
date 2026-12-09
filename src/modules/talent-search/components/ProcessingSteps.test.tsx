@@ -18,18 +18,18 @@ describe("ProcessingSteps", () => {
     expect(out).toContain('data-state="waiting"');
   });
 
-  it("names a source that is down while others work", () => {
-    const out = html([{ label: "Searching Apollo", state: "active", unavailableSources: ["Coresignal"] }]);
-    expect(out).toContain("Coresignal unavailable, results from other sources");
+  it("notes a source that is down while others work", () => {
+    const out = html([{ label: "Searching talent databases", state: "active", someUnavailable: true }]);
+    expect(out).toContain("Some sources unavailable, results from the others");
   });
 
-  it("names every source when all are down", () => {
-    const out = html([{ label: "Searching", state: "unavailable", unavailableSources: ["Apollo", "Coresignal"] }]);
-    expect(out).toContain("Apollo and Coresignal unavailable");
-    expect(out).not.toContain("results from other sources");
+  it("says so when every source is down", () => {
+    const out = html([{ label: "Searching talent databases", state: "unavailable", someUnavailable: true }]);
+    expect(out).toContain("Our sources are unavailable right now");
+    expect(out).not.toContain("results from the others");
   });
 
   it("shows nothing extra when every source works", () => {
-    expect(html([{ label: "Searching Apollo", state: "done", unavailableSources: [] }])).not.toContain("unavailable");
+    expect(html([{ label: "Searching talent databases", state: "done", someUnavailable: false }])).not.toContain("unavailable");
   });
 });

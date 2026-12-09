@@ -5,13 +5,14 @@ import { ProspectAvatar } from "./ProspectAvatar";
 import { RevealView } from "./RevealButton";
 
 describe("drawer freshness line", () => {
-  it("shows the last checked date and source", () => {
-    const html = renderToStaticMarkup(<FreshnessLine freshness="fresh" refreshedAt="2026-11-12T10:00:00Z" sources={["crustdata"]} needsReview={false} />);
-    expect(html).toContain("Last checked 12 Nov 2026 via Crustdata");
+  it("shows the last checked date, never the vendor", () => {
+    const html = renderToStaticMarkup(<FreshnessLine freshness="fresh" refreshedAt="2026-11-12T10:00:00Z" needsReview={false} />);
+    expect(html).toContain("Last checked 12 Nov 2026");
+    expect(html).not.toContain("Crustdata");
     expect(html).not.toContain("Refreshed");
   });
   it("says so when never checked", () => {
-    const html = renderToStaticMarkup(<FreshnessLine freshness="unverified" refreshedAt={null} sources={[]} needsReview={false} />);
+    const html = renderToStaticMarkup(<FreshnessLine freshness="unverified" refreshedAt={null} needsReview={false} />);
     expect(html).toContain("Not checked yet");
   });
 });

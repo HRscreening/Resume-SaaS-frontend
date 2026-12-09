@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { sourceLabel } from "../logic";
+import { vendorLabel } from "../logic";
 import type { Coverage } from "../types";
 
 const FIELD_LABELS: Record<string, string> = {
@@ -32,7 +32,7 @@ export function CoveragePanel({ coverage }: { coverage: Coverage | undefined }) 
             <tbody>
               {providers.map(([name, data]) => (
                 <tr key={name} className="tabular-nums">
-                  <td className="py-1 pr-3 font-medium">{sourceLabel(name)}</td>
+                  <td className="py-1 pr-3 font-medium">{vendorLabel(name)}</td>
                   <td className="py-1 pr-3">{data.returned}</td>
                   {Object.keys(FIELD_LABELS).map((f) => <td key={f} className="py-1 pr-3">{data.fields[f] ?? 0}%</td>)}
                 </tr>

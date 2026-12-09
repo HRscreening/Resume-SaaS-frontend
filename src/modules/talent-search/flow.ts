@@ -1,4 +1,4 @@
-import { isStale, sourceLabel } from "./logic";
+import { isStale } from "./logic";
 import type { SearchListItem, SearchSpec, SearchStatus, TalentSearch, TemplatedJD } from "./types";
 
 const STALE_SAMPLING_MS = 20 * 60 * 1000;
@@ -38,7 +38,7 @@ export function candidatesOpen(search: Pick<TalentSearch, "jd_approved" | "jd_ed
 }
 
 export type StepState = "done" | "active" | "waiting" | "unavailable";
-export interface ProcessingStep { label: string; state: StepState; unavailableSources?: string[] }
+export interface ProcessingStep { label: string; state: StepState; someUnavailable?: boolean }
 
 /** Where an old `?id=` link should land: candidates only when approved and past sampling. */
 export function legacyTarget(search: Pick<TalentSearch, "jd_approved" | "status">): "jd" | "candidates" {
@@ -71,8 +71,8 @@ export function approveButton(search: TalentSearch, now: number = Date.now()): {
 
 export function processingSteps(search: TalentSearch): ProcessingStep[] {
   const entries = Object.entries(search.provider_status);
-  const working = entries.filter(([, state]) => state === "ok").map(([name]) => sourceLabel(name));
-  const skipped = entries.filter(([, state]) => state !== "ok").map(([name]) => sourceLabel(name));
+  const working = entries.filter(([, state]) => state === "ok");
+  const someSkipped = entries.some(([, state]) => state !== "ok");
   const allDown = entries.length > 0 && working.length === 0;
   const sampling = SAMPLING.includes(search.status);
   const finished = WITH_RESULTS.includes(search.status);
@@ -80,9 +80,9 @@ export function processingSteps(search: TalentSearch): ProcessingStep[] {
   return [
     { label: "Reading your JD", state: sampling || finished ? "done" : "active" },
     {
-      label: working.length > 0 ? `Searching ${working.join(" and ")}` : "Searching",
+      label: "Searching talent databases",
       state: searchState,
-      unavailableSources: skipped,
+      someUnavailable: someSkipped,
     },
     { label: "Ranking candidates", state: finished ? "done" : "waiting" },
   ];

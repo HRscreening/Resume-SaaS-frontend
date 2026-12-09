@@ -8,17 +8,17 @@ const TONE: Record<StepState, string> = {
   unavailable: "text-amber-800",
 };
 
-function sourceNote(sources: string[], state: StepState): string | null {
-  if (sources.length === 0) return null;
-  if (state === "unavailable") return `${sources.join(" and ")} unavailable`;
-  return `${sources.join(" and ")} unavailable, results from other sources`;
+function sourceNote(someUnavailable: boolean, state: StepState): string | null {
+  if (!someUnavailable) return null;
+  if (state === "unavailable") return "Our sources are unavailable right now";
+  return "Some sources unavailable, results from the others";
 }
 
 export function ProcessingSteps({ steps }: { steps: ProcessingStep[] }) {
   return (
     <ol className="space-y-3">
       {steps.map((step) => {
-        const note = sourceNote(step.unavailableSources ?? [], step.state);
+        const note = sourceNote(!!step.someUnavailable, step.state);
         return (
           <li key={step.label} data-state={step.state} className={`flex items-start gap-3 text-sm ${TONE[step.state]}`}>
             <span aria-hidden className="mt-0.5 w-4 text-center">{MARK[step.state]}</span>

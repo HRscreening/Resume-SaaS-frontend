@@ -25,8 +25,9 @@ describe("ResultsTable", () => {
 
   it("shows match, sources and a LinkedIn link", () => {
     expect(html).toContain("86.0%");
-    expect(html).toContain("Crustdata");
-    expect(html).toContain("Apollo");
+    expect(html).toContain("HireSort talent network");
+    expect(html).not.toContain("Crustdata");
+    expect(html).not.toContain("Apollo");
     expect(html).toContain('href="https://www.linkedin.com/in/asha"');
   });
 });
