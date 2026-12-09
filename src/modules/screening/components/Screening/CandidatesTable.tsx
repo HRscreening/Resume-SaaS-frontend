@@ -1,5 +1,5 @@
 import type { HiringStage, RubricCategory, StagesMap } from "@/types";
-import type { RankedCandidate } from "@/modules/screening/types/screening.type";
+import type { InterviewRoundSummary, RankedCandidate } from "@/modules/screening/types/screening.type";
 import { sortedStages } from "@/lib/stages";
 
 import { useEffect } from "react";
@@ -18,6 +18,7 @@ import { useAccount } from "@/hooks/useAccount";
 interface CandidatesTableProps {
   screening_id: string;
   candidates: RankedCandidate[];
+  interviewRound: InterviewRoundSummary;
   categories: RubricCategory[];
 
   loading?: boolean;
@@ -46,6 +47,7 @@ interface CandidatesTableProps {
 export function CandidatesTable({
   screening_id,
   candidates,
+  interviewRound,
   categories,
   loading = false,
   selectable = true,
@@ -58,7 +60,7 @@ export function CandidatesTable({
   onLoadMore
 }: CandidatesTableProps) {
 
-  const { search, setScreenId, setAnalysisTab } = useScreeningDetailsNavigation()
+  const { search, setScreenId, openAnalysisTab } = useScreeningDetailsNavigation()
   const { canWrite } = useAccount();
 
   const { selectedCandidates, toggleSelection, togglePageSelection } = useSelectedCandidates();
@@ -78,13 +80,11 @@ export function CandidatesTable({
   // const screeningSearchParams: ScreeningsSearchParams = screeningSearchSchema.parse(search);
 
   const handleViewAllNotes = (resumeId: string) => {
-    setScreenId(resumeId);
-    setAnalysisTab("note");
+    openAnalysisTab(resumeId, "note");
   };
 
   const onVoiceIconClick = (resumeId: string) => {
-    setScreenId(resumeId);
-    setAnalysisTab("voice");
+    openAnalysisTab(resumeId, "voice");
   };
 
 
@@ -300,6 +300,7 @@ export function CandidatesTable({
                 ) : candidates.map((c, index) => (
                   <CandidateRow
                     screening_id={screening_id}
+                    interviewRound={interviewRound}
                     index={index}
                     key={c.resume_id}
                     candidate={c}

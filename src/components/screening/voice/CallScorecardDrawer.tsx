@@ -175,7 +175,7 @@ export function CallScorecardDrawer({ screeningId, callId, onClose }: Props) {
 
             {/* AI findings + explainability: interview summary, "Why this score"
                 (per-category contribution + drivers), strengths / concerns, flags,
-                the per-criterion breakdown with evidence quotes, and the transcript.
+                and the per-criterion breakdown with evidence quotes.
                 Shared with the candidate panel so both surfaces explain the score
                 identically. Degrades gracefully on older scorecards (no drivers). */}
             <VoiceScorecardDetails screeningId={screeningId} callId={callId} />

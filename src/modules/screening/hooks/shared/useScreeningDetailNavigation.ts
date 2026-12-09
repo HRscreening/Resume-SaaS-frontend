@@ -69,6 +69,20 @@ export const useScreeningDetailsNavigation = () => {
         });
     }
 
+    const openAnalysisTab = (
+        id: string,
+        analysisTab: ScreeningDetailsSearchParams["analysisTab"],
+    ) => {
+        navigate({
+            search: (prev) => ({
+                ...prev,
+                screenId: id,
+                analysisTab,
+            }),
+            replace: true,
+        });
+    };
+
 
     const setAppId = (id: string | null) => {
         navigate({
@@ -116,6 +130,7 @@ export const useScreeningDetailsNavigation = () => {
         setTab,
         setInfoTab,
         setAnalysisTab,
+        openAnalysisTab,
         setAppId,
         setScreenId,
 

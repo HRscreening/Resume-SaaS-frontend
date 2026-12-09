@@ -1,5 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
-import { listInterviewScorecards } from "@/lib/interviewScorecardApi";
 import { CollapsibleSection } from "@/components/screening/voice/scorecard/CollapsibleSection";
 import { InterviewScorecardHeader } from "./scorecard/InterviewScorecardHeader";
 import { InterviewAssessmentSection } from "./scorecard/InterviewAssessmentSection";
@@ -7,27 +5,9 @@ import { InterviewBreakdownSection } from "./scorecard/InterviewBreakdownSection
 import { InterviewQuestionDetail } from "./scorecard/InterviewQuestionDetail";
 import { InterviewRecordingSection } from "./scorecard/InterviewRecordingSection";
 import { useAccount } from "@/hooks/useAccount";
-import { useInterviewInvite, useInterviewRound } from "@/modules/screening/hooks/interview/useInterviewRound";
+import { useInterviewCandidateResult, useInterviewInvite } from "@/modules/screening/hooks/interview/useInterviewRound";
 import { interviewCellState } from "@/modules/screening/components/interview/interviewCellState";
 import { InterviewRoundAction } from "@/modules/screening/components/interview/InterviewRoundAction";
-
-/** No scorecard yet: say where this candidate stands and what to do next. */
-function InterviewRoundStatus({ screeningId, resumeId }: InterviewScorecardPanelProps) {
-  const { canWrite } = useAccount();
-  const round = useInterviewRound(screeningId, resumeId);
-  const invite = useInterviewInvite(screeningId, resumeId);
-  return (
-    <div className="py-8">
-      <InterviewRoundAction
-        view={interviewCellState({ ...round, canWrite })}
-        screeningId={screeningId}
-        variant="full"
-        onInvite={() => invite.mutate()}
-        inviting={invite.isPending}
-      />
-    </div>
-  );
-}
 
 interface InterviewScorecardPanelProps {
   screeningId: string;
@@ -44,17 +24,14 @@ interface InterviewScorecardPanelProps {
  * Section order deliberately matches the voice scorecard: a recruiter who
  * knows that surface should not have to learn a second one for the same job.
  *
- * Shares the ["interview-scorecards", screeningId] cache key with the row
- * badge and the pill, so opening this costs nothing on a board that has
- * already loaded.
+ * The full result is fetched only for this candidate. The table gets its
+ * lightweight score/status projection from the paginated /results response.
  */
 export function InterviewScorecardPanel({ screeningId, resumeId }: InterviewScorecardPanelProps) {
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["interview-scorecards", screeningId],
-    queryFn: () => listInterviewScorecards(screeningId),
-  });
-
-  const scorecard = data?.scorecards.find((s) => s.resume_id === resumeId);
+  const { canWrite } = useAccount();
+  const { data, isLoading, error } = useInterviewCandidateResult(screeningId, resumeId);
+  const invite = useInterviewInvite(screeningId, resumeId, data?.candidate.candidate_name);
+  const scorecard = data?.scorecard;
 
   // A screening belonging to another account 404s here exactly like every
   // other screening-scoped endpoint (ApiError carries that status), and a
@@ -70,8 +47,37 @@ export function InterviewScorecardPanel({ screeningId, resumeId }: InterviewScor
       </div>
     );
   }
+  if (!data) return null;
   if (!scorecard) {
-    return <InterviewRoundStatus screeningId={screeningId} resumeId={resumeId} />;
+    const candidate = data.candidate;
+    const view = interviewCellState({
+      loading: false,
+      interview: {
+        eligibility: candidate.eligibility,
+        eligibility_reason: candidate.reason,
+        can_invite: candidate.can_invite,
+        invite_block_reason: candidate.invite_block_reason,
+        session_status: candidate.session_status,
+        invite_url: candidate.invite_url,
+        score: null,
+        recommendation: null,
+        is_partial: false,
+      },
+      roundState: data.round_state,
+      roundId: data.round_id,
+      canWrite,
+    });
+    return (
+      <div className="py-8">
+        <InterviewRoundAction
+          view={view}
+          screeningId={screeningId}
+          variant="full"
+          onInvite={() => invite.mutate()}
+          inviting={invite.isPending}
+        />
+      </div>
+    );
   }
 
   return (

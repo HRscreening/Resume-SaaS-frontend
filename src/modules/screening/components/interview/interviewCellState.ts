@@ -9,13 +9,18 @@
 //   3. A candidate the screening round has not cleared says why.
 //   4. Only then does the round's own setup decide: set it up, publish it,
 //      or invite.
-import type { InterviewCandidateState, InterviewEligibility, InterviewScorecard } from "@/types";
+import type {
+  CandidateInterviewSummary,
+  InterviewEligibility,
+  InterviewRoundSummary,
+} from "@/modules/screening/types/screening.type";
 
 export type InterviewCellState =
   | { kind: "loading" }
   | { kind: "scored"; score: number; isPartial: boolean }
   | { kind: "invited"; link: string; sessionStatus: string | null }
   | { kind: "not-eligible"; eligibility: InterviewEligibility; label: string; reason: string }
+  | { kind: "blocked"; label: string; reason: string }
   | { kind: "read-only" }
   | { kind: "setup-round" }
   | { kind: "publish-round"; roundId: string }
@@ -23,9 +28,8 @@ export type InterviewCellState =
 
 export interface InterviewCellInput {
   loading: boolean;
-  scorecard: InterviewScorecard | undefined;
-  candidate: InterviewCandidateState | undefined;
-  roundState: "none" | "draft" | "published" | undefined;
+  interview: CandidateInterviewSummary | undefined;
+  roundState: InterviewRoundSummary["state"] | undefined;
   roundId: string | null;
   canWrite: boolean;
 }
@@ -40,27 +44,48 @@ export const ELIGIBILITY_LABELS: Record<InterviewEligibility, string> = {
   no_score: "No score",
 };
 
+function blockedLabel(status: string | null): string {
+  switch (status?.toLowerCase()) {
+    case "invited": return "Invited";
+    case "in_progress":
+    case "in_interview": return "Interviewing";
+    case "processing":
+    case "scoring":
+    case "queued_for_scoring": return "Scoring";
+    case "completed":
+    case "scored": return "Complete";
+    default: return "Unavailable";
+  }
+}
+
 export function interviewCellState({
-  loading, scorecard, candidate, roundState, roundId, canWrite,
+  loading, interview, roundState, roundId, canWrite,
 }: InterviewCellInput): InterviewCellState {
-  if (scorecard && scorecard.overall_score != null) {
-    return { kind: "scored", score: scorecard.overall_score, isPartial: scorecard.is_partial === true };
+  if (interview?.score != null) {
+    return { kind: "scored", score: interview.score, isPartial: interview.is_partial };
   }
-  if (loading || !candidate || roundState === undefined) return { kind: "loading" };
-  if (candidate.invite_url) {
-    return { kind: "invited", link: candidate.invite_url, sessionStatus: candidate.session_status };
+  if (loading || !interview || roundState === undefined) return { kind: "loading" };
+  if (interview.invite_url) {
+    return { kind: "invited", link: interview.invite_url, sessionStatus: interview.session_status };
   }
-  if (candidate.eligibility !== "eligible") {
+  if (interview.eligibility !== "eligible") {
     return {
       kind: "not-eligible",
-      eligibility: candidate.eligibility,
-      label: ELIGIBILITY_LABELS[candidate.eligibility],
-      reason: candidate.reason,
+      eligibility: interview.eligibility,
+      label: ELIGIBILITY_LABELS[interview.eligibility],
+      reason: interview.eligibility_reason ?? "This candidate is not eligible for the interview round.",
+    };
+  }
+  if (roundState === "none" || !roundId) return canWrite ? { kind: "setup-round" } : { kind: "read-only" };
+  if (roundState === "draft") return canWrite ? { kind: "publish-round", roundId } : { kind: "read-only" };
+  if (!interview.can_invite) {
+    return {
+      kind: "blocked",
+      label: blockedLabel(interview.session_status),
+      reason: interview.invite_block_reason ?? "This candidate cannot be invited right now.",
     };
   }
   if (!canWrite) return { kind: "read-only" };
-  if (roundState === "none" || !roundId) return { kind: "setup-round" };
-  if (roundState === "draft") return { kind: "publish-round", roundId };
   return { kind: "invite" };
 }
 

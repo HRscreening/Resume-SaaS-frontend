@@ -26,11 +26,16 @@ import { useAccount } from "@/hooks/useAccount";
 import { InterviewScorecardPanel } from "@/components/screening/interview/InterviewScorecardPanel";
 import NotesTab from "@/modules/screening/components/shared/NotesTab";
 import ProfileTab from "@/modules/screening/components/shared/profileTab";
+import type { RankedCandidate } from "@/modules/screening/types/screening.type";
 
 export const ANALYSIS_SHEET_WIDTH = 600;
 
 type AnalysisSheetProps = {
   resume_id: string;
+  candidate: Pick<
+    RankedCandidate,
+    "candidate_name" | "filename"
+  >;
 };
 
 type BreakdownItem = {
@@ -75,7 +80,7 @@ const tabs: Tab[] = [
 ]
 
 
-const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
+const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
 
 
   const { id: screening_id } = useParams({ strict: false }) as { id: string };
@@ -84,6 +89,7 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
 
   const tab = search.analysisTab ?? "scorecard";
   const open = search.screenId === resume_id;
+  const needsFullResult = tab === "resume" || tab === "profile" || tab === "scorecard";
   const analytics = useAnalytics();
   const trackedOpen = useRef(false);   
 
@@ -118,12 +124,12 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
     isError,
     error,
   } = useCandidateScreeningDetail(screening_id, resume_id, {
-    enabled: open,
+    enabled: open && needsFullResult,
   });
 
 
   const { data: screening } = useScreening(screening_id, {
-    enabled: open && !!data,
+    enabled: open && tab === "scorecard" && !!data,
   });
 
   const nonNegotiableSet = useMemo(() => {
@@ -273,7 +279,7 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
           <ShareReportDialog
             screeningId={screening_id}
             resumeId={resume_id}
-            candidateName={resume?.candidate_name ?? null}
+            candidateName={resume?.candidate_name ?? candidate.candidate_name}
             open={shareOpen}
             onClose={() => setShareOpen(false)}
           />
@@ -561,11 +567,11 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
           {
             tab === "voice" && (
               <div className="px-6 py-2 space-y-5">
-                {screening_id && resume_id && resume ? (
+                {screening_id && resume_id ? (
                   <CandidateVoicePanel
                     screeningId={screening_id}
                     resumeId={resume_id}
-                    candidateName={resume.candidate_name ?? resume.original_filename}
+                    candidateName={candidate.candidate_name ?? candidate.filename}
                   />
                 ) : (
                   <div className="py-10 text-center text-sm text-[#737373]">

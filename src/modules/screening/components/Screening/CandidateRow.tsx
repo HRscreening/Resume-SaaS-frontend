@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import type { HiringStage, MatchTierId, RangeFilter, RubricCategory, StagesMap } from "@/types";
 import { InterviewInviteCell } from "@/modules/screening/components/interview/InterviewInviteCell";
-import type { RankedCandidate, ScreeningActionStatus } from "@/modules/screening/types/screening.type";
+import type { InterviewRoundSummary, RankedCandidate, ScreeningActionStatus } from "@/modules/screening/types/screening.type";
 import { getTier } from "@/lib/tier";
 import ProcessingOverlay from "@/modules/screening/components/shared/RowProcessingOverlay"
 import AnalysisSheet from "@/modules/screening/components/Screening/AnalysisSheet";
@@ -16,6 +16,7 @@ interface CandidateRowProps {
     MenuOptions: Option[];
     processingStatus: ScreeningActionStatus;
     screening_id: string;
+    interviewRound: InterviewRoundSummary;
     candidate: RankedCandidate;
     compact: boolean;
     stage: HiringStage;
@@ -35,6 +36,7 @@ interface CandidateRowProps {
 
 export function CandidateRow({
     screening_id,
+    interviewRound,
     MenuOptions,
     processingStatus,
     candidate, compact, stage, stages, onStageChange, onManageStages, disableStageChange = false,
@@ -160,6 +162,7 @@ export function CandidateRow({
                     <InterviewInviteCell
                         candidate={candidate}
                         screeningId={screening_id}
+                        round={interviewRound}
                         canWrite={!disableStageChange}
                     />
                 </td>
@@ -181,7 +184,7 @@ export function CandidateRow({
                 </td>
                 {!compact && (
                     <td className="gap-1 py-3 text-center flex justify-start align-middle" onClick={(e) => e.stopPropagation()}>
-                        <AnalysisSheet resume_id={candidate.resume_id} />
+                        <AnalysisSheet resume_id={candidate.resume_id} candidate={candidate} />
                         <AddNote resumeId={candidate.resume_id} screeningId={screening_id} onViwAllNotes={onViwAllNotes} />
                         <MenuButton key={candidate.resume_id} options={MenuOptions} data={candidate} />
 
@@ -189,7 +192,7 @@ export function CandidateRow({
                 )}
                 {compact && isOpen && (
                     <td className="hidden" onClick={(e) => e.stopPropagation()}>
-                        <AnalysisSheet resume_id={candidate.resume_id} />
+                        <AnalysisSheet resume_id={candidate.resume_id} candidate={candidate} />
                     </td>
                 )}
             </ProcessingOverlay>
@@ -264,9 +267,9 @@ export function SkeletonRow({
  * first and the score only once there is one.
  */
 function VoiceCell({ candidate, onVoiceIconClick }: { candidate: RankedCandidate, onVoiceIconClick: (resumeId: string) => void; }) {
-    const status = candidate.voice_status ?? null;
-    const score = candidate.voice_score ?? null;
-    const rec = candidate.voice_recommendation ?? null;
+    const status = candidate.voice.status;
+    const score = candidate.voice.score;
+    const rec = candidate.voice.recommendation;
 
     function handleVoiceIconClick(e: React.MouseEvent) {
         e.stopPropagation();

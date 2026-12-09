@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useErrorToast } from "@/lib/useErrorToast";
 import { listCallCandidates, triggerVoiceCalls } from "@/lib/api";
-import type { CallCandidate, CandidateCallReason } from "@/types";
+import type { CallCandidate } from "@/types";
 import { defaultScheduleValue, isFuture, localZoneName } from "@/lib/scheduleTime";
 
 interface BulkScheduleDialogProps {
@@ -14,10 +14,7 @@ interface BulkScheduleDialogProps {
 
 /** Why a candidate cannot be booked, in the recruiter's terms. "callable" and
  *  "recall" never reach here — those are the selectable ones. */
-const BLOCKED_REASON: Record<Exclude<CandidateCallReason, "callable" | "recall">, string> = {
-  no_phone: "No usable phone number",
-  in_progress: "Interview already under way",
-};
+const MAX_BATCH_SIZE = 100;
 
 /**
  * Schedule interviews for several candidates at one time.
@@ -34,14 +31,16 @@ export function BulkScheduleDialog({ screeningId, open, onClose }: BulkScheduleD
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [when, setWhen] = useState(defaultScheduleValue);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ["voice-candidates", screeningId],
-    queryFn: () => listCallCandidates(screeningId),
+    queryFn: ({ pageParam }) => listCallCandidates(screeningId, pageParam, 100),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) => lastPage.has_more ? lastPage.next_offset : undefined,
     enabled: open,
   });
 
   const [eligible, blocked] = useMemo(() => {
-    const all = data?.candidates ?? [];
+    const all = data?.pages.flatMap((page) => page.candidates) ?? [];
     return [all.filter((c) => c.eligible), all.filter((c) => !c.eligible)];
   }, [data]);
 
@@ -63,7 +62,7 @@ export function BulkScheduleDialog({ screeningId, open, onClose }: BulkScheduleD
       if (res.skipped.length) {
         toast.warning(
           `${res.skipped.length} could not be scheduled: ` +
-          res.skipped.map((s) => s.candidate_name ?? s.resume_id.slice(0, 8)).join(", "),
+          res.skipped.map((s) => `${s.candidate_name ?? s.resume_id.slice(0, 8)}: ${s.reason}`).join(", "),
         );
       }
       if (res.created.length) close();
@@ -78,13 +77,19 @@ export function BulkScheduleDialog({ screeningId, open, onClose }: BulkScheduleD
     // Rebuilt rather than mutated so React sees a new Set and re-renders.
     setPicked((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < MAX_BATCH_SIZE) next.add(id);
+      else toast.error(`You can schedule at most ${MAX_BATCH_SIZE} candidates at once.`);
       return next;
     });
 
-  const allPicked = eligible.length > 0 && picked.size === eligible.length;
+  const allPicked = eligible.length > 0 && eligible
+    .slice(0, MAX_BATCH_SIZE)
+    .every((candidate) => picked.has(candidate.resume_id));
   const toggleAll = () =>
-    setPicked(allPicked ? new Set() : new Set(eligible.map((c) => c.resume_id)));
+    setPicked(allPicked
+      ? new Set()
+      : new Set(eligible.slice(0, MAX_BATCH_SIZE).map((candidate) => candidate.resume_id)));
 
   if (!open) return null;
 
@@ -113,8 +118,8 @@ export function BulkScheduleDialog({ screeningId, open, onClose }: BulkScheduleD
 
           {!isLoading && eligible.length === 0 && (
             <p className="py-6 text-center text-xs text-[#737373]">
-              No candidates are ready to be called. Shortlist candidates with a phone
-              number, and make sure the voice round is switched on.
+              No candidates are ready to be called. Make sure candidates have a usable
+              phone number and the voice round is switched on.
             </p>
           )}
 
@@ -127,7 +132,7 @@ export function BulkScheduleDialog({ screeningId, open, onClose }: BulkScheduleD
                   onChange={toggleAll}
                   className="h-3.5 w-3.5 accent-[#C85A17]"
                 />
-                Select all {eligible.length}
+                Select up to {Math.min(eligible.length, MAX_BATCH_SIZE)} of {eligible.length}
               </label>
               {eligible.map((c) => (
                 <CandidateRow
@@ -149,11 +154,22 @@ export function BulkScheduleDialog({ screeningId, open, onClose }: BulkScheduleD
                 <div key={c.resume_id} className="flex items-center justify-between py-1.5 text-xs">
                   <span className="text-[#A3A3A3]">{c.candidate_name ?? "Unnamed candidate"}</span>
                   <span className="text-[11px] text-[#A3A3A3]">
-                    {BLOCKED_REASON[c.reason as keyof typeof BLOCKED_REASON] ?? "Not callable"}
+                    {c.reason}
                   </span>
                 </div>
               ))}
             </div>
+          )}
+
+          {hasNextPage && (
+            <button
+              type="button"
+              onClick={() => fetchNextPage()}
+              disabled={isFetchingNextPage}
+              className="mt-3 w-full rounded-lg border border-[#D4D4D4] px-3 py-2 text-xs font-medium text-[#404040] hover:bg-[#F5F3EE] disabled:opacity-50"
+            >
+              {isFetchingNextPage ? "Loading…" : "Load more candidates"}
+            </button>
           )}
         </div>
 
@@ -222,7 +238,7 @@ function CandidateRow({
       </span>
       {/* Re-calls are worth flagging: the recruiter may be about to call
           someone the assistant has already spoken to. */}
-      {candidate.reason === "recall" && (
+      {candidate.reason_code === "recall" && (
         <span className="shrink-0 rounded-full bg-[#F5F3EE] px-2 py-0.5 text-[10px] font-medium text-[#737373]">
           Call again
         </span>

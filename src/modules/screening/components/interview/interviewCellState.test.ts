@@ -3,20 +3,24 @@
 // has not cleared is told why before any setup action is offered.
 import { describe, expect, it } from "vitest";
 import { interviewCellState, interviewScoreClass } from "./interviewCellState";
-import type { InterviewCandidateState, InterviewScorecard } from "@/types";
+import type { CandidateInterviewSummary } from "@/modules/screening/types/screening.type";
 
-const scorecard = (over: Partial<InterviewScorecard> = {}) =>
-  ({ resume_id: "r1", overall_score: 25.5, is_partial: false, ...over }) as InterviewScorecard;
-
-const candidate = (over: Partial<InterviewCandidateState> = {}): InterviewCandidateState => ({
-  resume_id: "r1", eligibility: "eligible", reason: "Ready for the interview round.",
-  session_status: null, invite_url: null, ...over,
+const interview = (over: Partial<CandidateInterviewSummary> = {}): CandidateInterviewSummary => ({
+  eligibility: "eligible",
+  eligibility_reason: "Ready for the interview round.",
+  can_invite: true,
+  invite_block_reason: null,
+  session_status: null,
+  invite_url: null,
+  score: null,
+  recommendation: null,
+  is_partial: false,
+  ...over,
 });
 
 const base = {
   loading: false,
-  scorecard: undefined,
-  candidate: candidate(),
+  interview: interview(),
   roundState: "published" as const,
   roundId: "round-1",
   canWrite: true,
@@ -24,12 +28,12 @@ const base = {
 
 describe("interviewCellState", () => {
   it("shows the score once the interview is scored, over everything", () => {
-    const s = interviewCellState({ ...base, scorecard: scorecard(), canWrite: false });
+    const s = interviewCellState({ ...base, interview: interview({ score: 25.5 }), canWrite: false });
     expect(s).toEqual({ kind: "scored", score: 25.5, isPartial: false });
   });
 
-  it("treats a scorecard with no score as not scored yet", () => {
-    expect(interviewCellState({ ...base, scorecard: scorecard({ overall_score: null }) }).kind).toBe("invite");
+  it("treats a null score as not scored yet", () => {
+    expect(interviewCellState({ ...base, interview: interview({ score: null }) }).kind).toBe("invite");
   });
 
   it("waits while the status is loading", () => {
@@ -37,19 +41,19 @@ describe("interviewCellState", () => {
   });
 
   it("keeps an open invite's link from the server", () => {
-    const s = interviewCellState({ ...base, candidate: candidate({ invite_url: "https://x/i/t", session_status: "invited" }) });
+    const s = interviewCellState({ ...base, interview: interview({ invite_url: "https://x/i/t", session_status: "invited" }) });
     expect(s).toEqual({ kind: "invited", link: "https://x/i/t", sessionStatus: "invited" });
   });
 
   it("says why a candidate cannot be invited", () => {
     const s = interviewCellState({
-      ...base, candidate: candidate({ eligibility: "no_screen", reason: "The screening round has not happened." }),
+      ...base, interview: interview({ eligibility: "no_screen", eligibility_reason: "The screening round has not happened." }),
     });
     expect(s).toMatchObject({ kind: "not-eligible", label: "Screen first", reason: "The screening round has not happened." });
   });
 
   it("explains ineligibility before asking for a round", () => {
-    const s = interviewCellState({ ...base, roundState: "none", roundId: null, candidate: candidate({ eligibility: "screen_in_progress" }) });
+    const s = interviewCellState({ ...base, roundState: "none", roundId: null, interview: interview({ eligibility: "screen_in_progress" }) });
     expect(s.kind).toBe("not-eligible");
   });
 
@@ -63,6 +67,18 @@ describe("interviewCellState", () => {
 
   it("offers the invite once eligible and published", () => {
     expect(interviewCellState(base).kind).toBe("invite");
+  });
+
+  it("uses the backend invite block reason when invitation is disabled", () => {
+    const s = interviewCellState({
+      ...base,
+      interview: interview({
+        can_invite: false,
+        session_status: "processing",
+        invite_block_reason: "This interview is being scored.",
+      }),
+    });
+    expect(s).toEqual({ kind: "blocked", label: "Scoring", reason: "This interview is being scored." });
   });
 
   it("offers nothing to change for a read-only viewer", () => {
