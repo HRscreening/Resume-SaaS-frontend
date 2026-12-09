@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { clampTarget, degradedNotices, runBarNotices, runProgressLabel, showsFullRun } from "../logic";
+import { clampTarget, runBarNotices, runProgressLabel, showsFullRun } from "../logic";
 import { RunBar } from "./RunBar";
 
 const base = { jobTitle: "Frontend Engineer", jobIsNew: false, target: 20, search: { status: "sampled" as const, found_count: 0, target_count: 20, provider_status: {} }, pending: false, error: null, onTarget: () => {}, onStart: () => {} };
@@ -10,10 +10,6 @@ describe("run bar copy", () => {
     expect(runBarNotices({ status: "stopped_no_credits" as const, found_count: 3, target_count: 10, provider_status: {} }).credits).toBe("Out of credits: added 3 of 10.");
     expect(runBarNotices({ status: "completed" as const, found_count: 3, target_count: 10, provider_status: {} }).credits).toBeNull();
     expect(runProgressLabel(12, 20)).toBe("12 of 20 added");
-  });
-  it("warns once about degraded sources without naming them", () => {
-    expect(degradedNotices({ crustdata: "unavailable", apollo: "ok" })).toEqual(["Some sources were unavailable, so you may see fewer candidates."]);
-    expect(degradedNotices({ apollo: "ok" })).toEqual([]);
   });
   it("clamps the target to 1 to 100", () => {
     expect([clampTarget(0), clampTarget(150), clampTarget(Number.NaN), clampTarget(42)]).toEqual([1, 100, 1, 42]);

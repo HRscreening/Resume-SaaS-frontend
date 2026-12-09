@@ -267,7 +267,6 @@ export interface TalentSettings {
 export interface RevealedContact {
   email: string | null;
   phone: string | null;
-  vendor: string;
 }
 
 export interface JobOption {

@@ -60,7 +60,6 @@ export function RunBar({ jobTitle, jobIsNew, target, search, pending, error, sta
           {notices.credits} <a href="/usage" className="underline">Add credits on the Usage page</a>
         </p>
       )}
-      {notices.degraded.map((text) => <p key={text} className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">{text}</p>)}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </div>
   );

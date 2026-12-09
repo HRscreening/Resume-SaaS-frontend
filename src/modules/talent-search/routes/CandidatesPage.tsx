@@ -8,7 +8,7 @@ import {
 import { candidatesOpen, specSummaryLine } from "../flow";
 import {
   CAPPED_STATUSES, DEFAULT_TARGET, MAX_POLL_MS, SPEC_CHANGED_NOTICE, STALE_NOTICE, actionErrorText, errorText,
-  finishedRun, isStale, providerNotice, showsFullRun, staleAt, verdictsDiscarded,
+  finishedRun, isStale, showsFullRun, staleAt, verdictsDiscarded,
 } from "../logic";
 import type { SearchResult } from "../types";
 import { EMPTY_FILTERS, type ResultFilters as Filters } from "../metrics";
@@ -168,9 +168,6 @@ export default function CandidatesPage() {
 
       {sampled && (
         <>
-          {providerNotice(s.provider_status) && (
-            <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">{providerNotice(s.provider_status)}</p>
-          )}
           {s.empty_hint && <p className="rounded-xl bg-[#FAFAF8] p-4 text-sm text-[#3D3D3D]">{s.empty_hint}</p>}
           {sample.data && sample.data.length > 0 && (
             <CalibrationList

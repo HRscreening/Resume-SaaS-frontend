@@ -18,18 +18,13 @@ describe("ProcessingSteps", () => {
     expect(out).toContain('data-state="waiting"');
   });
 
-  it("notes a source that is down while others work", () => {
-    const out = html([{ label: "Searching talent databases", state: "active", someUnavailable: true }]);
-    expect(out).toContain("Some sources unavailable, results from the others");
+  it("says search is unavailable without mentioning any source", () => {
+    const out = html([{ label: "Searching talent databases", state: "unavailable" }]);
+    expect(out).toContain("Search is unavailable right now. Please try again shortly.");
+    expect(out).not.toMatch(/source/i);
   });
 
-  it("says so when every source is down", () => {
-    const out = html([{ label: "Searching talent databases", state: "unavailable", someUnavailable: true }]);
-    expect(out).toContain("Our sources are unavailable right now");
-    expect(out).not.toContain("results from the others");
-  });
-
-  it("shows nothing extra when every source works", () => {
-    expect(html([{ label: "Searching talent databases", state: "done", someUnavailable: false }])).not.toContain("unavailable");
+  it("shows nothing extra while search works", () => {
+    expect(html([{ label: "Searching talent databases", state: "active" }])).not.toContain("unavailable");
   });
 });

@@ -40,19 +40,14 @@ describe("approveButton", () => {
 });
 
 describe("processingSteps", () => {
-  it("never names a vendor and flags a skipped source", () => {
-    const steps = processingSteps(search({ status: "sampling", provider_status: { crustdata: "ok", coresignal: "unavailable" } }));
+  it("never names a source", () => {
+    const steps = processingSteps(search({ status: "sampling", provider_status: { search: "ok" } }));
     expect(steps.map((s) => s.label)).toEqual(["Reading your JD", "Searching talent databases", "Ranking candidates"]);
     expect(steps.map((s) => s.state)).toEqual(["done", "active", "waiting"]);
-    expect(steps[1].someUnavailable).toBe(true);
   });
-  it("flags nothing when every source is ok", () => {
-    const steps = processingSteps(search({ status: "sampling", provider_status: { crustdata: "ok", coresignal: "ok" } }));
-    expect(steps[1].someUnavailable).toBe(false);
-  });
-  it("marks the step unavailable only when every source is down", () => {
-    const steps = processingSteps(search({ status: "sampling", provider_status: { apollo: "degraded" } }));
-    expect(steps[1]).toMatchObject({ state: "unavailable", someUnavailable: true });
+  it("marks the step unavailable only when search could reach nothing", () => {
+    const steps = processingSteps(search({ status: "sampling", provider_status: { search: "unavailable" } }));
+    expect(steps[1].state).toBe("unavailable");
   });
   it("is all done once sampled, and treats legacy searching as in progress", () => {
     const done = processingSteps(search({ status: "sampled", provider_status: { apollo: "ok" } }));

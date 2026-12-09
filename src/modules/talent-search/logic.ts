@@ -43,6 +43,7 @@ export function formatMonths(months: number): string {
 
 // Recruiters never see which data vendor a person came from: every external source
 // reads as one generic label. Vendor names show only in test-mode tools (vendorLabel).
+// The API already sends "external" for every vendor outside test mode.
 const SOURCE_LABELS: Record<string, string> = { internal: "Your resumes", sample: "Sample data" };
 export const EXTERNAL_SOURCE_LABEL = "HireSort talent network";
 const VENDOR_LABELS: Record<string, string> = { crustdata: "Crustdata", coresignal: "Coresignal", apollo: "Apollo", prospeo: "Prospeo", contactout: "ContactOut" };
@@ -59,11 +60,6 @@ export function vendorLabel(source: string): string {
   return VENDOR_LABELS[source] ?? sourceLabel(source);
 }
 
-export const SOURCES_DOWN_NOTICE = "Some sources were unavailable, so you may see fewer candidates.";
-
-export function providerNotice(status: Record<string, string>): string {
-  return Object.values(status).some((state) => state !== "ok") ? SOURCES_DOWN_NOTICE : "";
-}
 
 export const FIT_LABEL: Record<string, string> = { strong: "Strong fit", good: "Good fit", partial: "Partial fit", weak: "Weak fit" };
 
@@ -191,18 +187,12 @@ export function runProgressLabel(found: number, target: number): string {
   return `${found} of ${target} added`;
 }
 
-export function degradedNotices(status: Record<string, string>): string[] {
-  const notice = providerNotice(status);
-  return notice ? [notice] : [];
-}
-
 type RunSummary = Pick<TalentSearch, "status" | "found_count" | "target_count" | "provider_status">;
 
-export function runBarNotices(search: RunSummary): { credits: string | null; degraded: string[]; progress: string | null } {
+export function runBarNotices(search: RunSummary): { credits: string | null; progress: string | null } {
   const ranOrRunning = ["running", "completed", "stopped_no_credits"].includes(search.status);
   return {
     credits: search.status === "stopped_no_credits" ? `Out of credits: added ${search.found_count} of ${search.target_count}.` : null,
-    degraded: degradedNotices(search.provider_status),
     progress: ranOrRunning && search.status !== "stopped_no_credits" ? runProgressLabel(search.found_count, search.target_count) : null,
   };
 }

@@ -23,7 +23,7 @@ describe("RevealView", () => {
   });
   it("shows the contact after a successful reveal", () => {
     const html = renderToStaticMarkup(
-      <RevealView contact={{ email: "asha@acme.com", phone: "+91 98100 00000", vendor: "x" }} error={null} pending={false} onReveal={() => {}} />,
+      <RevealView contact={{ email: "asha@acme.com", phone: "+91 98100 00000" }} error={null} pending={false} onReveal={() => {}} />,
     );
     expect(html).toContain("asha@acme.com");
     expect(html).toContain("+91 98100 00000");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
-import { avatarState, buildAnswers, formatMonths, isNoContactData, lastCheckedLabel, poolEntryToResult, providerNotice, sourcesLabel } from "./logic";
+import { avatarState, buildAnswers, formatMonths, isNoContactData, lastCheckedLabel, poolEntryToResult, sourcesLabel } from "./logic";
 import type { ClarifyingQuestion } from "./types";
 
 describe("avatarState", () => {
@@ -37,15 +37,6 @@ describe("buildAnswers", () => {
 describe("formatMonths", () => {
   it.each([[86, "7y 2m"], [12, "1y"], [5, "5m"], [0, "0m"]])("formats %i months as %s", (months, text) => {
     expect(formatMonths(months)).toBe(text);
-  });
-});
-
-describe("providerNotice", () => {
-  it("warns without naming the vendor", () => {
-    expect(providerNotice({ crustdata: "ok", apollo: "unavailable" })).toBe("Some sources were unavailable, so you may see fewer candidates.");
-  });
-  it("is empty when all sources answered", () => {
-    expect(providerNotice({ crustdata: "ok" })).toBe("");
   });
 });
 
@@ -91,7 +82,7 @@ describe("lastCheckedLabel", () => {
 
 describe("sourcesLabel", () => {
   it("hides vendors behind one label and keeps your own resumes distinct", () => {
-    expect(sourcesLabel(["crustdata", "apollo"])).toBe("HireSort talent network");
+    expect(sourcesLabel(["external"])).toBe("HireSort talent network");
     expect(sourcesLabel(["internal", "prospeo"])).toBe("Your resumes + HireSort talent network");
   });
 });
