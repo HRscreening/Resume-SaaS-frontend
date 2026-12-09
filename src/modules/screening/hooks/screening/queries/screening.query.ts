@@ -4,7 +4,7 @@ import type { CandidateQueryState, Screening, RankedCandidate } from "@/modules/
 import { ScreeningResultsQueryKeys, ScreeningQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys"
 import { getScreeningById } from "@/modules/screening/apis/screenings.api"
 import type { ScreeningsSearchParams, ScreeningSearchParams as ScoredResumeSearchFilterSchema } from "@/modules/screening/types/searchSchema";
-import type { PaginatedResults } from "@/modules/screening/types/screening.type";
+import type { ScreeningResultsPage } from "@/modules/screening/types/screening.type";
 
 
 
@@ -61,7 +61,7 @@ function removeScreeningFromListCache(
   screeningId: string,
   resumeId: string
 ) {
-  queryClient.setQueryData<InfiniteData<PaginatedResults<RankedCandidate>, string>>(
+  queryClient.setQueryData<InfiniteData<ScreeningResultsPage, string>>(
     ScreeningResultsQueryKeys.getScreenings(screeningId, params),
     (oldData) => {
       if (!oldData) return oldData;

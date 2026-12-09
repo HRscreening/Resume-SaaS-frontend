@@ -252,6 +252,24 @@ export interface CategoryScore {
 // — they just won't appear as preset options until added to STAGES.
 export type HiringStage = string;
 
+export interface CandidateVoiceSummary {
+  score: number | null;
+  status: CallDisplayStatus | null;
+  recommendation: "advance" | "hold" | "reject" | null;
+}
+
+export interface CandidateInterviewSummary {
+  eligibility: InterviewEligibility;
+  eligibility_reason: string | null;
+  can_invite: boolean;
+  invite_block_reason: string | null;
+  session_status: string | null;
+  invite_url: string | null;
+  score: number | null;
+  recommendation: "advance" | "hold" | "reject" | null;
+  is_partial: boolean;
+}
+
 export interface RankedCandidate {
   rank: number;
   resume_id: string;
@@ -265,11 +283,8 @@ export interface RankedCandidate {
   category_scores: CategoryScore[];
   overall_summary: string;
   stage?: HiringStage;
-  /** Voice round outcome, so the list can show who screened well without
-   *  opening each drawer. All null when no call was ever placed. */
-  voice_score?: number | null;
-  voice_status?: CallDisplayStatus | null;
-  voice_recommendation?: string | null;
+  voice: CandidateVoiceSummary;
+  interview: CandidateInterviewSummary;
 }
 
 export interface PaginatedResults {
@@ -514,20 +529,17 @@ export type InterviewEligibility =
   | "eligible" | "no_screen" | "screen_in_progress" | "screen_not_completed"
   | "withdrawn" | "no_score";
 
-export interface InterviewCandidateState {
+export interface InterviewResultCandidate {
   resume_id: string;
+  candidate_name: string | null;
   eligibility: InterviewEligibility;
   reason: string;
+  can_invite: boolean;
+  invite_block_reason: string | null;
   // Latest interview session status, or null when never invited.
   session_status: string | null;
   // Present while the candidate can still open their interview.
   invite_url: string | null;
-}
-
-export interface InterviewCandidatesResponse {
-  round_state: "none" | "draft" | "published";
-  round_id: string | null;
-  candidates: InterviewCandidateState[];
 }
 
 export interface InterviewInviteResponse {
@@ -912,9 +924,8 @@ export interface ChatTurnResponse {
 }
 
 // ─── Interview round scorecards (flow-completion-contract.md, step 6) ──────
-// GET /api/v1/screenings/{screening_id}/interview-scorecards. Written by
-// backend/app/workers/interview_tasks.py when a session finishes; this is
-// the first thing that reads it. Built in parallel with the backend, so
+// Returned by the candidate-scoped interview result endpoint. Written by
+// backend/app/workers/interview_tasks.py when a session finishes. The
 // field shapes nested inside `breakdown` and `per_question` are loosely
 // typed on purpose — render defensively rather than assuming a shape that
 // has not shipped yet.
@@ -1027,6 +1038,9 @@ export interface InterviewLatencySummary {
   [component: string]: unknown;
 }
 
-export interface InterviewScorecardsResponse {
-  scorecards: InterviewScorecard[];
+export interface InterviewCandidateResultResponse {
+  round_state: "none" | "draft" | "published";
+  round_id: string | null;
+  candidate: InterviewResultCandidate;
+  scorecard: InterviewScorecard | null;
 }

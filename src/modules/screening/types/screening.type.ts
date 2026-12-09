@@ -128,6 +128,39 @@ export interface CategoryScore {
   criteria_count: number;
 }
 
+export type Recommendation = "advance" | "hold" | "reject";
+
+export interface CandidateVoiceSummary {
+  score: number | null;
+  status: string | null;
+  recommendation: Recommendation | null;
+}
+
+export type InterviewEligibility =
+  | "eligible"
+  | "no_screen"
+  | "screen_in_progress"
+  | "screen_not_completed"
+  | "withdrawn"
+  | "no_score";
+
+export interface CandidateInterviewSummary {
+  eligibility: InterviewEligibility;
+  eligibility_reason: string | null;
+  can_invite: boolean;
+  invite_block_reason: string | null;
+  session_status: string | null;
+  invite_url: string | null;
+  score: number | null;
+  recommendation: Recommendation | null;
+  is_partial: boolean;
+}
+
+export interface InterviewRoundSummary {
+  id: string | null;
+  state: "none" | "draft" | "published";
+}
+
 
 export interface RankedCandidate {
   rank: number;
@@ -145,32 +178,9 @@ export interface RankedCandidate {
   overall_summary: string;
   stage?: HiringStage;
   resume_url?: string | null;
-  /** Voice round outcome, so the list shows who screened well without opening
-   *  each drawer. All null when no call was ever placed. */
-  voice_score?: number | null;
-  voice_status?: string | null;
-  voice_recommendation?: string | null;
-}
-
-
-export interface RankedCandidate {
-  rank: number;
-  resume_id: string;
-  score_id: string;
-  filename: string;
-  candidate_name: string | null;
-  candidate_email: string | null;
-  candidate_phone: string | null;
-  candidate_current_job: string | null;
-  overall_score: number;
-  category_scores: CategoryScore[];
-  overall_summary: string;
-  stage?: HiringStage;
-  /** Voice round outcome, so the list shows who screened well without opening
-   *  each drawer. All null when no call was ever placed. */
-  voice_score?: number | null;
-  voice_status?: string | null;
-  voice_recommendation?: string | null;
+  /** Lightweight round projections returned with the paginated results row. */
+  voice: CandidateVoiceSummary;
+  interview: CandidateInterviewSummary;
 }
 
 
@@ -179,6 +189,10 @@ export interface PaginatedResults<T> {
   items: T[];
   next_cursor: string | null;
   has_more: boolean;
+}
+
+export interface ScreeningResultsPage extends PaginatedResults<RankedCandidate> {
+  interview_round: InterviewRoundSummary;
 }
 
 

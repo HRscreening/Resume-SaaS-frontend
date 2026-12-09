@@ -103,6 +103,13 @@ export function InterviewRoundAction(props: InterviewRoundActionProps) {
       <span className="text-[11px] text-[#A3A3A3]" title={view.reason}>{view.label}</span>
     );
   }
+  if (view.kind === "blocked") {
+    return variant === "full" ? (
+      <p className="text-sm text-[#737373]">{view.reason}</p>
+    ) : (
+      <span className="text-[11px] text-[#737373]" title={view.reason}>{view.label}</span>
+    );
+  }
   if (variant === "compact") {
     return view.kind === "read-only"
       ? <span className="text-xs text-[#D4D4D4]" title="Read-only access">&mdash;</span>

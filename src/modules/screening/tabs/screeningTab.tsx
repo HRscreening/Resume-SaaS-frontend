@@ -14,7 +14,7 @@ import { useGetBatchesQuery } from "@/modules/screening/hooks/shared/batch.hook"
 import ResumeScoringProgress from "@/modules/screening/components/Screening/resumeScoringProgress";
 import { ApplicationQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
 import { SelectedCandidatesProvider, useSelectedCandidates } from "@/modules/screening/hooks/screening/custom/useSelectedCandidates";
-import type { RankedCandidate, RubricCategory } from "@/types";
+import type { RubricCategory } from "@/types";
 import { DEFAULT_STAGES } from "@/lib/stages";
 import { StagesDialog } from "@/components/screening/StagesDialog";
 import { useScreeningDetailsNavigation } from "@/modules/screening/hooks/shared/useScreeningDetailNavigation";
@@ -82,6 +82,7 @@ function ScreeningDetailContent({
 
 
     const candidates = data?.pages.flatMap((page) => page.items) ?? []
+    const interviewRound = data?.pages[0]?.interview_round ?? { id: null, state: "none" as const };
     const analysisOpen = search.tab === "Screening" && search.screenId != undefined;
 
     useEffect(() => {
@@ -252,6 +253,7 @@ function ScreeningDetailContent({
                                 <CandidatesTable
                                     screening_id={id}
                                     candidates={tableCandidates}
+                                    interviewRound={interviewRound}
 
                                     loading={isLoading}
                                     hasMore={hasNextPage}
