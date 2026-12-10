@@ -181,6 +181,79 @@ export interface RankedCandidate {
   /** Lightweight round projections returned with the paginated results row. */
   voice: CandidateVoiceSummary;
   interview: CandidateInterviewSummary;
+  has_unread_activity: boolean;
+  unread_activity_count: number;
+  latest_activity_at: string | null;
+}
+
+export type ApplicationActivityCategory =
+  | "APPLICATION"
+  | "PARSING"
+  | "SCORING"
+  | "VOICE_CALL"
+  | "INTERVIEW";
+
+export type ApplicationActivitySubtype =
+  | "QUEUED"
+  | "SCHEDULED"
+  | "STARTED"
+  | "COMPLETED"
+  | "FAILED"
+  | "NOTE_ADDED"
+  | "STAGE_CHANGED";
+
+export interface ApplicationActivity {
+  id: number;
+  category: ApplicationActivityCategory;
+  subtype: ApplicationActivitySubtype;
+  message: string;
+  payload: Record<string, unknown>;
+  actor_id: string | null;
+  occurred_at: string;
+  /** Present on the screening-wide feed; optional on candidate timelines. */
+  is_unread?: boolean;
+}
+
+export type ScreeningActivityCategory =
+  | "JOB"
+  | "APPLICATIONS"
+  | "PARSING"
+  | "SCORING"
+  | "VOICE"
+  | "INTERVIEW"
+  | "SOURCING";
+
+export interface ScreeningActivity {
+  id: number;
+  scope: "SCREENING";
+  category: ScreeningActivityCategory;
+  subtype: string;
+  message: string;
+  batch_id: string | null;
+  resume_id: null;
+  candidate_name: null;
+  actor_id: string | null;
+  payload: Record<string, unknown>;
+  occurred_at: string;
+  /** Retained by the backend for response compatibility; always false. */
+  is_unread: false;
+}
+
+export interface ApplicationActivityPage {
+  items: ApplicationActivity[];
+  next_cursor: number | null;
+  has_more: boolean;
+}
+
+export interface ScreeningActivityPage {
+  items: ScreeningActivity[];
+  next_cursor: number | null;
+  has_more: boolean;
+}
+
+export interface MarkActivityReadResponse {
+  last_read_activity_id: number;
+  read_at: string;
 }
 
 

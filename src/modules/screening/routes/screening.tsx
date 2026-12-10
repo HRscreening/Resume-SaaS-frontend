@@ -21,7 +21,8 @@ import {
     Mic,
     History,
     Download,
-    Video
+    Video,
+    Bell,
 } from "lucide-react";
 
 import Applications from "@/modules/screening/tabs/applications"
@@ -34,6 +35,7 @@ import { useScreening } from "@/modules/screening/hooks/shared/useScreening"
 import { useApplicationQuery } from "@/modules/screening/hooks/application/custom/useApplicationQuery";
 
 import ScreeningSkeleton from "@/modules/screening/components/skeletons/ScreeningSkeleton"
+import ActivityDrawer from "@/modules/screening/components/Screening/ActivityDrawer";
 
 export const sectionTabs = ["Applications", "Screening"] as const;
 
@@ -45,7 +47,7 @@ export default function ScreeningDetail() {
     const { id } = useParams({ strict: false }) as { id: string };
     const analytics = useAnalytics();
 
-    const { search, navigate, setTab } = useScreeningDetailsNavigation();
+    const { search, navigate, setTab, openActivity } = useScreeningDetailsNavigation();
 
     const currentTab: Sections = search.tab ?? "Applications";
 
@@ -55,6 +57,8 @@ export default function ScreeningDetail() {
 
 
     const analysisOpen = (search.screenId != null && search.tab == "Screening") || (search.appId != null && search.tab === "Applications");
+    const activityOpen = search.activityOpen === 1 || search.activityOpen === "1";
+    const sidePanelOpen = analysisOpen || activityOpen;
 
 
     const { screening, isPending: isLoading, error, postJob, viewJD, exporting, handleExport } = useScreening(id);
@@ -132,7 +136,7 @@ export default function ScreeningDetail() {
             // analysis sheet (600 px). On mobile the sheet overlays full-screen
             // (see AnalysisSheet) so no shift is needed — pushing 600 px on a
             // 320 px viewport would hide the page entirely.
-            className={`flex flex-col transition-[margin] duration-200 ease-out ${analysisOpen ? "md:mr-150" : ""}`}
+            className={`flex flex-col transition-[margin] duration-200 ease-out ${sidePanelOpen ? "md:mr-150" : ""}`}
         >
             {/* Header */}
             <div className="px-4 pt-6 pb-4 sm:px-6 sm:pt-8 md:px-8 shrink-0">
@@ -165,22 +169,29 @@ export default function ScreeningDetail() {
                         className="flex min-w-0 flex-wrap items-center gap-2 md:ml-auto md:justify-end"
                     >
                         {screening.jd_url &&
-                            <ActionButton title="Job Desc." description="Job Desc." icon={<FileText size={12} />} compacted={analysisOpen} disabled={!screening} onClick={() => {
+                            <ActionButton title="Job Desc." description="Job Desc." icon={<FileText size={12} />} compacted={sidePanelOpen} disabled={!screening} onClick={() => {
                                 analytics.track(AnalyticsEvent.JD_VIEWED, { screeningId: id });
                                 void viewJD();
                             }} />
                         }
                         <ActionButton title="Rubric"
-                            icon={<svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="1.5" y="2" width="11" height="10" rx="1.5" /><path d="M4.5 5h5M4.5 7.5h3" /></svg>} compacted={analysisOpen} disabled={!screening} onClick={() => {
+                            icon={<svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="1.5" y="2" width="11" height="10" rx="1.5" /><path d="M4.5 5h5M4.5 7.5h3" /></svg>} compacted={sidePanelOpen} disabled={!screening} onClick={() => {
                                 analytics.track(AnalyticsEvent.RUBRIC_VIEWED, { screeningId: id });
                                 setShowRubric(true);
                             }} />
 
                         {canWrite && <ActionButton title="Job Link"
-                            icon={<Link2 size={12} />} compacted={analysisOpen} disabled={!screening} onClick={() => {
+                            icon={<Link2 size={12} />} compacted={sidePanelOpen} disabled={!screening} onClick={() => {
                                 analytics.track(AnalyticsEvent.JOB_POST_STARTED, { screeningId: id });
                                 postJob();
                             }} />}
+
+                        <ActionButton
+                            title="Activity"
+                            onClick={() => openActivity()}
+                            icon={<Bell size={12} />}
+                            compacted={sidePanelOpen}
+                        />
 
 
 
@@ -204,21 +215,21 @@ export default function ScreeningDetail() {
                                                 title="Voice round"
                                                 onClick={() => navigate({ to: "/screenings/$id/voice", params: { id } })}
                                                 icon={<Mic size={12} />}
-                                                compacted={analysisOpen}
+                                                compacted={sidePanelOpen}
                                             />
 
                                             <ActionButton
                                                 title="Interview round"
                                                 onClick={() => navigate({ to: "/screenings/$id/interview", params: { id } })}
                                                 icon={<Video size={12} />}
-                                                compacted={analysisOpen}
+                                                compacted={sidePanelOpen}
                                             />
 
                                             <ActionButton
                                                 title="View Calls"
                                                 onClick={() => navigate({ to: "/screenings/$id/voice/calls", params: { id } })}
                                                 icon={<History size={12} />}
-                                                compacted={analysisOpen}
+                                                compacted={sidePanelOpen}
                                             />
                                         </div>
 
@@ -283,6 +294,8 @@ export default function ScreeningDetail() {
                     }
                 />
             )}
+
+            <ActivityDrawer screeningId={id} />
 
         </div>
 
