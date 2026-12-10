@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
 import { revealMessage } from "../logic";
 import { RevealView } from "./RevealButton";
+import { EmailEditor, looksLikeEmail } from "./EmailEditor";
 
 describe("reveal result mapping", () => {
   it("shows the exact copy for no data and for an unconfigured vendor", () => {
@@ -39,5 +40,19 @@ describe("RevealView for an already revealed contact", () => {
     const html = renderToStaticMarkup(<RevealView contact={null} error={null} pending={false} revealed onReveal={() => {}} />);
     expect(html).toContain("Show contact");
     expect(html).not.toContain("Uses credits");
+  });
+});
+
+describe("EmailEditor", () => {
+  it("offers Add email when none is known and Change email when one is", () => {
+    expect(renderToStaticMarkup(<EmailEditor hasEmail={false} saving={false} error={null} onSave={() => {}} />)).toContain("Add email");
+    expect(renderToStaticMarkup(<EmailEditor hasEmail saving={false} error={null} onSave={() => {}} />)).toContain("Change email");
+  });
+  it("opens to an address field with Save disabled until it looks like an email", () => {
+    const html = renderToStaticMarkup(<EmailEditor hasEmail={false} saving={false} error={null} onSave={() => {}} initialOpen />);
+    expect(html).toContain('type="email"');
+    expect(html).toMatch(/<button type="submit"[^>]*disabled=""[^>]*>Save/);
+    expect(looksLikeEmail(" asha@acme.com ")).toBe(true);
+    expect(looksLikeEmail("asha@acme")).toBe(false);
   });
 });

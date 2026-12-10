@@ -265,6 +265,17 @@ export function useReveal() {
   });
 }
 
+// A hand-typed email (none found, or the found one is wrong). Free; the result goes to the caller only.
+export function useSetContactEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: ({ prospectId, email }: { prospectId: string; email: string }) =>
+      request<RevealedContact>(`${BASE}/prospects/${prospectId}/email`, { method: "PUT", body: JSON.stringify({ email }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["talent-search"] }),
+  });
+}
+
 export const FORGET_REASON = "user_request";
 
 export function useDeleteProspect() {

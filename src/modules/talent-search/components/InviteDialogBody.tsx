@@ -82,7 +82,7 @@ export function InviteDialogBody(p: InviteDialogBodyProps) {
             ))}
           </div>
           <p className="text-xs text-[#737373]">
-            A line saying where we found their details and an unsubscribe link are added to every email.
+            A short line on why they are getting this email and an unsubscribe link are added to every email.
           </p>
         </div>
       </div>

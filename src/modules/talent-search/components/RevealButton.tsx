@@ -1,4 +1,5 @@
-import { useReveal } from "../api";
+import { useReveal, useSetContactEmail } from "../api";
+import { EmailEditor } from "./EmailEditor";
 import { NO_CONTACT_DATA, isNoContactData, revealMessage } from "../logic";
 import type { RevealedContact } from "../types";
 
@@ -45,16 +46,28 @@ export function RevealView({ contact, error, pending, revealed = false, maskedEm
 // Keyed by prospect by the caller, so a revealed contact never carries over to another person.
 export function RevealButton({ prospectId, revealed = false, maskedEmail, maskedPhone }: { prospectId: string; revealed?: boolean; maskedEmail?: string | null; maskedPhone?: string | null }) {
   const reveal = useReveal();
+  const setEmail = useSetContactEmail();
+  const contact = setEmail.data ?? reveal.data ?? null;
   return (
-    <RevealView
-      contact={reveal.data ?? null}
-      error={reveal.error ? revealMessage(reveal.error) : null}
-      pending={reveal.isPending}
-      revealed={revealed}
-      maskedEmail={maskedEmail}
-      maskedPhone={maskedPhone}
-      noData={isNoContactData(reveal.error)}
-      onReveal={() => reveal.mutate(prospectId)}
-    />
+    <div className="space-y-2">
+      <RevealView
+        contact={contact}
+        error={reveal.error ? revealMessage(reveal.error) : null}
+        pending={reveal.isPending}
+        revealed={revealed}
+        maskedEmail={maskedEmail}
+        maskedPhone={maskedPhone}
+        noData={isNoContactData(reveal.error)}
+        onReveal={() => reveal.mutate(prospectId)}
+      />
+      <EmailEditor
+        key={contact?.email ?? "none"}
+        hasEmail={!!(contact?.email || maskedEmail)}
+        saving={setEmail.isPending}
+        error={setEmail.error ? revealMessage(setEmail.error) : null}
+        onSave={(email) => setEmail.mutate({ prospectId, email })}
+      />
+    </div>
   );
 }
+
