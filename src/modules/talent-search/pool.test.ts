@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MANUAL_POOL_STATUSES, MAX_BULK_STATUS, POOL_STATUSES, applyInChunks, chunk, filterPool, poolSkillColumns, revealCost, revealPlan, revealSummary } from "./pool";
+import { MANUAL_POOL_STATUSES, MAX_BULK_STATUS, POOL_STATUSES, addRevealBatch, applyInChunks, chunk, filterPool, poolSkillColumns, revealCost, revealPlan, revealSummary } from "./pool";
 import type { PoolEntry } from "./types";
 
 function make(over: Partial<PoolEntry>): PoolEntry {
@@ -104,5 +104,15 @@ describe("applyInChunks", () => {
     };
     await expect(applyInChunks(ids, send)).rejects.toThrow("Updated 200 of 405 before an error: Server down");
     expect(calls).toBe(2);
+  });
+});
+
+describe("addRevealBatch", () => {
+  it("sums server batches and counts unsent people as not checked when one stops", () => {
+    const start = { total: 120, found: 0, noData: 0, failed: 0, failure: null };
+    const first = addRevealBatch(start, { total: 50, found: 48, no_data: 2, failed: 0, failure: null }, 70);
+    expect(first).toEqual({ total: 120, found: 48, noData: 2, failed: 0, failure: null });
+    const second = addRevealBatch(first, { total: 50, found: 10, no_data: 0, failed: 40, failure: "Out of credits" }, 20);
+    expect(second).toEqual({ total: 120, found: 58, noData: 2, failed: 60, failure: "Out of credits" });
   });
 });

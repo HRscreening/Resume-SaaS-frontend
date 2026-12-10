@@ -249,9 +249,21 @@ function revealRequest(prospectId: string) {
   return request<RevealedContact>(`${BASE}/prospects/${prospectId}/reveal`, { method: "POST" });
 }
 
-// Bulk reveal: no invalidation per person (the caller refreshes the Pool once when the loop ends).
-export function useQuietReveal() {
-  return useMutation({ gcTime: 0, mutationFn: revealRequest });
+export interface BulkRevealResult {
+  total: number;
+  found: number;
+  no_data: number;
+  failed: number;
+  failure: string | null;
+}
+
+// Bulk reveal runs on the server: one request reveals up to MAX_BULK_REVEAL people in turn.
+export function useBulkReveal() {
+  return useMutation({
+    gcTime: 0,
+    mutationFn: (prospectIds: string[]) =>
+      request<BulkRevealResult>(`${BASE}/prospects/reveal`, { method: "POST", body: JSON.stringify({ prospect_ids: prospectIds }) }),
+  });
 }
 
 // The contact is returned to the caller only; it is never written to the query cache,

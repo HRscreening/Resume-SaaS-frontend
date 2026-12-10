@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { talentSearchKeys, useBulkPoolStatus, useQuietReveal, useReveal } from "../api";
-import { errorText, isNoContactData, revealMessage } from "../logic";
-import { NO_FILTERS, filterPool, revealPlan, revealSummary, type PoolFilters, type RevealOutcome, type RevealPlan } from "../pool";
+import { talentSearchKeys, useBulkPoolStatus, useBulkReveal, useReveal } from "../api";
+import { errorText, revealMessage } from "../logic";
+import { MAX_BULK_REVEAL, NO_FILTERS, addRevealBatch, chunk, filterPool, revealPlan, revealSummary, type PoolFilters, type RevealOutcome, type RevealPlan } from "../pool";
 import type { ManualPoolStatus, PoolEntry } from "../types";
 import { BulkRevealDialog } from "./BulkRevealDialog";
 import { InviteDialog } from "./InviteDialog";
@@ -28,7 +28,7 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
 
   const qc = useQueryClient();
   const reveal = useReveal();
-  const quietReveal = useQuietReveal();
+  const bulkReveal = useBulkReveal();
   const bulkStatus = useBulkPoolStatus(screeningId);
 
   const visible = useMemo(() => filterPool(entries, filters), [entries, filters]);
@@ -58,23 +58,22 @@ export function PoolSection({ screeningId, entries, onOpen, onMoreCandidates }: 
     }
   };
 
-  // One request per person, one after another, so a credits failure stops the rest.
+  // The server reveals each batch in turn and stops at the first failure such as running out of credits.
   const confirmBulkReveal = async () => {
     if (!plan) return;
-    const unrevealed = plan.entries;
+    const ids = plan.entries.map((e) => e.prospect_id);
     setRevealing(true);
-    let outcome: RevealOutcome = { total: unrevealed.length, found: 0, noData: 0, failed: 0, failure: null };
-    for (const [index, entry] of unrevealed.entries()) {
+    let outcome: RevealOutcome = { total: ids.length, found: 0, noData: 0, failed: 0, failure: null };
+    let sent = 0;
+    for (const part of chunk(ids, MAX_BULK_REVEAL)) {
+      sent += part.length;
       try {
-        await quietReveal.mutateAsync(entry.prospect_id);
-        outcome = { ...outcome, found: outcome.found + 1 };
+        const batch = await bulkReveal.mutateAsync(part);
+        outcome = addRevealBatch(outcome, batch, ids.length - sent);
+        if (batch.failed > 0) break;
       } catch (e) {
-        if (isNoContactData(e)) {
-          outcome = { ...outcome, noData: outcome.noData + 1 };
-        } else {
-          outcome = { ...outcome, failed: unrevealed.length - index, failure: revealMessage(e) };
-          break;
-        }
+        outcome = { ...outcome, failed: ids.length - sent + part.length, failure: revealMessage(e) };
+        break;
       }
     }
     await qc.invalidateQueries({ queryKey: talentSearchKeys.pool(screeningId) });

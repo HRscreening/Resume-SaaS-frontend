@@ -79,6 +79,19 @@ export interface RevealOutcome {
   failure: string | null;
 }
 
+// The bulk reveal endpoint takes at most this many people per request.
+export const MAX_BULK_REVEAL = 50;
+
+export interface BulkRevealCounts { total: number; found: number; no_data: number; failed: number; failure: string | null }
+
+// Adds one server batch to the running outcome; `left` is how many were not yet sent when it stopped.
+export function addRevealBatch(o: RevealOutcome, b: BulkRevealCounts, left = 0): RevealOutcome {
+  return {
+    total: o.total, found: o.found + b.found, noData: o.noData + b.no_data,
+    failed: o.failed + b.failed + (b.failed > 0 ? left : 0), failure: b.failure ?? o.failure,
+  };
+}
+
 export function revealSummary(o: RevealOutcome): string {
   const parts = [`Found ${o.found} of ${o.total}.`];
   if (o.noData > 0) parts.push(`${o.noData} had no contact data, and ${o.noData === 1 ? "was" : "were"} not charged.`);
