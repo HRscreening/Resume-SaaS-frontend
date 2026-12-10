@@ -98,9 +98,10 @@ export const uiSearchSchema = z.object({
   saved: z.union([z.literal(1), z.literal("1")]).optional(),
   rescoreAction: z.string().uuid().optional(),
   appId: z.string().optional(), // for opening the analysis sheet for a specific candidate
-  infoTab: z.enum(["resume","profile","note"]).optional(),
+  infoTab: z.enum(["resume","profile","activity","note"]).optional(),
   screenId: z.string().optional(), // for opening the analysis sheet for a specific candidate
-  analysisTab: z.enum(["resume","profile","scorecard","voice","round","note"]).optional(), // for opening the analysis sheet for a specific candidate
+  analysisTab: z.enum(["resume","profile","scorecard","voice","round","activity","note"]).optional(), // for opening the analysis sheet for a specific candidate
+  activityOpen: z.union([z.literal(1), z.literal("1")]).optional(),
 });
 
 export type UISearchParams = z.infer<typeof uiSearchSchema>;

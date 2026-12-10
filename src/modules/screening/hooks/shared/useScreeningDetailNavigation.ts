@@ -104,6 +104,28 @@ export const useScreeningDetailsNavigation = () => {
         });
     }
 
+    const openActivity = () => {
+        navigate({
+            search: (prev) => ({
+                ...prev,
+                activityOpen: 1,
+                screenId: undefined,
+                appId: undefined,
+            }),
+            replace: true,
+        });
+    };
+
+    const closeActivity = () => {
+        navigate({
+            search: (prev) => ({
+                ...prev,
+                activityOpen: undefined,
+            }),
+            replace: true,
+        });
+    };
+
 
     const getScreeningSearchParams = (): ScreeningSearchParams => {
         return screeningSearchSchema.parse(search);
@@ -133,6 +155,8 @@ export const useScreeningDetailsNavigation = () => {
         openAnalysisTab,
         setAppId,
         setScreenId,
+        openActivity,
+        closeActivity,
 
         // 
         getScreeningSearchParams,

@@ -117,7 +117,7 @@ export function CandidateRow({
                             </span>
                         </div>
                         <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold text-[#0F0F0F] truncate">
+                            <p className="min-w-0 truncate text-sm font-semibold text-[#0F0F0F]">
                                 {formatName(candidate.candidate_name ?? candidate.filename)}
                             </p>
                             <div className="flex gap-1">

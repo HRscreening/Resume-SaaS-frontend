@@ -95,6 +95,10 @@ export interface Application {
   languages: string[] | null;
 
   resume_url: string | null;
+
+  has_unread_activity: boolean;
+  unread_activity_count: number;
+  latest_activity_at: string | null;
 }
 
 
