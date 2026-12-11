@@ -99,6 +99,7 @@ export interface Application {
   has_unread_activity: boolean;
   unread_activity_count: number;
   latest_activity_at: string | null;
+  latest_activity_category: string | null;
 }
 
 

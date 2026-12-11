@@ -6,8 +6,10 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import {
+  getApplicationCandidateActivity,
   getCandidateActivity,
   getScreeningActivity,
+  markApplicationCandidateActivityRead,
   markCandidateActivityRead,
 } from "@/modules/screening/apis/activity";
 import {
@@ -38,15 +40,58 @@ export function useCandidateActivityQuery(
   screeningId: string,
   resumeId: string | undefined,
   enabled: boolean,
+  source: "screening" | "application" = "screening",
 ) {
   return useInfiniteQuery({
-    queryKey: CandidateActivityQueryKeys.candidate(screeningId, resumeId ?? ""),
+    queryKey: source === "application"
+      ? CandidateActivityQueryKeys.applicationCandidate(screeningId, resumeId ?? "")
+      : CandidateActivityQueryKeys.candidate(screeningId, resumeId ?? ""),
     queryFn: ({ pageParam }) =>
-      getCandidateActivity(screeningId, resumeId!, pageParam ?? undefined),
+      source === "application"
+        ? getApplicationCandidateActivity(screeningId, resumeId!, pageParam ?? undefined)
+        : getCandidateActivity(screeningId, resumeId!, pageParam ?? undefined),
     initialPageParam: null as number | null,
     getNextPageParam: (lastPage) =>
       lastPage.has_more ? lastPage.next_cursor ?? undefined : undefined,
     enabled: enabled && !!resumeId,
+  });
+}
+
+function useMarkApplicationCandidateActivityRead(screeningId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ resumeId, activityId }: { resumeId: string; activityId: number }) =>
+      markApplicationCandidateActivityRead(screeningId, resumeId, activityId),
+    onSuccess: (_, { resumeId, activityId }) => {
+      queryClient.setQueryData<InfiniteData<ApplicationActivityPage>>(
+        CandidateActivityQueryKeys.applicationCandidate(screeningId, resumeId),
+        (old) => old ? {
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            items: page.items.map((item) =>
+              item.id <= activityId ? { ...item, is_unread: false } : item,
+            ),
+          })),
+        } : old,
+      );
+
+      queryClient.setQueriesData<InfiniteData<PaginatedResults<Application>, string | null>>(
+        { queryKey: ApplicationQueryKeys.screening(screeningId) },
+        (old) => old ? {
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            items: page.items.map((application) =>
+              application.id === resumeId
+                ? { ...application, has_unread_activity: false, unread_activity_count: 0 }
+                : application,
+            ),
+          })),
+        } : old,
+      );
+    },
   });
 }
 
@@ -108,14 +153,20 @@ export function useAutoReadCandidateActivity({
   resumeId,
   open,
   hasUnreadActivity,
+  source = "screening",
 }: {
   screeningId: string;
   resumeId: string;
   open: boolean;
   hasUnreadActivity: boolean;
+  source?: "screening" | "application";
 }) {
-  const activityQuery = useCandidateActivityQuery(screeningId, resumeId, open);
-  const readMutation = useMarkCandidateActivityRead(screeningId);
+  const activityQuery = useCandidateActivityQuery(screeningId, resumeId, open, source);
+  const screeningReadMutation = useMarkCandidateActivityRead(screeningId);
+  const applicationReadMutation = useMarkApplicationCandidateActivityRead(screeningId);
+  const readMutation = source === "application"
+    ? applicationReadMutation
+    : screeningReadMutation;
   const markedThroughRef = useRef<number | null>(null);
 
   useEffect(() => {

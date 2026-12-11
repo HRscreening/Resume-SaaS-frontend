@@ -110,12 +110,17 @@ const tabs: Tab[] = [
   { title: "Notes", value: "note" },
 ]
 
+function defaultInfoTabForActivity(category: string | null): TabValue {
+  if (category === "APPLICATION" || category === "PARSING") return "profile";
+  return category ? "activity" : "resume";
+}
+
 /* ─── main component ─── */
 
 const InfoSheet = ({ candidate, open, disabled = false }: { candidate: Application, disabled: boolean, open: boolean }) => {
 
   const { id: screeningId } = useParams({ strict: false }) as { id: string };
-  const { search, setAppId, setInfoTab } = useScreeningDetailsNavigation();
+  const { search, navigate, setAppId, setInfoTab } = useScreeningDetailsNavigation();
   const tab = search.infoTab ?? "resume";
 
   useAutoReadCandidateActivity({
@@ -123,6 +128,7 @@ const InfoSheet = ({ candidate, open, disabled = false }: { candidate: Applicati
     resumeId: candidate.id,
     open,
     hasUnreadActivity: candidate.has_unread_activity,
+    source: "application",
   });
 
   const handleOpenChange = (next: boolean) => {
@@ -141,7 +147,14 @@ const InfoSheet = ({ candidate, open, disabled = false }: { candidate: Applicati
           disabled={disabled}
           onClick={(e) => {
             e.stopPropagation();
-            setAppId(candidate.id);
+            navigate({
+              search: (prev) => ({
+                ...prev,
+                appId: candidate.id,
+                infoTab: defaultInfoTabForActivity(candidate.latest_activity_category),
+              }),
+              replace: true,
+            });
           }}
           className={`relative inline-flex items-center cursor-pointer justify-center ${open ? "invisible pointer-events-none" : ""}`}
           aria-label={candidate.unread_activity_count > 0 ? `View candidate info, ${candidate.unread_activity_count} unread activities` : "View candidate info"}
@@ -149,8 +162,16 @@ const InfoSheet = ({ candidate, open, disabled = false }: { candidate: Applicati
         >
           <Eye className="text-[#A0A0A0] hover:text-[#C85A17] " size={16} />
           {candidate.has_unread_activity && candidate.unread_activity_count > 0 && (
-            <span className="absolute -right-2.5 -top-2.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-[#F1D2BB] bg-[#FFF4EB] px-1 text-[10px] font-semibold leading-none text-[#A74812] ring-2 ring-white">
-              {candidate.unread_activity_count > 99 ? "99+" : candidate.unread_activity_count}
+            <span
+              aria-hidden="true"
+              className={candidate.unread_activity_count === 1
+                ? "absolute -right-1 -top-1 h-2 w-2 rounded-full bg-[#C85A17] ring-2 ring-white"
+                : "absolute -right-2 -top-2 inline-flex h-[15px] min-w-[15px] items-center justify-center rounded-full border border-[#F1D2BB] bg-[#FFF4EB] px-0.5 text-[9px] font-semibold leading-none text-[#A74812] ring-1 ring-white"
+              }
+            >
+              {candidate.unread_activity_count === 1
+                ? null
+                : candidate.unread_activity_count > 99 ? "99+" : candidate.unread_activity_count}
             </span>
           )}
         </button>
@@ -215,6 +236,7 @@ const InfoSheet = ({ candidate, open, disabled = false }: { candidate: Applicati
                 screeningId={screeningId}
                 resumeId={candidate.id}
                 enabled={open}
+                source="application"
               />
             </div>
           )

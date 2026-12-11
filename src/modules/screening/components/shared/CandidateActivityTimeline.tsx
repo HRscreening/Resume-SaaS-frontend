@@ -51,12 +51,14 @@ export default function CandidateActivityTimeline({
   screeningId,
   resumeId,
   enabled,
+  source = "screening",
 }: {
   screeningId: string;
   resumeId: string;
   enabled: boolean;
+  source?: "screening" | "application";
 }) {
-  const query = useCandidateActivityQuery(screeningId, resumeId, enabled);
+  const query = useCandidateActivityQuery(screeningId, resumeId, enabled, source);
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
 
   if (query.isLoading) {

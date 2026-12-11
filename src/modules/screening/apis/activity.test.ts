@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  getApplicationCandidateActivity,
   getCandidateActivity,
   getScreeningActivity,
+  markApplicationCandidateActivityRead,
   markCandidateActivityRead,
 } from "./activity";
 import { uiSearchSchema } from "@/modules/screening/types/searchSchema";
@@ -36,6 +38,26 @@ describe("candidate activity API", () => {
 
   it("marks only through the clicked activity", async () => {
     await markCandidateActivityRead("screening-1", "resume-1", 128);
+
+    expect(requestMock).toHaveBeenCalledWith(
+      "/api/v1/screenings/screening-1/resumes/resume-1/activities/read",
+      {
+        method: "POST",
+        body: JSON.stringify({ through_activity_id: 128 }),
+      },
+    );
+  });
+
+  it("loads a parsed application timeline from the screening-scoped endpoint", async () => {
+    await getApplicationCandidateActivity("screening-1", "resume-1", 126);
+
+    expect(requestMock).toHaveBeenCalledWith(
+      "/api/v1/screenings/screening-1/resumes/resume-1/activities?limit=50&cursor=126",
+    );
+  });
+
+  it("marks parsed application activity using through_activity_id", async () => {
+    await markApplicationCandidateActivityRead("screening-1", "resume-1", 128);
 
     expect(requestMock).toHaveBeenCalledWith(
       "/api/v1/screenings/screening-1/resumes/resume-1/activities/read",
