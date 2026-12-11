@@ -131,4 +131,7 @@ export const CandidateActivityQueryKeys = {
 
     candidate: (screeningId: string, resumeId: string) =>
         [...CandidateActivityQueryKeys.screening(screeningId), "candidate", resumeId] as const,
+
+    applicationCandidate: (screeningId: string, resumeId: string) =>
+        [...CandidateActivityQueryKeys.screening(screeningId), "application-candidate", resumeId] as const,
 };

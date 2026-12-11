@@ -36,7 +36,7 @@ type AnalysisSheetProps = {
   resume_id: string;
   candidate: Pick<
     RankedCandidate,
-    "candidate_name" | "filename" | "has_unread_activity" | "unread_activity_count"
+    "candidate_name" | "filename" | "has_unread_activity" | "unread_activity_count" | "latest_activity_category"
   >;
 };
 
@@ -82,6 +82,21 @@ const tabs: Tab[] = [
   { title: "Notes", value: "note" },
 ]
 
+function defaultAnalysisTabForActivity(category: string | null): TabValue {
+  switch (category) {
+    case "VOICE_CALL":
+      return "voice";
+    case "INTERVIEW":
+      return "round";
+    case "APPLICATION":
+    case "PARSING":
+      return "profile";
+    case "SCORING":
+    default:
+      return "scorecard";
+  }
+}
+
 
 const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
 
@@ -111,7 +126,7 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
         search: (prev) => ({
           ...prev,
           screenId: resume_id,
-          analysisTab: "scorecard",
+          analysisTab: defaultAnalysisTabForActivity(candidate.latest_activity_category),
         }),
         replace: true,
       });
@@ -231,8 +246,16 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
         >
           <Eye className="text-[#A0A0A0] hover:text-[#C85A17]" size={16} />
           {candidate.has_unread_activity && candidate.unread_activity_count > 0 && (
-            <span className="absolute -right-2.5 -top-2.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-[#F1D2BB] bg-[#FFF4EB] px-1 text-[10px] font-semibold leading-none text-[#A74812] ring-2 ring-white">
-              {candidate.unread_activity_count > 99 ? "99+" : candidate.unread_activity_count}
+            <span
+              aria-hidden="true"
+              className={candidate.unread_activity_count === 1
+                ? "absolute -right-1 -top-1 h-2 w-2 rounded-full bg-[#C85A17] ring-2 ring-white"
+                : "absolute -right-2 -top-2 inline-flex h-[15px] min-w-[15px] items-center justify-center rounded-full border border-[#F1D2BB] bg-[#FFF4EB] px-0.5 text-[9px] font-semibold leading-none text-[#A74812] ring-1 ring-white"
+              }
+            >
+              {candidate.unread_activity_count === 1
+                ? null
+                : candidate.unread_activity_count > 99 ? "99+" : candidate.unread_activity_count}
             </span>
           )}
         </button>
