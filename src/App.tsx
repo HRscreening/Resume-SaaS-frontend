@@ -3,6 +3,7 @@ import JdPage from "@/modules/talent-search/routes/JdPage";
 import ProcessingPage from "@/modules/talent-search/routes/ProcessingPage";
 import CandidatesPage from "@/modules/talent-search/routes/CandidatesPage";
 import QualityPage from "@/modules/talent-search/routes/QualityPage";
+import { TALENT_SEARCH_ENABLED } from "@/modules/talent-search/feature";
 import {
   createRouter,
   createRootRoute,
@@ -489,11 +490,15 @@ const routeTree = rootRoute.addChildren([
   appLayoutRoute.addChildren([
     dashboardRoute,
     screeningsRoute,
-    talentSearchRoute,
-    talentQualityRoute,
-    talentJdRoute,
-    talentProcessingRoute,
-    talentCandidatesRoute,
+    ...(TALENT_SEARCH_ENABLED
+      ? [
+          talentSearchRoute,
+          talentQualityRoute,
+          talentJdRoute,
+          talentProcessingRoute,
+          talentCandidatesRoute,
+        ]
+      : []),
     // candidatesRoute,
     newScreeningRoute,
     screeningDetailRoute,

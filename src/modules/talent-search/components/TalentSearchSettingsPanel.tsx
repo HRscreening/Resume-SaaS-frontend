@@ -2,8 +2,7 @@ import { useAccount } from "@/hooks/useAccount";
 import { cn } from "@/lib/utils";
 import { errorText } from "../logic";
 import { useSetHidePhotos, useTalentSettings } from "../api";
-
-export const TALENT_SEARCH_ENABLED = import.meta.env.VITE_TALENT_SEARCH_LITE === "1";
+import { TALENT_SEARCH_ENABLED } from "../feature";
 
 // Owner-only: members never see the section, and the API refuses their writes anyway.
 export function TalentSearchSettingsPanel() {

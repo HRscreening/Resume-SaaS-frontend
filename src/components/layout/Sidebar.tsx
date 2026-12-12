@@ -10,6 +10,7 @@ import { useProfile } from "@/hooks/useProfile";
 import { useUsage } from "@/hooks/useUsage";
 import { creditBalance } from "@/modules/subscription/credits";
 import { useUserUsageQuotas } from "@/modules/subscription/useSubscription";
+import { TALENT_SEARCH_ENABLED } from "@/modules/talent-search/feature";
 import { usedRatio } from "@/components/usage/QuotaMeter";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -31,7 +32,7 @@ const navItems: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: <HomeIcon />, exact: true },
   { href: "/screenings/new", label: "New Job", icon: <PlusIcon />, exact: true , data_guide: "new_jobs" },
   { href: "/screenings", label: "Jobs", icon: <BriefcaseBusiness size={18} /> , data_guide:"existing_jobs"},
-  ...(import.meta.env.VITE_TALENT_SEARCH_LITE === "1"
+  ...(TALENT_SEARCH_ENABLED
     ? [{ href: "/talent-search", label: "Find candidates", icon: <UserSearch size={18} />, exact: true }]
     : []),
   // { href: "/candidates", label: "Candidates", icon: <User size={14} />, exact: true },
