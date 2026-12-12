@@ -8,7 +8,7 @@ interface InterviewScorecardDrawerProps {
 
 /**
  * The interview round's result, read-only, opened the same way the voice
- * round's CallScorecardDrawer is opened (see InterviewScorePill): a pill
+ * interview scorecard is opened (see InterviewScorePill): a pill
  * beside the resume score that slides this panel in.
  *
  * Modal chrome only. The content lives in InterviewScorecardPanel, because

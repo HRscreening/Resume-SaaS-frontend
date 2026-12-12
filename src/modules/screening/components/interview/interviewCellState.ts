@@ -93,7 +93,7 @@ export function interviewCellState({
 // same way down a row. Duplicated rather than imported: they are separate
 // scorers and either may re-band without dragging the other with it.
 export function interviewScoreClass(score: number): string {
-  if (score >= 75) return "bg-green-50 border-green-200 text-green-700";
-  if (score >= 55) return "bg-yellow-50 border-yellow-200 text-yellow-700";
-  return "bg-red-50 border-red-200 text-red-700";
+  if (score >= 75) return "text-green-700";
+  if (score >= 55) return "text-yellow-700";
+  return "text-red-600";
 }

@@ -19,7 +19,6 @@ import {
     Upload,
     RotateCcw,
     Mic,
-    History,
     Download,
     Video,
     Bell,
@@ -225,12 +224,6 @@ export default function ScreeningDetail() {
                                                 compacted={sidePanelOpen}
                                             />
 
-                                            <ActionButton
-                                                title="View Calls"
-                                                onClick={() => navigate({ to: "/screenings/$id/voice/calls", params: { id } })}
-                                                icon={<History size={12} />}
-                                                compacted={sidePanelOpen}
-                                            />
                                         </div>
 
 
