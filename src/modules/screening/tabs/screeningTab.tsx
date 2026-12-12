@@ -14,7 +14,7 @@ import { useGetBatchesQuery } from "@/modules/screening/hooks/shared/batch.hook"
 import ResumeScoringProgress from "@/modules/screening/components/Screening/resumeScoringProgress";
 import { ApplicationQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
 import { SelectedCandidatesProvider, useSelectedCandidates } from "@/modules/screening/hooks/screening/custom/useSelectedCandidates";
-import type { RankedCandidate, RubricCategory } from "@/types";
+import type { RubricCategory } from "@/types";
 import { DEFAULT_STAGES } from "@/lib/stages";
 import { StagesDialog } from "@/components/screening/StagesDialog";
 import { useScreeningDetailsNavigation } from "@/modules/screening/hooks/shared/useScreeningDetailNavigation";
@@ -82,6 +82,7 @@ function ScreeningDetailContent({
 
 
     const candidates = data?.pages.flatMap((page) => page.items) ?? []
+    const interviewRound = data?.pages[0]?.interview_round ?? { id: null, state: "none" as const };
     const analysisOpen = search.tab === "Screening" && search.screenId != undefined;
 
     useEffect(() => {
@@ -172,33 +173,44 @@ function ScreeningDetailContent({
 
 
 
+    const rubricCategories: RubricCategory[] = (screening.rubric as any)?.categories ?? [];
+    const stagesMap: StagesMap = screening.stages ?? DEFAULT_STAGES;
+
+    const tableControls = (
+        <div className="my-3 flex items-center justify-between gap-2">
+            <ScreeningToolbar screeningId={id} categories={rubricCategories} candidateQuery={candidateQuery} stages={stagesMap} />
+            <CustomMenuButton selectedOption={search.screenType} options={options} handleOptionClick={(option: TableOptions) => {
+                setScreenType(option as ScreeningDetailsSearchParams["screenType"]);
+                clearSelection();
+            }} align="end" />
+        </div>
+    );
+
     if (
         candidates.length === 0 &&
         screening.screened_cnt === 0 &&
         !active_batches?.scoring_batch_ids?.length
     ) {
         return (
-            <div
-            className="p-4 sm:p-6 md:p-8 text-center"
-            >
-                <p className="text-sm text-[#737373]">
-                    No candidates have been scored yet. Upload resumes to start scoring.
-                </p>
-                <span
-                    data-guide="screening_empty_state"
-                    className="text-sm text-[#0F0F0F] underline mt-2 inline-block cursor-pointer"
-                    onClick={() => {
-                        setCurrentTab("Applications");
-                    }}
-                >
-                    Start Screening
-                </span>
+            <div>
+                {tableControls}
+                <div className="p-4 sm:p-6 md:p-8 text-center">
+                    <p className="text-sm text-[#737373]">
+                        No candidates have been scored yet. Upload resumes to start scoring.
+                    </p>
+                    <span
+                        data-guide="screening_empty_state"
+                        className="text-sm text-[#0F0F0F] underline mt-2 inline-block cursor-pointer"
+                        onClick={() => {
+                            setCurrentTab("Applications");
+                        }}
+                    >
+                        Start Screening
+                    </span>
+                </div>
             </div>
         );
     }
-
-    const rubricCategories: RubricCategory[] = (screening.rubric as any)?.categories ?? [];
-    const stagesMap: StagesMap = screening.stages ?? DEFAULT_STAGES;
 
 
     // ! to be fixed: this is a hack to avoid TS error, but it should be fixed in the future
@@ -225,13 +237,7 @@ function ScreeningDetailContent({
                     ))}
                 </div>
 
-                <div className="my-3 flex items-center justify-between gap-2">
-                    <ScreeningToolbar screeningId={id} categories={(screening.rubric as any)?.categories ?? []} candidateQuery={candidateQuery} stages={stagesMap} />
-                    <CustomMenuButton selectedOption={search.screenType} options={options} handleOptionClick={(e: TableOptions) => {
-                        setScreenType(e as ScreeningDetailsSearchParams["screenType"]);
-                        clearSelection();
-                    }} align="end" />
-                </div>
+                {tableControls}
 
 
                 <div className="overflow-x-auto">
@@ -247,6 +253,7 @@ function ScreeningDetailContent({
                                 <CandidatesTable
                                     screening_id={id}
                                     candidates={tableCandidates}
+                                    interviewRound={interviewRound}
 
                                     loading={isLoading}
                                     hasMore={hasNextPage}

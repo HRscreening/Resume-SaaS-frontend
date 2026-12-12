@@ -1,5 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import { listInterviewScorecards } from "@/lib/interviewScorecardApi";
+import { useInterviewCandidateResult } from "@/modules/screening/hooks/interview/useInterviewRound";
 
 interface InterviewScorePillProps {
   screeningId: string;
@@ -22,13 +21,8 @@ function pillStyle(score: number): string {
  * indicator, not where a load failure should be explained.
  */
 export function InterviewScorePill({ screeningId, resumeId, onOpen }: InterviewScorePillProps) {
-  const { data } = useQuery({
-    queryKey: ["interview-scorecards", screeningId],
-    queryFn: () => listInterviewScorecards(screeningId),
-    staleTime: 30_000,
-  });
-
-  const scorecard = data?.scorecards.find((s) => s.resume_id === resumeId);
+  const { data } = useInterviewCandidateResult(screeningId, resumeId);
+  const scorecard = data?.scorecard;
   if (!scorecard || scorecard.overall_score == null) return null;
 
   return (

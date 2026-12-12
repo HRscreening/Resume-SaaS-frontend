@@ -90,7 +90,7 @@ export function InterviewRoundAction(props: InterviewRoundActionProps) {
     return (
       <span
         title={`Interview round: ${view.score.toFixed(1)}${view.isPartial ? " (partial)" : ""}`}
-        className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${interviewScoreClass(view.score)}`}
+        className={`text-sm font-bold leading-none ${interviewScoreClass(view.score)}`}
       >
         {Math.round(view.score)}{view.isPartial ? " (partial)" : ""}
       </span>
@@ -101,6 +101,13 @@ export function InterviewRoundAction(props: InterviewRoundActionProps) {
       <p className="text-sm text-[#737373]">{view.reason}</p>
     ) : (
       <span className="text-[11px] text-[#A3A3A3]" title={view.reason}>{view.label}</span>
+    );
+  }
+  if (view.kind === "blocked") {
+    return variant === "full" ? (
+      <p className="text-sm text-[#737373]">{view.reason}</p>
+    ) : (
+      <span className="text-[11px] text-[#737373]" title={view.reason}>{view.label}</span>
     );
   }
   if (variant === "compact") {

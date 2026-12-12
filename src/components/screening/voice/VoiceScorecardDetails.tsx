@@ -1,12 +1,12 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
 import { getCallScorecard } from "@/lib/api";
 import type { CallScorecardDetail } from "@/types";
 import { ScorecardHeader } from "./scorecard/ScorecardHeader";
 import { ScreeningFacts } from "./scorecard/ScreeningFacts";
 import { AssessmentSection,SectionCard } from "./scorecard/AssessmentSection";
 import { CriterionBreakdown, isBreakdownItem } from "./scorecard/CriterionBreakdown";
-import { TranscriptPanel } from "./scorecard/TranscriptPanel";
 import { CollapsibleSection } from "./scorecard/CollapsibleSection";
 import {
   TONE_CHIP, formatDuration, hasAssessment, humanizeFlag, mergeFlags,
@@ -34,7 +34,7 @@ interface VoiceScorecardDetailsProps {
 export function VoiceScorecardDetails({
   screeningId, callId, durationSeconds,
 }: VoiceScorecardDetailsProps) {
-  const { data, isLoading, isError } = useQuery<CallScorecardDetail>({
+  const { data, isLoading, isFetching, isError, refetch } = useQuery<CallScorecardDetail>({
     queryKey: ["call-scorecard", screeningId, callId],
     queryFn: () => getCallScorecard(screeningId, callId),
     staleTime: 60_000,
@@ -56,9 +56,27 @@ export function VoiceScorecardDetails({
     [data],
   );
 
-  if (isLoading) return <p className="text-xs text-[#737373]">Loading interview results…</p>;
+  if (isLoading) {
+    return (
+      <div role="status" className="flex items-center gap-2 rounded-xl bg-[#F5F3EE] px-4 py-4 text-xs text-[#737373]">
+        <Loader2 size={14} className="animate-spin" />
+        Loading interview scorecard…
+      </div>
+    );
+  }
   if (isError || !data) {
-    return <p className="text-xs text-[#737373]">Could not load the interview results.</p>;
+    return (
+      <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
+        <p className="text-xs text-red-700">Could not load the interview scorecard.</p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="shrink-0 text-xs font-medium text-red-700 underline underline-offset-2"
+        >
+          Try again
+        </button>
+      </div>
+    );
   }
 
   const q = data.qualification;
@@ -69,6 +87,11 @@ export function VoiceScorecardDetails({
 
   return (
     <div className="space-y-2.5">
+      {isFetching && (
+        <div role="status" className="flex items-center gap-1.5 text-[11px] text-[#A3A3A3]">
+          <Loader2 size={11} className="animate-spin" /> Updating scorecard…
+        </div>
+      )}
       <ScorecardHeader
         coverage={rollup?.coverage ?? null}
         rationale={rollup?.rationale ?? null}
@@ -140,7 +163,6 @@ export function VoiceScorecardDetails({
 
       <div className="w-full flex flex-col items-start gap-x-4 gap-y-1.5 pt-0.5">
         <CriterionBreakdown items={breakdown} />
-        {/* <TranscriptPanel turns={data.transcript} /> */}
       </div>
     </div>
   );

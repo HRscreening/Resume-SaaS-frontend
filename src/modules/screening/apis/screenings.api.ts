@@ -1,5 +1,5 @@
 import { request, getAuthHeader, API_BASE, } from "@/lib/api"
-import type { CandidateQueryState, PaginatedResults, RankedCandidate, Screening } from "@/modules/screening/types/screening.type";
+import type { CandidateQueryState, Screening, ScreeningResultsPage } from "@/modules/screening/types/screening.type";
 import { buildScreeningQuery, buildScreeningFiltersBody } from "@/modules/screening/utils/queryEncoding";
 import type { ScreeningsSearchParams, ScreeningSearchParams as ScoredResumeSearchFilterSchema } from "@/modules/screening/types/searchSchema";
 import { clearSessionHint } from "@/lib/sessionHint";
@@ -37,12 +37,12 @@ export async function getScoredResumes(
   params: ScoredResumeSearchFilterSchema,
   cursor?: string | null,
   limit?: number
-): Promise<PaginatedResults<RankedCandidate>> {
+): Promise<ScreeningResultsPage> {
   const qs = buildScreeningQuery(cursor, limit);
 
   const body = buildScreeningFiltersBody(params);
 
-  return request<PaginatedResults<RankedCandidate>>(`/api/v1/screenings/${screeningId}/results?${qs.toString()}`,
+  return request<ScreeningResultsPage>(`/api/v1/screenings/${screeningId}/results?${qs.toString()}`,
     {
       method: "POST",
       body: JSON.stringify(body),
@@ -165,13 +165,14 @@ export async function rescoreScreenings(
 
 //Share
 export async function shareScreenings(
-  { screeningId, resumeIds,emails,note }: BaseMultiResumeVariables & { emails: string[]; note?: string }
+  { screeningId, resumeIds,emails,note,oauthConnectionId }: BaseMultiResumeVariables & { emails: string[]; note?: string; oauthConnectionId?: string }
 ): Promise<void> {
 
   const body = {
     emails: emails ?? [],
     note: note || null,
     resume_ids: resumeIds ?? [],
+    ...(oauthConnectionId ? { oauth_connection_id: oauthConnectionId } : {}),
   }
 
   return request(

@@ -252,6 +252,24 @@ export interface CategoryScore {
 // — they just won't appear as preset options until added to STAGES.
 export type HiringStage = string;
 
+export interface CandidateVoiceSummary {
+  score: number | null;
+  status: CallDisplayStatus | null;
+  recommendation: "advance" | "hold" | "reject" | null;
+}
+
+export interface CandidateInterviewSummary {
+  eligibility: InterviewEligibility;
+  eligibility_reason: string | null;
+  can_invite: boolean;
+  invite_block_reason: string | null;
+  session_status: string | null;
+  invite_url: string | null;
+  score: number | null;
+  recommendation: "advance" | "hold" | "reject" | null;
+  is_partial: boolean;
+}
+
 export interface RankedCandidate {
   rank: number;
   resume_id: string;
@@ -265,11 +283,8 @@ export interface RankedCandidate {
   category_scores: CategoryScore[];
   overall_summary: string;
   stage?: HiringStage;
-  /** Voice round outcome, so the list can show who screened well without
-   *  opening each drawer. All null when no call was ever placed. */
-  voice_score?: number | null;
-  voice_status?: CallDisplayStatus | null;
-  voice_recommendation?: string | null;
+  voice: CandidateVoiceSummary;
+  interview: CandidateInterviewSummary;
 }
 
 export interface PaginatedResults {
@@ -514,20 +529,17 @@ export type InterviewEligibility =
   | "eligible" | "no_screen" | "screen_in_progress" | "screen_not_completed"
   | "withdrawn" | "no_score";
 
-export interface InterviewCandidateState {
+export interface InterviewResultCandidate {
   resume_id: string;
+  candidate_name: string | null;
   eligibility: InterviewEligibility;
   reason: string;
+  can_invite: boolean;
+  invite_block_reason: string | null;
   // Latest interview session status, or null when never invited.
   session_status: string | null;
   // Present while the candidate can still open their interview.
   invite_url: string | null;
-}
-
-export interface InterviewCandidatesResponse {
-  round_state: "none" | "draft" | "published";
-  round_id: string | null;
-  candidates: InterviewCandidateState[];
 }
 
 export interface InterviewInviteResponse {
@@ -598,10 +610,27 @@ export interface SkippedResume {
   resume_id: string;
   candidate_name: string | null;
   candidate_phone: string | null;
+  code: VoiceEligibilityCode;
   reason: string;
 }
 
-export type CandidateCallReason = "callable" | "recall" | "in_progress" | "no_phone";
+export type VoiceEligibilityCode =
+  | "callable"
+  | "recall"
+  | "voice_round_not_ready"
+  | "candidate_not_found"
+  | "candidate_not_in_screening"
+  | "no_phone"
+  | "invalid_phone"
+  | "already_in_progress"
+  | "scheduled_time_in_past"
+  | "outside_calling_window"
+  | "quota_exceeded"
+  | "duplicate_resume_id"
+  | "phone_override_not_allowed";
+
+/** @deprecated Use VoiceEligibilityCode. */
+export type CandidateCallReason = VoiceEligibilityCode;
 
 export interface CallCandidate {
   resume_id: string;
@@ -609,7 +638,8 @@ export interface CallCandidate {
   candidate_phone: string | null;
   phone_e164: string | null;
   eligible: boolean;
-  reason: CandidateCallReason;
+  reason_code: VoiceEligibilityCode;
+  reason: string;
   last_call_id: string | null;
   last_call_status: CallDisplayStatus | null;
   voice_score: number | null;
@@ -620,6 +650,42 @@ export interface CallCandidatesResponse {
   hiring_company?: string | null;
   default_country_code: string;
   candidates: CallCandidate[];
+  has_more: boolean;
+  next_offset: number | null;
+}
+
+/** Compact eligibility data returned by the single-candidate Phone-tab API. */
+export interface VoiceCandidateSummary {
+  candidate_phone: string | null;
+  phone_e164: string | null;
+  eligible: boolean;
+  reason_code: VoiceEligibilityCode;
+  reason: string;
+}
+
+/** Compact latest-call projection used by the Phone tab. */
+export interface CandidateLatestCall {
+  id: string;
+  display_status: CallDisplayStatus;
+  display_detail: string | null;
+  duration_seconds: number | null;
+  has_transcript: boolean;
+  recording_status: RecordingStatus | null;
+  attempt_no: number;
+  is_partial: boolean;
+  interruption_stage: "opening" | "mid_interview" | "closing" | null;
+  questions_remaining: number | null;
+  scheduled_at: string | null;
+  ended_at: string | null;
+  rescheduled_by_candidate: boolean;
+  reschedule_no: number;
+  reschedule_requested_time: string | null;
+}
+
+export interface CallCandidateResponse {
+  voice_ready: boolean;
+  candidate: VoiceCandidateSummary;
+  latest_call: CandidateLatestCall | null;
 }
 
 export interface TriggerCallsResponse {
@@ -627,15 +693,16 @@ export interface TriggerCallsResponse {
   skipped: SkippedResume[];
 }
 
-export interface CallsListResponse {
-  calls: CallListItem[];
+export interface TranscriptTurn {
+  speaker: "agent" | "candidate";
+  text: string;
+  timestamp: number | null;
 }
 
-export interface TranscriptTurn {
-  speaker: string;
-  text: string;
-  ts: number;
-  confidence: number | null;
+export interface CallTranscriptResponse {
+  call_id: string;
+  available: boolean;
+  transcript: TranscriptTurn[];
 }
 
 export interface ScoreDriverCategory {
@@ -706,7 +773,6 @@ export interface CallScorecardDetail {
   flags: string[] | null;
   is_partial: boolean;
   reviewer_override: Record<string, unknown> | null;
-  transcript: TranscriptTurn[] | null;
   recording_url: string | null;
   score_drivers: ScoreDrivers | null;
   qualification: Qualification | null;
@@ -853,9 +919,8 @@ export interface ChatTurnResponse {
 }
 
 // ─── Interview round scorecards (flow-completion-contract.md, step 6) ──────
-// GET /api/v1/screenings/{screening_id}/interview-scorecards. Written by
-// backend/app/workers/interview_tasks.py when a session finishes; this is
-// the first thing that reads it. Built in parallel with the backend, so
+// Returned by the candidate-scoped interview result endpoint. Written by
+// backend/app/workers/interview_tasks.py when a session finishes. The
 // field shapes nested inside `breakdown` and `per_question` are loosely
 // typed on purpose — render defensively rather than assuming a shape that
 // has not shipped yet.
@@ -968,6 +1033,9 @@ export interface InterviewLatencySummary {
   [component: string]: unknown;
 }
 
-export interface InterviewScorecardsResponse {
-  scorecards: InterviewScorecard[];
+export interface InterviewCandidateResultResponse {
+  round_state: "none" | "draft" | "published";
+  round_id: string | null;
+  candidate: InterviewResultCandidate;
+  scorecard: InterviewScorecard | null;
 }

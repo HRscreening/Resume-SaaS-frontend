@@ -21,7 +21,7 @@ export const ScreeningGuide: GuideDefinition = {
       target: TARGET.HEADER_ACTIONS,
       title: "Set up interview rounds",
       content:
-        "Choose Voice round or Interview round to configure an evaluation for this job. Use View Calls to review voice-call activity.",
+        "Choose Voice round or Interview round to configure an evaluation for this job.",
       placement: "bottom",
       skipScroll: true,
     },

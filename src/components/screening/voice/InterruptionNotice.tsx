@@ -1,7 +1,7 @@
-import type { CallListItem } from "@/types";
+import type { CandidateLatestCall } from "@/types";
 
 interface InterruptionNoticeProps {
-  call: CallListItem;
+  call: CandidateLatestCall;
 }
 
 /**
@@ -17,7 +17,10 @@ export function InterruptionNotice({ call }: InterruptionNoticeProps) {
   if (!stage || stage === "closing") return null;
 
   const remaining = call.questions_remaining ?? 0;
-  const resuming = Boolean(call.is_resuming);
+  // The compact Phone-tab response omits the internal is_resuming flag. An
+  // interrupted call that is still in an active pipeline state is the
+  // continuation attempt; a terminal state means automatic retries ended.
+  const resuming = ["queued", "calling", "in_interview", "processing"].includes(call.display_status);
 
   // Resumable and exhausted are genuinely different situations: one is being
   // handled, the other needs a human to decide what to do.

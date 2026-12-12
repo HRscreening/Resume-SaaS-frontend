@@ -9,6 +9,7 @@ type Resume = {
 type AddResumesArgs = {
     resumes: Resume[];
     screening_id: string;
+    screen_all?: boolean;
 }
 
 
@@ -19,9 +20,10 @@ type AddApplicationsResponse = {
     batch_id: string
 }
 
-export const addApplications = async ({ resumes, screening_id }: AddResumesArgs):Promise<AddApplicationsResponse> => {
+export const addApplications = async ({ resumes, screening_id, screen_all = false }: AddResumesArgs):Promise<AddApplicationsResponse> => {
     try {
-        const res = await request(`/api/v1/screenings/${screening_id}/add-applications`, {
+        const screenAllQuery = screen_all ? "?screen_all=true" : "";
+        const res = await request(`/api/v1/screenings/${screening_id}/add-applications${screenAllQuery}`, {
             'method': 'POST',
             'body': JSON.stringify(resumes)
         });

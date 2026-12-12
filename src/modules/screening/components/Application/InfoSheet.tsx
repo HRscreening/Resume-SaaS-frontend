@@ -35,6 +35,8 @@ import { useScreeningDetailsNavigation } from "@/modules/screening/hooks/shared/
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
 import ProfileTab from "@/modules/screening/components/shared/profileTab";
 import NotesTab from "@/modules/screening/components/shared/NotesTab";
+import CandidateActivityTimeline from "@/modules/screening/components/shared/CandidateActivityTimeline";
+import { useAutoReadCandidateActivity } from "@/modules/screening/hooks/screening/queries/activity.query";
 
 
 /* ─── external-store (mirrors AnalysisSheet pattern) ─── */
@@ -94,7 +96,7 @@ export function formatDateSafe(dateStr: string | null, fmt = "MMM yyyy"): string
 
 export const MAX_VISIBLE_SKILLS = 6;
 
-type TabValue = "resume" | "profile" | "note";
+type TabValue = "resume" | "profile" | "activity" | "note";
 
 type Tab = {
   title: string;
@@ -104,16 +106,30 @@ type Tab = {
 const tabs: Tab[] = [
   { title: "Resume", value: "resume" },
   { title: "Profile", value: "profile" },
+  { title: "Activity", value: "activity" },
   { title: "Notes", value: "note" },
 ]
+
+function defaultInfoTabForActivity(category: string | null): TabValue {
+  if (category === "APPLICATION" || category === "PARSING") return "profile";
+  return category ? "activity" : "resume";
+}
 
 /* ─── main component ─── */
 
 const InfoSheet = ({ candidate, open, disabled = false }: { candidate: Application, disabled: boolean, open: boolean }) => {
 
   const { id: screeningId } = useParams({ strict: false }) as { id: string };
-  const { search, setAppId, setInfoTab } = useScreeningDetailsNavigation();
+  const { search, navigate, setAppId, setInfoTab } = useScreeningDetailsNavigation();
   const tab = search.infoTab ?? "resume";
+
+  useAutoReadCandidateActivity({
+    screeningId,
+    resumeId: candidate.id,
+    open,
+    hasUnreadActivity: candidate.has_unread_activity,
+    source: "application",
+  });
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
@@ -131,10 +147,17 @@ const InfoSheet = ({ candidate, open, disabled = false }: { candidate: Applicati
           disabled={disabled}
           onClick={(e) => {
             e.stopPropagation();
-            setAppId(candidate.id);
+            navigate({
+              search: (prev) => ({
+                ...prev,
+                appId: candidate.id,
+                infoTab: defaultInfoTabForActivity(candidate.latest_activity_category),
+              }),
+              replace: true,
+            });
           }}
-          className={`inline-flex items-center cursor-pointer justify-center ${open ? "invisible pointer-events-none" : ""}`}
-          aria-label="View candidate info"
+          className={`relative inline-flex items-center cursor-pointer justify-center ${open ? "invisible pointer-events-none" : ""}`}
+          aria-label={candidate.unread_activity_count > 0 ? `View candidate info, ${candidate.unread_activity_count} unread activities` : "View candidate info"}
           aria-hidden={open}
         >
           <Eye className="text-[#A0A0A0] hover:text-[#C85A17] " size={16} />
@@ -193,6 +216,18 @@ const InfoSheet = ({ candidate, open, disabled = false }: { candidate: Applicati
           <ResumeTab screeningId={screeningId} resumePath={candidate.resume_url} />
         </div>
         {/* Notes */}
+        {
+          tab === "activity" && (
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <CandidateActivityTimeline
+                screeningId={screeningId}
+                resumeId={candidate.id}
+                enabled={open}
+                source="application"
+              />
+            </div>
+          )
+        }
         {
           tab === "note" && (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-2">

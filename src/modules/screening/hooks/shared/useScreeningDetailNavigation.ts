@@ -69,6 +69,20 @@ export const useScreeningDetailsNavigation = () => {
         });
     }
 
+    const openAnalysisTab = (
+        id: string,
+        analysisTab: ScreeningDetailsSearchParams["analysisTab"],
+    ) => {
+        navigate({
+            search: (prev) => ({
+                ...prev,
+                screenId: id,
+                analysisTab,
+            }),
+            replace: true,
+        });
+    };
+
 
     const setAppId = (id: string | null) => {
         navigate({
@@ -89,6 +103,28 @@ export const useScreeningDetailsNavigation = () => {
             replace: true,
         });
     }
+
+    const openActivity = () => {
+        navigate({
+            search: (prev) => ({
+                ...prev,
+                activityOpen: 1,
+                screenId: undefined,
+                appId: undefined,
+            }),
+            replace: true,
+        });
+    };
+
+    const closeActivity = () => {
+        navigate({
+            search: (prev) => ({
+                ...prev,
+                activityOpen: undefined,
+            }),
+            replace: true,
+        });
+    };
 
 
     const getScreeningSearchParams = (): ScreeningSearchParams => {
@@ -116,8 +152,11 @@ export const useScreeningDetailsNavigation = () => {
         setTab,
         setInfoTab,
         setAnalysisTab,
+        openAnalysisTab,
         setAppId,
         setScreenId,
+        openActivity,
+        closeActivity,
 
         // 
         getScreeningSearchParams,

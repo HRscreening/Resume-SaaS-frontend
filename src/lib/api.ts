@@ -1,4 +1,3 @@
-import { assertWithinCallingWindow } from "@/lib/callingWindow";
 import { getAccessToken } from "@/lib/auth";
 import { assertWritable, setAccountRole } from "@/lib/accountSession";
 import { clearSessionHint } from "@/lib/sessionHint";
@@ -599,6 +598,31 @@ export async function downloadScorecard(
   return { blob: await res.blob(), filename };
 }
 
+export async function downloadVoiceScorecard(
+  screeningId: string,
+  resumeId: string,
+): Promise<{ blob: Blob; filename: string | null }> {
+  const authHeaders = await getAuthHeader();
+  const res = await fetch(
+    `${API_BASE}/api/v1/screenings/${encodeURIComponent(screeningId)}/voice/candidates/${encodeURIComponent(resumeId)}/scorecard/download`,
+    {
+      method: "GET",
+      headers: authHeaders,
+    },
+  );
+
+  if (!res.ok) {
+    if (res.status === 401) clearSessionHint();
+    const body = await res.json().catch(() => ({}));
+    throw toApiError(body, res.status);
+  }
+
+  const disposition = res.headers.get("Content-Disposition");
+  const match = disposition?.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+  const filename = match ? decodeURIComponent(match[1].trim()) : null;
+  return { blob: await res.blob(), filename };
+}
+
 export async function deleteScreening(id: string): Promise<void> {
   return request<void>(`/api/screenings/${id}`, { method: "DELETE" });
 }
@@ -831,19 +855,17 @@ export async function saveInterviewConfig(
 export async function createInterviewInvites(
   screeningId: string,
   resumeIds: string[],
+  emailOverride?: string | null,
+  resend = false,
 ): Promise<import("@/types").InterviewInviteResponse> {
   return request(`/api/v1/screenings/${screeningId}/interview/invites`, {
     method: "POST",
-    body: JSON.stringify({ resume_ids: resumeIds }),
+    body: JSON.stringify({
+      resume_ids: resumeIds,
+      ...(emailOverride != null ? { email_override: emailOverride } : {}),
+      ...(resend ? { resend: true } : {}),
+    }),
   });
-}
-
-/** Every candidate's interview-round status: eligibility and why not, the
- * round's state, and each open invite's link. */
-export async function getInterviewCandidates(
-  screeningId: string,
-): Promise<import("@/types").InterviewCandidatesResponse> {
-  return request(`/api/v1/screenings/${screeningId}/interview/candidates`);
 }
 
 // ─── Voice calls + scorecards (Phase 2) ────────────────────────────────────
@@ -855,13 +877,8 @@ export async function triggerVoiceCalls(
   // TEMPORARY (2026-07-13): dial a UI-entered number for a single candidate.
   phoneOverride?: string | null,
 ): Promise<import("@/types").TriggerCallsResponse> {
-  // Refresh at click time so a changed window or elapsed boundary is respected.
-  // Scheduled calls are validated by the scheduling API, not against "now".
-  // ! Why frontend is responsible for this validation . Two API call for one task ?
-  if (!scheduledAt) {
-    const { voice_config } = await getVoiceConfig(screeningId);
-    assertWithinCallingWindow(voice_config?.calling_window);
-  }
+  // The server authoritatively validates configuration, timing, phone,
+  // permissions, active calls, duplicates and quota for both single and bulk.
   return request(`/api/v1/screenings/${screeningId}/voice/calls`, {
     method: "POST",
     body: JSON.stringify({
@@ -893,16 +910,22 @@ export async function rescheduleVoiceCall(
   });
 }
 
-export async function listVoiceCalls(
-  screeningId: string,
-): Promise<import("@/types").CallsListResponse> {
-  return request(`/api/v1/screenings/${screeningId}/voice/calls`);
-}
-
 export async function listCallCandidates(
   screeningId: string,
+  offset = 0,
+  limit = 100,
 ): Promise<import("@/types").CallCandidatesResponse> {
-  return request(`/api/v1/screenings/${screeningId}/voice/candidates`);
+  const qs = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  return request(`/api/v1/screenings/${screeningId}/voice/candidates?${qs.toString()}`);
+}
+
+export async function getCallCandidate(
+  screeningId: string,
+  resumeId: string,
+): Promise<import("@/types").CallCandidateResponse> {
+  return request(
+    `/api/v1/screenings/${screeningId}/voice/candidates/${encodeURIComponent(resumeId)}`,
+  );
 }
 
 export async function getCallScorecard(
@@ -910,6 +933,13 @@ export async function getCallScorecard(
   callId: string,
 ): Promise<import("@/types").CallScorecardDetail> {
   return request(`/api/v1/screenings/${screeningId}/voice/calls/${callId}/scorecard`);
+}
+
+export async function getCallTranscript(
+  screeningId: string,
+  callId: string,
+): Promise<import("@/types").CallTranscriptResponse> {
+  return request(`/api/v1/screenings/${screeningId}/voice/calls/${callId}/transcript`);
 }
 
 export async function overrideCallScorecard(
@@ -932,19 +962,19 @@ export async function getCallArtifacts(
 
 // ─── Share candidate report ────────────────────────────────────────────────
 
-export interface ShareReportResult {
-  sent: string[];
-  failed: string[];
-}
-
-/** Email the candidate's resume + voice report as a PDF attachment. */
+/** Queue the candidate's resume + voice report for email delivery. */
 export async function shareCandidateReport(
   screeningId: string,
   resumeId: string,
-  body: { emails: string[]; note?: string },
-): Promise<ShareReportResult> {
-  return request(`/api/v1/screenings/${screeningId}/candidates/${resumeId}/share`, {
+  body: { emails: string[]; note?: string; oauth_connection_id?: string },
+): Promise<void> {
+  return request<void>(`/api/v1/screenings/${screeningId}/share-report`, {
     method: "POST",
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      emails: body.emails,
+      resume_ids: [resumeId],
+      ...(body.note ? { note: body.note } : {}),
+      ...(body.oauth_connection_id ? { oauth_connection_id: body.oauth_connection_id } : {}),
+    }),
   });
 }

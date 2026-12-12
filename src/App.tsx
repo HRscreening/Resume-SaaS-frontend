@@ -1,3 +1,9 @@
+import TalentStartPage from "@/modules/talent-search/routes/TalentStartPage";
+import JdPage from "@/modules/talent-search/routes/JdPage";
+import ProcessingPage from "@/modules/talent-search/routes/ProcessingPage";
+import CandidatesPage from "@/modules/talent-search/routes/CandidatesPage";
+import QualityPage from "@/modules/talent-search/routes/QualityPage";
+import { TALENT_SEARCH_ENABLED } from "@/modules/talent-search/feature";
 import {
   createRouter,
   createRootRoute,
@@ -61,7 +67,6 @@ import EditRubric from "@/modules/screening/routes/EditRubric";
 import InterviewConfigPage from "@/modules/screening/routes/InterviewConfig";
 import RoundAuthoring from "@/modules/screening/routes/RoundAuthoring";
 import VoiceConfigPage from "@/routes/VoiceConfig";
-import VoiceCalls from "@/routes/VoiceCalls";
 import TranscriptPage from "@/routes/TranscriptPage";
 
 
@@ -298,12 +303,6 @@ const interviewConfigRoute = createRoute({
   component: InterviewConfigPage,
 });
 
-const voiceCallsRoute = createRoute({
-  getParentRoute: () => appLayoutRoute,
-  path: "/screenings/$id/voice/calls",
-  component: VoiceCalls,
-});
-
 // Round authoring screen: a hiring manager chats with an AI to build a
 // round, then publishes it. Recruiter-facing, behind AuthGuard like its
 // sibling screening routes above — never off rootRoute like
@@ -338,6 +337,46 @@ const transcriptRoute = createRoute({
   getParentRoute: () => authOnlyLayoutRoute,
   path: "/screenings/$id/voice/calls/$callId/transcript",
   component: TranscriptPage,
+});
+
+const talentSearchRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/talent-search",
+  validateSearch: (search: Record<string, unknown>): { id?: string; job?: string } => ({
+    ...(typeof search.id === "string" ? { id: search.id } : {}),
+    ...(typeof search.job === "string" ? { job: search.job } : {}),
+  }),
+  component: TalentStartPage,
+});
+
+const talentQualityRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/talent-search/quality",
+  component: QualityPage,
+});
+
+const jobSearchParam = (search: Record<string, unknown>): { job?: string } =>
+  typeof search.job === "string" ? { job: search.job } : {};
+
+const talentJdRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/talent-search/$id",
+  validateSearch: jobSearchParam,
+  component: JdPage,
+});
+
+const talentProcessingRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/talent-search/$id/processing",
+  validateSearch: jobSearchParam,
+  component: ProcessingPage,
+});
+
+const talentCandidatesRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/talent-search/$id/candidates",
+  validateSearch: jobSearchParam,
+  component: CandidatesPage,
 });
 
 const settingsRoute = createRoute({
@@ -393,6 +432,15 @@ const checkoutRoute = createRoute({
 
 // Development only: the interview coding pane on its own, with no LiveKit
 // room behind it. Lazy, and never registered in a production build.
+// Development only: talent search screens with sample data.
+const devTalentSearchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/dev/talent-search",
+  component: import.meta.env.DEV
+    ? lazyRouteComponent(() => import("@/modules/talent-search/routes/TalentSearchPreview"))
+    : undefined,
+});
+
 const devCodingPaneRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/dev/coding-pane",
@@ -429,7 +477,7 @@ const routeTree = rootRoute.addChildren([
   termsRoute,
   privacyRoute,
   interviewJoinRoute,
-  ...(import.meta.env.DEV ? [devCodingPaneRoute, devSpokenStageRoute, devInterviewRoomRoute] : []),
+  ...(import.meta.env.DEV ? [devCodingPaneRoute, devSpokenStageRoute, devInterviewRoomRoute, devTalentSearchRoute] : []),
   appLayoutNoSidebarRoute.addChildren([
     upgradePlanRoute,
     contactUsRoute,
@@ -442,13 +490,21 @@ const routeTree = rootRoute.addChildren([
   appLayoutRoute.addChildren([
     dashboardRoute,
     screeningsRoute,
+    ...(TALENT_SEARCH_ENABLED
+      ? [
+          talentSearchRoute,
+          talentQualityRoute,
+          talentJdRoute,
+          talentProcessingRoute,
+          talentCandidatesRoute,
+        ]
+      : []),
     // candidatesRoute,
     newScreeningRoute,
     screeningDetailRoute,
     editRubricRoute,
     voiceConfigRoute,
     interviewConfigRoute,
-    voiceCallsRoute,
     roundAuthoringRoute,
     settingsRoute,
     profileRoute,

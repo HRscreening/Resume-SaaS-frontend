@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { shareCandidateReport } from "@/lib/api";
+import { SenderConnectionSelect } from "@/modules/oauth/SenderConnectionSelect";
 import {
     Dialog,
     DialogContent,
@@ -14,7 +13,7 @@ import {
 interface ShareReportDialogProps {
     open: boolean;
     onClose: () => void;
-    onShare: (emails: string[], note?: string) => void;
+    onShare: (emails: string[], note?: string, oauthConnectionId?: string) => void;
     isPending: boolean;
 }
 
@@ -28,6 +27,7 @@ export default function MultiShareDialog({
 }: ShareReportDialogProps) {
     const [emails, setEmails] = useState("");
     const [note, setNote] = useState("");
+    const [sender, setSender] = useState("system");
     
     //TODO: Use Zod to validate email addresses and filter out invalid ones
     const parsed = emails
@@ -45,6 +45,7 @@ export default function MultiShareDialog({
                 if (!value) {
                     setEmails("");
                     setNote("");
+                    setSender("system");
                     onClose();
                 }
             }}
@@ -110,6 +111,8 @@ export default function MultiShareDialog({
                         : `Separate multiple addresses with a comma. Up to ${MAX_RECIPIENTS}.`}
                 </p>
 
+                <SenderConnectionSelect value={sender} onChange={setSender} disabled={isPending} />
+
                 <label className="mt-3 block text-xs font-medium text-[#404040]">
                     Note{" "}
                     <span className="font-normal text-[#737373]">
@@ -161,7 +164,7 @@ export default function MultiShareDialog({
                                 );
                                 return;
                             }
-                            onShare(parsed, note);
+                            onShare(parsed, note, sender === "system" ? undefined : sender);
                         }
 
                         }

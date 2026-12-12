@@ -65,6 +65,17 @@ export const rangeFilterSchema = z.object({
 
 export type RangeFilter = z.infer<typeof rangeFilterSchema>;
 
+export const ACTIVITY_TYPES = ["parsed", "scored", "voice", "interview"] as const;
+export type ActivityType = (typeof ACTIVITY_TYPES)[number];
+
+export const activityTimeFilterSchema = z.object({
+  activity_type: z.enum(ACTIVITY_TYPES),
+  time_min: z.string().nullable().optional(),
+  time_max: z.string().nullable().optional(),
+});
+
+export type ActivityTimeFilter = z.infer<typeof activityTimeFilterSchema>;
+
 const sortRuleSchema = <T extends readonly [string, ...string[]]>(
   fields: T
 ) =>
@@ -87,9 +98,10 @@ export const uiSearchSchema = z.object({
   saved: z.union([z.literal(1), z.literal("1")]).optional(),
   rescoreAction: z.string().uuid().optional(),
   appId: z.string().optional(), // for opening the analysis sheet for a specific candidate
-  infoTab: z.enum(["resume","profile","note"]).optional(),
+  infoTab: z.enum(["resume","profile","activity","note"]).optional(),
   screenId: z.string().optional(), // for opening the analysis sheet for a specific candidate
-  analysisTab: z.enum(["resume","profile","scorecard","voice","round","note"]).optional(), // for opening the analysis sheet for a specific candidate
+  analysisTab: z.enum(["resume","profile","scorecard","voice","round","activity","note"]).optional(), // for opening the analysis sheet for a specific candidate
+  activityOpen: z.union([z.literal(1), z.literal("1")]).optional(),
 });
 
 export type UISearchParams = z.infer<typeof uiSearchSchema>;
@@ -124,6 +136,7 @@ export type ApplicationsSortableFields = (typeof ApplicationsSortableFields)[num
 // Application Filters (only update if backend filters are updated)
 export const applicationSearchSchema = z.object({
   appType: z.enum(ResumeSections).default("Active"),
+  appActivityTime: activityTimeFilterSchema.nullable().optional(),
   
   
   appSort: z.array(sortRuleSchema(ApplicationsSortableFields)).optional(),
@@ -170,6 +183,7 @@ export const screeningSearchSchema = z.object({
   
   screenStage: z.array(z.string()).optional(),
   screenType: z.enum(ResumeSections).default("Active"),
+  screenActivityTime: activityTimeFilterSchema.nullable().optional(),
   screenMatch: z.array(z.enum(["strong", "potential", "risky", "poor"])).optional(),
   screenOverallScore: rangeFilterSchema.optional(),
   screenCategoryScores: z.record(z.string(), rangeFilterSchema).optional(),

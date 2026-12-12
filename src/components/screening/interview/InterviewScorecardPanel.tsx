@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { listInterviewScorecards } from "@/lib/interviewScorecardApi";
+import { useState } from "react";
+import { SendHorizontal as MailSend } from "lucide-react";
 import { CollapsibleSection } from "@/components/screening/voice/scorecard/CollapsibleSection";
 import { InterviewScorecardHeader } from "./scorecard/InterviewScorecardHeader";
 import { InterviewAssessmentSection } from "./scorecard/InterviewAssessmentSection";
@@ -7,31 +7,14 @@ import { InterviewBreakdownSection } from "./scorecard/InterviewBreakdownSection
 import { InterviewQuestionDetail } from "./scorecard/InterviewQuestionDetail";
 import { InterviewRecordingSection } from "./scorecard/InterviewRecordingSection";
 import { useAccount } from "@/hooks/useAccount";
-import { useInterviewInvite, useInterviewRound } from "@/modules/screening/hooks/interview/useInterviewRound";
+import { useInterviewCandidateResult, useInterviewInvite } from "@/modules/screening/hooks/interview/useInterviewRound";
 import { interviewCellState } from "@/modules/screening/components/interview/interviewCellState";
 import { InterviewRoundAction } from "@/modules/screening/components/interview/InterviewRoundAction";
-
-/** No scorecard yet: say where this candidate stands and what to do next. */
-function InterviewRoundStatus({ screeningId, resumeId }: InterviewScorecardPanelProps) {
-  const { canWrite } = useAccount();
-  const round = useInterviewRound(screeningId, resumeId);
-  const invite = useInterviewInvite(screeningId, resumeId);
-  return (
-    <div className="py-8">
-      <InterviewRoundAction
-        view={interviewCellState({ ...round, canWrite })}
-        screeningId={screeningId}
-        variant="full"
-        onInvite={() => invite.mutate()}
-        inviting={invite.isPending}
-      />
-    </div>
-  );
-}
 
 interface InterviewScorecardPanelProps {
   screeningId: string;
   resumeId: string;
+  candidateEmail?: string | null;
 }
 
 /**
@@ -44,17 +27,17 @@ interface InterviewScorecardPanelProps {
  * Section order deliberately matches the voice scorecard: a recruiter who
  * knows that surface should not have to learn a second one for the same job.
  *
- * Shares the ["interview-scorecards", screeningId] cache key with the row
- * badge and the pill, so opening this costs nothing on a board that has
- * already loaded.
+ * The full result is fetched only for this candidate. The table gets its
+ * lightweight score/status projection from the paginated /results response.
  */
-export function InterviewScorecardPanel({ screeningId, resumeId }: InterviewScorecardPanelProps) {
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["interview-scorecards", screeningId],
-    queryFn: () => listInterviewScorecards(screeningId),
-  });
-
-  const scorecard = data?.scorecards.find((s) => s.resume_id === resumeId);
+export function InterviewScorecardPanel({ screeningId, resumeId, candidateEmail }: InterviewScorecardPanelProps) {
+  const { canWrite } = useAccount();
+  const [emailDraft, setEmailDraft] = useState<string | null>(null);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const { data, isLoading, error } = useInterviewCandidateResult(screeningId, resumeId);
+  const invite = useInterviewInvite(screeningId, resumeId, data?.candidate.candidate_name);
+  const scorecard = data?.scorecard;
+  const emailValue = emailDraft ?? candidateEmail ?? "";
 
   // A screening belonging to another account 404s here exactly like every
   // other screening-scoped endpoint (ApiError carries that status), and a
@@ -70,8 +53,114 @@ export function InterviewScorecardPanel({ screeningId, resumeId }: InterviewScor
       </div>
     );
   }
+  if (!data) return null;
   if (!scorecard) {
-    return <InterviewRoundStatus screeningId={screeningId} resumeId={resumeId} />;
+    const candidate = data.candidate;
+    const view = interviewCellState({
+      loading: false,
+      interview: {
+        eligibility: candidate.eligibility,
+        eligibility_reason: candidate.reason,
+        can_invite: candidate.can_invite,
+        invite_block_reason: candidate.invite_block_reason,
+        session_status: candidate.session_status,
+        invite_url: candidate.invite_url,
+        score: null,
+        recommendation: null,
+        is_partial: false,
+      },
+      roundState: data.round_state,
+      roundId: data.round_id,
+      canWrite,
+    });
+    if (view.kind === "invite" || view.kind === "invited") {
+      const isResend = view.kind === "invited";
+      return (
+        <div className="space-y-4 pb-8">
+          {isResend && (
+            <InterviewRoundAction
+              view={view}
+              screeningId={screeningId}
+              variant="full"
+              onInvite={() => undefined}
+              inviting={false}
+            />
+          )}
+          <div className="rounded-xl border border-[#E8E5DF] bg-white p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#0F0F0F]">
+              <MailSend size={16} />
+              {isResend ? "Send invitation again" : "Invite candidate to First Round"}
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-[#737373]">
+              {isResend
+                ? "Review or update the email address before resending the interview invitation."
+                : "Review the email address before sending the interview invitation."}
+            </p>
+
+            <div className="mt-4 space-y-3">
+              {editingEmail ? (
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={`interview-email-${resumeId}`} className="text-[11px] font-medium text-[#737373]">
+                    Email address
+                  </label>
+                  <input
+                    id={`interview-email-${resumeId}`}
+                    type="email"
+                    value={emailValue}
+                    onChange={(event) => setEmailDraft(event.target.value)}
+                    placeholder="candidate@example.com"
+                    autoFocus
+                    className="h-8 w-full max-w-[320px] rounded-lg border border-[#D4D4D4] px-2 text-xs text-[#0F0F0F] focus:border-[#0F0F0F] focus:outline-none"
+                  />
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-xs text-[#737373]">
+                  <span>{emailValue || "No email on file"}</span>
+                  {canWrite && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingEmail(true)}
+                      className="text-[11px] font-medium text-[#0F0F0F] underline underline-offset-2 hover:text-[#C85A17]"
+                    >
+                      {emailValue ? "edit" : "add email address"}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {canWrite && (
+                <button
+                  type="button"
+                  onClick={() => invite.mutate({
+                    emailOverride: emailDraft?.trim() || undefined,
+                    resend: isResend,
+                  })}
+                  disabled={invite.isPending || !emailValue.trim()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#0F0F0F] bg-[#0F0F0F] px-3 text-xs font-medium text-white transition-colors hover:bg-[#262626] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <MailSend size={13} />
+                  {invite.isPending
+                    ? (isResend ? "Resending invite..." : "Sending invite...")
+                    : (isResend ? "Resend invite" : "Send invite")}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="pb-8">
+        <InterviewRoundAction
+          view={view}
+          screeningId={screeningId}
+          variant="full"
+          onInvite={() => invite.mutate({ emailOverride: emailDraft?.trim() || undefined })}
+          inviting={invite.isPending}
+        />
+      </div>
+    );
   }
 
   return (

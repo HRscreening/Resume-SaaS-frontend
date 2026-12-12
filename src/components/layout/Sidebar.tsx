@@ -6,14 +6,16 @@ import { clearAuthCache } from "@/lib/auth";
 import { getUsage, listScreenings } from "@/lib/api";
 import { useUserKey, userKey } from "@/lib/userKey";
 import { useAccount } from "@/hooks/useAccount";
+import { useProfile } from "@/hooks/useProfile";
 import { useUsage } from "@/hooks/useUsage";
 import { creditBalance } from "@/modules/subscription/credits";
 import { useUserUsageQuotas } from "@/modules/subscription/useSubscription";
+import { TALENT_SEARCH_ENABLED } from "@/modules/talent-search/feature";
 import { usedRatio } from "@/components/usage/QuotaMeter";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PLAN_LABEL } from "@/lib/planLabels";
-import { User, Activity, BriefcaseBusiness, PanelLeft } from "lucide-react";
+import { User, Activity, BriefcaseBusiness, PanelLeft, UserSearch } from "lucide-react";
 
 import { ChevronRight, GearIcon, HelpIcon, LogoutIcon, StarIcon, UserIcon, HomeIcon, ListIcon, PlusIcon } from "@/components/layout/sidebarIcons"
 
@@ -30,6 +32,9 @@ const navItems: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: <HomeIcon />, exact: true },
   { href: "/screenings/new", label: "New Job", icon: <PlusIcon />, exact: true , data_guide: "new_jobs" },
   { href: "/screenings", label: "Jobs", icon: <BriefcaseBusiness size={18} /> , data_guide:"existing_jobs"},
+  ...(TALENT_SEARCH_ENABLED
+    ? [{ href: "/talent-search", label: "Find candidates", icon: <UserSearch size={18} />, exact: true }]
+    : []),
   // { href: "/candidates", label: "Candidates", icon: <User size={14} />, exact: true },
 ];
 
@@ -67,8 +72,9 @@ export function SidebarInner({ onNavigate, collapsed = false, onToggleCollapsed 
   const { unlimited } = useUsage();
 
 
-  const [displayName, setDisplayName] = useState<string | null>(null);
-  const [email, setEmail] = useState<string | null>(null);
+  const { data: profile } = useProfile();
+  const displayName = profile?.full_name ?? null;
+  const email = profile?.email ?? null;
   const [loggingOut, setLoggingOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { data: quotaUsage, isPending: creditsLoading } = useUserUsageQuotas(menuOpen);
@@ -108,17 +114,6 @@ export function SidebarInner({ onNavigate, collapsed = false, onToggleCollapsed 
     // queryClient.prefetchQuery({ queryKey: userKey("screenings"), queryFn: listScreenings });
     //! Not requuired
   }
-
-  useEffect(() => {
-    const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        setEmail(data.user.email ?? null);
-        const meta = data.user.user_metadata;
-        setDisplayName(meta?.full_name ?? meta?.name ?? null);
-      }
-    });
-  }, []);
 
   // Close menu on outside click
   useEffect(() => {

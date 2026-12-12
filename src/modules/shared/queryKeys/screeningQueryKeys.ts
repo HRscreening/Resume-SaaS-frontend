@@ -119,3 +119,19 @@ export const ScreeningResultsQueryKeys = {
     ) =>
         [...ScreeningResultsQueryKeys.screening(screeningId), params] as const,
 };
+
+export const CandidateActivityQueryKeys = {
+    all: ["candidateActivity"] as const,
+
+    screening: (screeningId: string) =>
+        [...CandidateActivityQueryKeys.all, screeningId] as const,
+
+    global: (screeningId: string) =>
+        [...CandidateActivityQueryKeys.screening(screeningId), "global"] as const,
+
+    candidate: (screeningId: string, resumeId: string) =>
+        [...CandidateActivityQueryKeys.screening(screeningId), "candidate", resumeId] as const,
+
+    applicationCandidate: (screeningId: string, resumeId: string) =>
+        [...CandidateActivityQueryKeys.screening(screeningId), "application-candidate", resumeId] as const,
+};

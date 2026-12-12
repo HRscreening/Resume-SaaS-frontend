@@ -26,11 +26,18 @@ import { useAccount } from "@/hooks/useAccount";
 import { InterviewScorecardPanel } from "@/components/screening/interview/InterviewScorecardPanel";
 import NotesTab from "@/modules/screening/components/shared/NotesTab";
 import ProfileTab from "@/modules/screening/components/shared/profileTab";
+import type { RankedCandidate } from "@/modules/screening/types/screening.type";
+import CandidateActivityTimeline from "@/modules/screening/components/shared/CandidateActivityTimeline";
+import { useAutoReadCandidateActivity } from "@/modules/screening/hooks/screening/queries/activity.query";
 
 export const ANALYSIS_SHEET_WIDTH = 600;
 
 type AnalysisSheetProps = {
   resume_id: string;
+  candidate: Pick<
+    RankedCandidate,
+    "candidate_name" | "candidate_email" | "filename" | "has_unread_activity" | "unread_activity_count"
+  >;
 };
 
 type BreakdownItem = {
@@ -55,7 +62,7 @@ function criterionBarColor(score: number) {
 }
 
 
-type TabValue = "resume" | "profile" | "scorecard" | "voice" | "round" | "note";
+type TabValue = "resume" | "profile" | "scorecard" | "voice" | "round" | "activity" | "note";
 
 type Tab = {
   title: string;
@@ -71,11 +78,11 @@ const tabs: Tab[] = [
   // they get two tabs rather than one tab that silently changes meaning.
   { title: "Phone", value: "voice" },
   { title: "First Round", value: "round" },
+  { title: "Activity", value: "activity" },
   { title: "Notes", value: "note" },
 ]
 
-
-const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
+const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
 
 
   const { id: screening_id } = useParams({ strict: false }) as { id: string };
@@ -84,8 +91,16 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
 
   const tab = search.analysisTab ?? "scorecard";
   const open = search.screenId === resume_id;
+  const needsFullResult = tab === "resume" || tab === "profile" || tab === "scorecard";
   const analytics = useAnalytics();
   const trackedOpen = useRef(false);   
+
+  useAutoReadCandidateActivity({
+    screeningId: screening_id,
+    resumeId: resume_id,
+    open,
+    hasUnreadActivity: candidate.has_unread_activity,
+  });
 
  
 
@@ -118,12 +133,12 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
     isError,
     error,
   } = useCandidateScreeningDetail(screening_id, resume_id, {
-    enabled: open,
+    enabled: open && needsFullResult,
   });
 
 
   const { data: screening } = useScreening(screening_id, {
-    enabled: open && !!data,
+    enabled: open && tab === "scorecard" && !!data,
   });
 
   const nonNegotiableSet = useMemo(() => {
@@ -209,8 +224,8 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
             e.stopPropagation();
             handleOpenChange(!open);
           }}
-          className={`inline-flex items-center justify-center ${open ? "invisible pointer-events-none" : ""}`}
-          aria-label="View analysis"
+          className={`relative inline-flex items-center justify-center ${open ? "invisible pointer-events-none" : ""}`}
+          aria-label={candidate.unread_activity_count > 0 ? `View analysis, ${candidate.unread_activity_count} unread activities` : "View analysis"}
           aria-hidden={open}
         >
           <Eye className="text-[#A0A0A0] hover:text-[#C85A17]" size={16} />
@@ -227,12 +242,26 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
         // w-3/4 — too narrow at 320–430 px to be useful). sm+: cap at 600 px.
         className="!w-full sm:!max-w-[600px] flex flex-col overflow-hidden p-0 !z-40"
       >
-        <SheetHeader className="shrink-0 px-6 pt-6 border-b border-[#E8E5DF] pb-0">
+        <SheetHeader className="relative shrink-0 px-6 pt-6 border-b border-[#E8E5DF] pb-0">
+          {canWrite && resume_id && (
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              title="Email this candidate's resume and voice report as a PDF"
+              className="absolute right-12 top-3 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#D4D4D4] bg-white px-2.5 text-xs font-medium text-[#404040] transition-colors hover:bg-[#F5F3EE] hover:text-[#0F0F0F]"
+            >
+              <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor"
+                   strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M7 9.5V2M7 2L4.5 4.5M7 2l2.5 2.5M2.5 8.5v2A1.5 1.5 0 004 12h6a1.5 1.5 0 001.5-1.5v-2" />
+              </svg>
+              Share
+            </button>
+          )}
           <SheetTitle className="text-sm font-semibold text-[#0F0F0F]">
             {/* Share sits in the drawer header, not inside the voice panel:
                 the resume report exists for EVERY candidate, so a candidate
                 who has not been called yet must still be shareable. */}
-            <div className="flex items-center justify-between gap-2 mt-4">
+            <div className="mt-4 flex items-center gap-2">
               <div className="flex min-w-0 items-center justify-start gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {
                 tabs.map((t: Tab) => (
@@ -252,20 +281,6 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
                 ))
               }
               </div>
-              {canWrite && resume_id && (
-                <button
-                  type="button"
-                  onClick={() => setShareOpen(true)}
-                  title="Email this candidate's resume and voice report as a PDF"
-                  className="mb-1 inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#D4D4D4] px-2.5 py-1 text-xs font-medium text-[#404040] transition-colors hover:bg-[#F5F3EE] hover:text-[#0F0F0F]"
-                >
-                  <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor"
-                       strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M7 9.5V2M7 2L4.5 4.5M7 2l2.5 2.5M2.5 8.5v2A1.5 1.5 0 004 12h6a1.5 1.5 0 001.5-1.5v-2" />
-                  </svg>
-                  Share
-                </button>
-              )}
             </div>
           </SheetTitle>
         </SheetHeader>
@@ -273,7 +288,7 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
           <ShareReportDialog
             screeningId={screening_id}
             resumeId={resume_id}
-            candidateName={resume?.candidate_name ?? null}
+            candidateName={resume?.candidate_name ?? candidate.candidate_name}
             open={shareOpen}
             onClose={() => setShareOpen(false)}
           />
@@ -561,11 +576,11 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
           {
             tab === "voice" && (
               <div className="px-6 py-2 space-y-5">
-                {screening_id && resume_id && resume ? (
+                {screening_id && resume_id ? (
                   <CandidateVoicePanel
                     screeningId={screening_id}
                     resumeId={resume_id}
-                    candidateName={resume.candidate_name ?? resume.original_filename}
+                    candidateName={candidate.candidate_name ?? candidate.filename}
                   />
                 ) : (
                   <div className="py-10 text-center text-sm text-[#737373]">
@@ -580,7 +595,11 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
             tab === "round" && (
               <div className="px-6 py-2 space-y-5">
                 {screening_id && resume_id ? (
-                  <InterviewScorecardPanel screeningId={screening_id} resumeId={resume_id} />
+                  <InterviewScorecardPanel
+                    screeningId={screening_id}
+                    resumeId={resume_id}
+                    candidateEmail={candidate.candidate_email}
+                  />
                 ) : (
                   <div className="py-10 text-center text-sm text-[#737373]">
                     The interview round is not available for this candidate.
@@ -590,6 +609,15 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
             )
           }
           {/* Notes */}
+          {
+            tab === "activity" && (
+              <CandidateActivityTimeline
+                screeningId={screening_id}
+                resumeId={resume_id}
+                enabled={open}
+              />
+            )
+          }
           {
             tab === "note" && (
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-2">
