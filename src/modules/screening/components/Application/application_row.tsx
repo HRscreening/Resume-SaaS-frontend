@@ -125,10 +125,16 @@ export default function CandidateRow({
                     className={`pl-3 pr-2 py-3 align-middle sticky left-0 z-1 transition-colors ${stickyBg}`}
                 >
                     <div className="flex gap-3 items-center min-w-0">
-                        <div className="h-9 w-9 rounded-full bg-[#FBF1E7] border border-[#E8E5DF] flex items-center justify-center shrink-0 overflow-hidden">
+                        <div className="relative h-9 w-9 rounded-full bg-[#FBF1E7] border border-[#E8E5DF] flex items-center justify-center shrink-0">
                             <span className="text-xs font-semibold text-[#C85A17]">
                                 {initials}
                             </span>
+                            {candidate.has_unread_activity && candidate.unread_activity_count > 0 && (
+                                <span
+                                    aria-hidden="true"
+                                    className="absolute -left-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#1D4ED8] ring-2 ring-white"
+                                />
+                            )}
                         </div>
 
                         <div className="min-w-0 flex-1">

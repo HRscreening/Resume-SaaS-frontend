@@ -21,15 +21,25 @@ export function useInterviewCandidateResult(screeningId: string, resumeId: strin
 export function useInterviewInvite(screeningId: string, resumeId: string, candidateName?: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => createInterviewInvites(screeningId, [resumeId]),
-    onSuccess: (res) => {
+    mutationFn: (variables?: { emailOverride?: string | null; resend?: boolean }) =>
+      createInterviewInvites(
+        screeningId,
+        [resumeId],
+        variables?.emailOverride,
+        variables?.resend,
+      ),
+    onSuccess: (res, variables) => {
       queryClient.invalidateQueries({ queryKey: ScreeningResultsQueryKeys.screening(screeningId) });
       queryClient.invalidateQueries({ queryKey: interviewResultQueryKey(screeningId, resumeId) });
       const first = res.invites[0];
       if (!first) {
         // The server took the request but invited nobody: already invited,
         // or no longer eligible. A real answer, not a failure.
-        toast.message("No invite created. This candidate has already been invited or is not eligible.");
+        toast.message(
+          variables?.resend
+            ? "The invitation was not resent. The candidate may no longer be eligible."
+            : "No invite created. This candidate has already been invited or is not eligible.",
+        );
         return;
       }
       toast.success(

@@ -2,6 +2,23 @@ import { voiceConfigSchema } from "@/lib/voiceConfigSchema";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { toast } from "sonner";
 import { CountryCodeSelect } from "@/components/ui/CountryCodeSelect";
 import { BackLink } from "@/components/layout/BackLink";
@@ -12,7 +29,7 @@ import {
   generateQuestionPlan,
 } from "@/lib/api";
 import type {
-  Rubric, VoiceConfig, QuestionPlanItem, QualificationConfig, InterviewDepth, InterviewLanguage, VoiceAccent,
+  Rubric, VoiceConfig, QuestionPlanItem, QualificationConfig, InterviewDepth,
 } from "@/types";
 import { truncate } from "@/lib/utils";
 import { useAccount } from "@/hooks/useAccount";
@@ -74,41 +91,28 @@ const DEPTHS: Choice<InterviewDepth>[] = [
     lead: "5-6 technical questions",
     body: "Probes real, role-level work. About 12 to 15 minutes. Scored mainly on evidence they have actually done it.",
   },
-  {
-    value: "interview",
-    label: "Interview",
-    lead: "8-12 in-depth questions",
-    body: "A full, structured conversation. About 45 to 60 minutes. Scored on depth of reasoning across every competency.",
-  },
 ];
 
-const LANGUAGES: Choice<InterviewLanguage>[] = [
+type LanguageVoice = "en-us" | "en-in" | "hi";
+
+const LANGUAGE_VOICES: Choice<LanguageVoice>[] = [
   {
-    value: "en",
-    label: "English",
+    value: "en-us",
+    label: "English (American)",
     lead: "Default",
-    body: "The agent asks your questions as written and the transcript is in English.",
+    body: "The agent asks your questions as written in American English.",
+  },
+  {
+    value: "en-in",
+    label: "English (Indian)",
+    lead: "Familiar to candidates in India",
+    body: "The agent asks your questions as written in an Indian English accent.",
   },
   {
     value: "hi",
     label: "Hindi",
     lead: "Natural Hinglish",
     body: "The agent speaks Hindi, keeping technical terms in English. Transcript is Hindi; scores and reports stay English.",
-  },
-];
-
-const ACCENTS: Choice<VoiceAccent>[] = [
-  {
-    value: "us",
-    label: "American English",
-    lead: "Default",
-    body: "The voice candidates have heard on every call so far.",
-  },
-  {
-    value: "in",
-    label: "Indian English",
-    lead: "Familiar to candidates in India",
-    body: "Same agent, same questions, spoken in an Indian accent.",
   },
 ];
 
@@ -266,6 +270,24 @@ export default function VoiceConfigPage() {
   const setQual = (patch: Partial<QualificationConfig>) =>
     setDraft((d) => ({ ...d, qualification: { ...(d.qualification ?? {}), ...patch } }));
 
+  const questionSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const questionIds = draft.question_plan.map((_, idx) => `question-${idx}`);
+
+  function handleQuestionDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = questionIds.indexOf(String(active.id));
+    const newIndex = questionIds.indexOf(String(over.id));
+    if (oldIndex < 0 || newIndex < 0) return;
+    setDraft((d) => ({
+      ...d,
+      question_plan: arrayMove(d.question_plan, oldIndex, newIndex),
+    }));
+  }
+
   if (screeningLoading || configLoading || profileLoading || !hydrated) {
     return <div className="p-8 text-sm text-[#737373]">Loading…</div>;
   }
@@ -287,20 +309,20 @@ export default function VoiceConfigPage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 pb-28">
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 pb-28 sm:px-6 sm:py-8 lg:px-8">
       {/* Back out to the job this round belongs to. The breadcrumb below still
           shows the full hierarchy; this is the affordance people actually
           click. */}
-      <BackLink
+      {/* <BackLink
         to="/screenings/$id"
         params={{ id }}
         search={{ tab: "Screening" }}
         label="screening"
         className="mb-2"
-      />
+      /> */}
 
       {/* Breadcrumb */}
-      <div className="flex items-center gap-2 mb-2 text-xs">
+      {/* <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
         <Link to="/screenings" className="text-[#737373] hover:text-[#0F0F0F]">Screenings</Link>
         <span className="text-[#D4D4D4]">/</span>
         <Link to="/screenings/$id" params={{ id }} className="text-[#737373] hover:text-[#0F0F0F]">
@@ -308,12 +330,12 @@ export default function VoiceConfigPage() {
         </Link>
         <span className="text-[#D4D4D4]">/</span>
         <span className="text-[#404040]">Voice round</span>
-      </div>
+      </div> */}
 
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
-          <div className="flex items-center gap-2.5 mb-1">
-            <h1 className="text-2xl font-bold text-[#0F0F0F]">
+          <div className="mb-1 flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-bold text-[#0F0F0F] sm:text-2xl">
               {isEditing ? "Edit voice round" : "Set up voice round"}
             </h1>
             {isEditing && (
@@ -329,13 +351,6 @@ export default function VoiceConfigPage() {
               : "An AI assistant phones shortlisted candidates, asks your questions, and scores the answers."}
           </p>
         </div>
-        <Link
-          to="/screenings/$id/voice/calls"
-          params={{ id }}
-          className="shrink-0 h-9 px-4 flex items-center border border-[#D4D4D4] text-xs font-medium text-[#404040] rounded-xl hover:bg-white"
-        >
-          View calls →
-        </Link>
       </div>
 
       {!canWrite && (
@@ -346,112 +361,91 @@ export default function VoiceConfigPage() {
         </div>
       )}
 
-      {/* ── 1. Interview type ────────────────────────────────────────────────
-          Promoted to the first decision because it is the most consequential
-          one: it changes how many questions are generated, how technical they
-          are, how long the call runs, and how the answers are scored. */}
-      <Step n={1} title="Interview type" hint="Sets question count, depth and how answers are scored.">
-        <ChoiceGrid
-          choices={DEPTHS}
-          value={draft.interview_depth ?? "screening"}
-          disabled={!canWrite || saveMutation.isPending}
-          onChange={(interview_depth) => {
-            if (generateMutation.isPending || saveMutation.isPending) return;
-            setDraft((d) => ({ ...d, interview_depth }));
-            // Screening and deep dive differ in question count and kind, so a
-            // plan generated for the other depth is stale the moment the type
-            // changes. Only regenerate once a plan exists: before that there
-            // is nothing to bring in line, and the recruiter has not asked for
-            // questions yet.
-            if ((draft.question_plan?.length ?? 0) > 0) {
-              generateMutation.mutate(interview_depth);
-            }
-          }}
-        />
-      </Step>
-
-      {/* ── Language and voice ───────────────────────────────────────────────
-          Both read when each call is placed, so changing them here affects
-          calls dialled afterwards and never one already in progress. Switching
-          to Hindi translates the questions on save; the recruiter reviews and
-          can correct that wording before anyone is called. */}
-      <Step
-        n={2}
-        title="Language and voice"
-        hint="What the agent speaks, and in which voice. Applies to calls placed after you save."
-      >
-        <ChoiceGrid
-          choices={LANGUAGES}
-          value={draft.language ?? "en"}
-          disabled={!canWrite || saveMutation.isPending}
-          onChange={(language) => setDraft((d) => ({ ...d, language }))}
-        />
-        {(draft.language ?? "en") === "hi" ? (
-          <p className="mt-3 text-xs leading-relaxed text-[#737373]">
-            Your questions are translated when you save. Review the Hindi below and
-            edit anything that reads wrong: that wording is what the agent asks.
-          </p>
-        ) : (
-          /* The accent only applies to English: Hindi has one voice. */
-          <div className="mt-4">
-            <p className={labelCls}>Voice</p>
-            <ChoiceGrid
-              choices={ACCENTS}
-              value={draft.voice.accent}
+      <section className="mb-4 rounded-2xl border border-[#E8E5DF] bg-[#FAFAF8] p-4 sm:mb-6 sm:p-5">
+        <div className="space-y-5">
+          <div>
+            <StepHeading n={1} title="Interview type" hint="Sets question count, depth and how answers are scored." />
+            <ChoiceSelect
+              ariaLabel="Interview type"
+              choices={DEPTHS}
+              value={draft.interview_depth ?? "screening"}
+              unavailableLabel="Interview (previously saved)"
               disabled={!canWrite || saveMutation.isPending}
-              onChange={(accent) => setDraft((d) => ({ ...d, voice: { ...d.voice, accent } }))}
+              onChange={(interview_depth) => {
+                if (generateMutation.isPending || saveMutation.isPending) return;
+                setDraft((d) => ({ ...d, interview_depth }));
+                // A plan generated for the other depth is stale when the type
+                // changes, so keep existing questions in sync.
+                if ((draft.question_plan?.length ?? 0) > 0) {
+                  generateMutation.mutate(interview_depth);
+                }
+              }}
             />
           </div>
-        )}
-      </Step>
 
-      {/* ── 2. Who is calling ────────────────────────────────────────────────
-          Enable + company grouped: both answer "does this round run, and who
-          does the agent say it is calling for". Company is required — without
-          it the greeting reads as a spam call and the backend refuses to dial. */}
-      <Step n={3} title="Who is calling" hint="How the assistant introduces itself on the phone.">
-        <label className={labelCls}>
-          Hiring company <span className="text-red-600">*</span>
-        </label>
-        <input
-          value={draft.hiring_company ?? ""}
-          onChange={(e) => setDraft((d) => ({ ...d, hiring_company: e.target.value }))}
-          placeholder="e.g. Acme Corp"
-          aria-invalid={!stepsDone.company}
-          disabled={!canWrite || saveMutation.isPending}
-          className={inputCls}
-        />
-        <p className="mt-1.5 rounded-lg bg-[#F5F3EE] px-3 py-2 text-xs leading-relaxed text-[#404040]">
-          <span className="text-[#737373]">The candidate hears:</span>{" "}
-          &ldquo;Hi, this is Maya, an AI assistant calling from{" "}
-          <span className="font-medium text-[#0F0F0F]">
-            {(draft.hiring_company || "…").trim() || "…"}
-          </span>
-          &rsquo;s hiring team.&rdquo;
-        </p>
+          <div className="border-t border-[#E8E5DF] pt-5">
+            <StepHeading
+              n={2}
+              title="Language and voice"
+              hint="What the agent speaks, and in which voice. Applies to calls placed after you save."
+            />
+            <ChoiceSelect
+              ariaLabel="Language"
+              choices={LANGUAGE_VOICES}
+              value={(draft.language ?? "en") === "hi"
+                ? "hi"
+                : draft.voice.accent === "in" ? "en-in" : "en-us"}
+              disabled={!canWrite || saveMutation.isPending}
+              onChange={(languageVoice) => {
+                if (languageVoice === "hi") {
+                  setDraft((d) => ({ ...d, language: "hi" }));
+                } else {
+                  setDraft((d) => ({
+                    ...d,
+                    language: "en",
+                    voice: { ...d.voice, accent: languageVoice === "en-in" ? "in" : "us" },
+                  }));
+                }
+              }}
+            />
+            {(draft.language ?? "en") === "hi" ? (
+              <p className="mt-3 text-xs leading-relaxed text-[#737373]">
+                Your questions are translated when you save. Review the Hindi below and
+                edit anything that reads wrong: that wording is what the agent asks.
+              </p>
+            ) : null}
+          </div>
 
-        {/* Enable toggle hidden on uat (PR #22, fix/voice-ui): saving the round
-            is what enables it, so the extra switch read as a second, redundant
-            confirmation. `draft.enabled` is still saved from DEFAULT_CONFIG.
-            Restore this block to give recruiters an explicit off switch. */}
-        {/* <label className="mt-4 flex items-center gap-3 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={draft.enabled}
-            onChange={(e) => setDraft((d) => ({ ...d, enabled: e.target.checked }))}
-            className="h-4 w-4 accent-[#0F0F0F]"
-          />
-          <span className="text-sm font-medium text-[#0F0F0F]">
-            Enable voice round for this screening
-          </span>
-        </label> */}
-      </Step>
+          <div className="border-t border-[#E8E5DF] pt-5">
+            <StepHeading n={3} title="Who is calling" hint="How the assistant introduces itself on the phone." />
+            <label className={labelCls}>
+              Hiring company <span className="text-red-600">*</span>
+            </label>
+            <input
+              value={draft.hiring_company ?? ""}
+              onChange={(e) => setDraft((d) => ({ ...d, hiring_company: e.target.value }))}
+              placeholder="e.g. Acme Corp"
+              aria-invalid={!stepsDone.company}
+              disabled={!canWrite || saveMutation.isPending}
+              className={inputCls}
+            />
+            <p className="mt-1.5 rounded-lg bg-[#F5F3EE] px-3 py-2 text-xs leading-relaxed text-[#404040]">
+              <span className="text-[#737373]">The candidate hears:</span>{" "}
+              &ldquo;Hi, this is Maya, an AI assistant calling from{" "}
+              <span className="font-medium text-[#0F0F0F]">
+                {(draft.hiring_company || "…").trim() || "…"}
+              </span>
+              &rsquo;s hiring team.&rdquo;
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* ── 3. Questions ─────────────────────────────────────────────────── */}
       <Step
         n={4}
         title="Questions (required)"
-        hint="The assistant asks exactly these, word for word, and probes once when an answer is thin. Click any question to reword it."
+        hint="The assistant asks these in order, word for word, and probes once when an answer is thin. Drag the handle to reorder or click a question to reword it."
         aside={
           <span className="text-xs text-[#737373]">
             {coveredCount}/{competencies.length} competencies
@@ -476,12 +470,6 @@ export default function VoiceConfigPage() {
                   : "Generate from JD + rubric"}
             </button>
           )}
-          {canWrite && <button
-            onClick={addQuestion}
-            className="h-9 px-4 border border-[#D4D4D4] text-xs font-medium text-[#404040] rounded-xl hover:bg-white transition-colors"
-          >
-            + Add question
-          </button>}
           {!isEditing && draft.question_plan.length > 0 && (
             <span className="text-xs text-[#737373]">
               Regenerating replaces the list below.
@@ -496,11 +484,21 @@ export default function VoiceConfigPage() {
         </div>
 
         <div className="space-y-2.5">
-          {draft.question_plan.map((q, idx) => (
-            <div
-              key={idx}
-              className="group rounded-xl border border-[#E8E5DF] bg-white transition-colors focus-within:border-[#C85A17]/50"
-            >
+          <DndContext
+            sensors={questionSensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleQuestionDragEnd}
+          >
+            <SortableContext items={questionIds} strategy={verticalListSortingStrategy}>
+              <div className="space-y-2.5">
+                {draft.question_plan.map((q, idx) => (
+                  <SortableQuestionCard
+                    key={questionIds[idx]}
+                    id={questionIds[idx]}
+                    disabled={!canWrite || saveMutation.isPending}
+                    position={idx + 1}
+                  >
+                    <div className="group rounded-xl border border-[#E8E5DF] bg-white transition-colors focus-within:border-[#C85A17]/50">
               <div className="flex items-start gap-3 px-3.5 pt-3">
                 <span className="mt-0.5 shrink-0 text-xs font-bold tabular-nums text-[#C85A17]">
                   {String(idx + 1).padStart(2, "0")}
@@ -578,29 +576,33 @@ export default function VoiceConfigPage() {
                   <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[#A3A3A3]">
                     Listen for
                   </span>
-                  <input
-                    value={q.expected_signals.join(", ")}
-                    onChange={(e) =>
-                      updateQuestion(idx, {
-                        expected_signals: e.target.value
-                          .split(",")
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      })
-                    }
-                    placeholder="comma-separated, guides the follow-up"
-                    title="Private notes on what a strong answer mentions — the agent probes once when these are missing, and never reads them aloud"
+                  <ListenForInput
+                    value={q.expected_signals}
+                    onChange={(expected_signals) => updateQuestion(idx, { expected_signals })}
                     disabled={!canWrite || saveMutation.isPending}
-                    className="h-7 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 text-xs text-[#404040] transition-colors placeholder:text-[#C9C5BD] hover:border-[#E8E5DF] hover:bg-[#FAFAF8] focus:border-[#0F0F0F] focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
-            </div>
-          ))}
+                    </div>
+                  </SortableQuestionCard>
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
           {draft.question_plan.length === 0 && (
             <p className="rounded-xl border border-dashed border-[#E8E5DF] py-6 text-center text-sm text-[#737373]">
               No questions yet. Generate a plan from the job description, or add one manually.
             </p>
+          )}
+          {canWrite && (
+            <button
+              type="button"
+              onClick={addQuestion}
+              disabled={saveMutation.isPending}
+              className="flex h-10 w-full items-center justify-center rounded-xl border border-dashed border-[#D4D4D4] bg-white text-xs font-medium text-[#404040] transition-colors hover:border-[#0F0F0F]/40 hover:bg-[#FAFAF8] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              + Add question
+            </button>
           )}
         </div>
       </Step>
@@ -812,7 +814,7 @@ export default function VoiceConfigPage() {
       {/* ── Sticky actions: blockers sit WITH the button that they block, so a
              failed save explains itself without scrolling. */}
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-[#E8E5DF] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl flex-col gap-2 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-3 sm:px-6 lg:px-8">
           {saveBlockers.length > 0 && (
             <div role="alert" className="max-h-40 overflow-y-auto rounded-lg border border-red-200 bg-red-50 px-3 py-2">
               {saveBlockers.map((msg, i) => (
@@ -828,7 +830,7 @@ export default function VoiceConfigPage() {
                   }`
                 : "Add a hiring company and at least one question to start calling."}
             </p>
-            <div className="flex items-center gap-3">
+            <div className="ml-auto flex items-center gap-2 sm:gap-3">
               <Link
                 to="/screenings/$id"
                 params={{ id }}
@@ -859,10 +861,8 @@ export default function VoiceConfigPage() {
 /**
  * One numbered configuration step.
  *
- * The screen used to be six flat sections of equal visual weight, so the most
- * consequential choice (interview type) looked exactly as important as the
- * default country code. Numbering plus card grouping gives the page a reading
- * order, and each step states what it changes about the call.
+ * Numbering plus card grouping gives the page a reading order, and each step
+ * states what it changes about the call.
  */
 interface Choice<T extends string> {
   value: T;
@@ -871,53 +871,139 @@ interface Choice<T extends string> {
   body: string;
 }
 
-/** One-of-N picker drawn as cards: the interview language, the voice. */
-function ChoiceGrid<T extends string>({
+/** Dropdown picker that keeps the selected choice's guidance visible. */
+function ChoiceSelect<T extends string>({
   choices,
   value,
   disabled,
   onChange,
+  ariaLabel,
+  unavailableLabel,
 }: {
   choices: Choice<T>[];
   value: T;
   disabled: boolean;
   onChange: (value: T) => void;
+  ariaLabel: string;
+  unavailableLabel?: string;
 }) {
+  const selected = choices.find((choice) => choice.value === value);
+
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {choices.map((opt) => {
-        const active = value === opt.value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            aria-pressed={active}
-            disabled={disabled}
-            onClick={() => {
-              if (!active) onChange(opt.value);
-            }}
-            className={`rounded-xl border p-3.5 text-left transition-colors ${
-              active
-                ? "border-[#0F0F0F] bg-[#0F0F0F] text-white"
-                : "border-[#D4D4D4] bg-white hover:border-[#0F0F0F]/40"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold">{opt.label}</span>
-              <span className={`h-3.5 w-3.5 rounded-full border-2 ${
-                active ? "border-white bg-white" : "border-[#D4D4D4]"
-              }`} />
-            </div>
-            <p className={`mt-0.5 text-xs font-medium ${active ? "text-white/80" : "text-[#404040]"}`}>
-              {opt.lead}
-            </p>
-            <p className={`mt-1.5 text-xs leading-relaxed ${active ? "text-white/70" : "text-[#737373]"}`}>
-              {opt.body}
-            </p>
-          </button>
-        );
-      })}
+    <div>
+      <select
+        aria-label={ariaLabel}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => {
+          const choice = choices.find((option) => option.value === event.target.value);
+          if (choice) onChange(choice.value);
+        }}
+        className={`${inputCls} bg-white`}
+      >
+        {!selected && unavailableLabel && (
+          <option value={value} disabled>{unavailableLabel}</option>
+        )}
+        {choices.map((choice) => (
+          <option key={choice.value} value={choice.value}>{choice.label}</option>
+        ))}
+      </select>
+      {selected && (
+        <p className="mt-1.5 text-xs leading-relaxed text-[#737373]">
+          <span className="font-medium text-[#404040]">{selected.lead}.</span> {selected.body}
+        </p>
+      )}
     </div>
+  );
+}
+
+function SortableQuestionCard({
+  id,
+  disabled,
+  position,
+  children,
+}: {
+  id: string;
+  disabled: boolean;
+  position: number;
+  children: React.ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    disabled,
+  });
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 10 : undefined,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`flex items-start gap-1.5 ${isDragging ? "relative opacity-90" : ""}`}
+    >
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        disabled={disabled}
+        aria-label={`Drag question ${position} to reorder`}
+        title="Drag to reorder"
+        className="mt-3 flex h-8 w-6 shrink-0 touch-none cursor-grab items-center justify-center rounded-md text-[#A3A3A3] transition-colors hover:bg-white hover:text-[#404040] active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
+      >
+        <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+          <circle cx="3" cy="3" r="1" /><circle cx="7" cy="3" r="1" />
+          <circle cx="3" cy="7" r="1" /><circle cx="7" cy="7" r="1" />
+          <circle cx="3" cy="11" r="1" /><circle cx="7" cy="11" r="1" />
+        </svg>
+      </button>
+      <div className={`min-w-0 flex-1 ${isDragging ? "rounded-xl shadow-lg ring-1 ring-[#E8E5DF]" : ""}`}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ListenForInput({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string[];
+  onChange: (value: string[]) => void;
+  disabled: boolean;
+}) {
+  const serializedValue = value.join(", ");
+  const [draftValue, setDraftValue] = useState(serializedValue);
+
+  useEffect(() => {
+    setDraftValue(serializedValue);
+  }, [serializedValue]);
+
+  function commit() {
+    const nextValue = draftValue
+      .split(",")
+      .map((signal) => signal.trim())
+      .filter(Boolean);
+    setDraftValue(nextValue.join(", "));
+    onChange(nextValue);
+  }
+
+  return (
+    <input
+      value={draftValue}
+      onChange={(event) => setDraftValue(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+      }}
+      placeholder="comma-separated, guides the follow-up"
+      title="Private notes on what a strong answer mentions — the agent probes once when these are missing, and never reads them aloud"
+      disabled={disabled}
+      className="h-7 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 text-xs text-[#404040] transition-colors placeholder:text-[#C9C5BD] hover:border-[#E8E5DF] hover:bg-[#FAFAF8] focus:border-[#0F0F0F] focus:bg-white focus:outline-none"
+    />
   );
 }
 
@@ -935,20 +1021,36 @@ function Step({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mb-6 rounded-2xl border border-[#E8E5DF] bg-[#FAFAF8] p-4">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0F0F0F] text-[10px] font-bold text-white">
-            {n}
-          </span>
-          <div>
-            <h2 className="text-sm font-semibold text-[#0F0F0F]">{title}</h2>
-            {hint && <p className="mt-0.5 text-xs leading-relaxed text-[#737373]">{hint}</p>}
-          </div>
-        </div>
+    <section className="mb-4 rounded-2xl border border-[#E8E5DF] bg-[#FAFAF8] p-4 sm:mb-6 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <StepHeading n={n} title={title} hint={hint} className="mb-0" />
         {aside}
       </div>
       {children}
     </section>
+  );
+}
+
+function StepHeading({
+  n,
+  title,
+  hint,
+  className = "mb-3",
+}: {
+  n: number;
+  title: string;
+  hint?: string;
+  className?: string;
+}) {
+  return (
+    <div className={`${className} flex items-start gap-2.5`}>
+      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0F0F0F] text-[10px] font-bold text-white">
+        {n}
+      </span>
+      <div>
+        <h2 className="text-sm font-semibold text-[#0F0F0F]">{title}</h2>
+        {hint && <p className="mt-0.5 text-xs leading-relaxed text-[#737373]">{hint}</p>}
+      </div>
+    </div>
   );
 }

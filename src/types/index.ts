@@ -663,8 +663,7 @@ export interface VoiceCandidateSummary {
   reason: string;
 }
 
-/** Compact latest-call projection used by the Phone tab. The full call model
- * remains available from GET /voice/calls for call-management screens. */
+/** Compact latest-call projection used by the Phone tab. */
 export interface CandidateLatestCall {
   id: string;
   display_status: CallDisplayStatus;
@@ -692,10 +691,6 @@ export interface CallCandidateResponse {
 export interface TriggerCallsResponse {
   created: CallListItem[];
   skipped: SkippedResume[];
-}
-
-export interface CallsListResponse {
-  calls: CallListItem[];
 }
 
 export interface TranscriptTurn {

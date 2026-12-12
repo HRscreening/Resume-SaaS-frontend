@@ -855,10 +855,16 @@ export async function saveInterviewConfig(
 export async function createInterviewInvites(
   screeningId: string,
   resumeIds: string[],
+  emailOverride?: string | null,
+  resend = false,
 ): Promise<import("@/types").InterviewInviteResponse> {
   return request(`/api/v1/screenings/${screeningId}/interview/invites`, {
     method: "POST",
-    body: JSON.stringify({ resume_ids: resumeIds }),
+    body: JSON.stringify({
+      resume_ids: resumeIds,
+      ...(emailOverride != null ? { email_override: emailOverride } : {}),
+      ...(resend ? { resend: true } : {}),
+    }),
   });
 }
 
@@ -902,12 +908,6 @@ export async function rescheduleVoiceCall(
     method: "PATCH",
     body: JSON.stringify({ scheduled_at: scheduledAt }),
   });
-}
-
-export async function listVoiceCalls(
-  screeningId: string,
-): Promise<import("@/types").CallsListResponse> {
-  return request(`/api/v1/screenings/${screeningId}/voice/calls`);
 }
 
 export async function listCallCandidates(

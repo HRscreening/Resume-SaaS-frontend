@@ -141,7 +141,6 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
   });
 
   const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ["voice-calls", screeningId] });
     queryClient.invalidateQueries({ queryKey: ["voice-candidate", screeningId, resumeId] });
     queryClient.invalidateQueries({ queryKey: ["voice-candidates", screeningId] });
   };
@@ -243,6 +242,9 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
   // candidate's resume phone; the recruiter can override it for a test call.
   const knownPhone = candidate?.candidate_phone ?? candidate?.phone_e164 ?? "";
   const phoneValue = phoneDraft ?? knownPhone;
+  const canSupplyMissingPhone = candidate?.reason_code === "no_phone";
+  const hasSuppliedPhone = Boolean(phoneDraft?.trim());
+  const canPlaceCall = Boolean(candidate?.eligible || (canSupplyMissingPhone && hasSuppliedPhone));
   // Phone override stays available (test calls need it) but no longer occupies
   // the panel by default: plain text + "edit" until the recruiter asks for it.
   const phoneEditor = editingPhone ? (
@@ -265,7 +267,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
           onClick={() => setEditingPhone(true)}
           className="text-[11px] font-medium text-[#0F0F0F] underline underline-offset-2 hover:text-[#C85A17]"
         >
-          edit
+          {phoneValue ? "edit" : "add phone number"}
         </button>
       )}
     </div>
@@ -672,7 +674,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
       <div className="bg-[#F5F3EE] rounded-xl p-4">
         <p className="text-xs text-[#404040] leading-relaxed">Run an AI phone interview with this candidate.</p>
       </div>
-      {!candidate?.eligible && (
+      {!canPlaceCall && (
         <div className="space-y-1.5">
           <p className="text-xs text-amber-700">
             {candidate?.reason ?? "This candidate cannot be called right now."}
@@ -688,10 +690,13 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
           )}
         </div>
       )}
-      {candidate?.eligible && (
+      {(candidate?.eligible || canSupplyMissingPhone) && (
         scheduling
           ? scheduler()
-          : <div className="space-y-2">{phoneEditor}{canWrite && callButtons(candidate.reason_code === "recall")}</div>
+          : <div className="space-y-2">
+              {phoneEditor}
+              {canWrite && canPlaceCall && callButtons(candidate?.reason_code === "recall")}
+            </div>
       )}
     </div>
   );

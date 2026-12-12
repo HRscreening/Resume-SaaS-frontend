@@ -87,6 +87,10 @@ export function CandidatesTable({
     openAnalysisTab(resumeId, "voice");
   };
 
+  const onInterviewIconClick = (resumeId: string) => {
+    openAnalysisTab(resumeId, "round");
+  };
+
 
   // Default landing stage for a candidate that has no stage yet — the first
   // stage in the configured order (e.g. "Applied"). Falls back to "Applied"
@@ -320,6 +324,7 @@ export function CandidatesTable({
                     processingStatus={getRowStatus(c.resume_id)}
                     onViwAllNotes={handleViewAllNotes}
                     onVoiceIconClick={onVoiceIconClick}
+                    onInterviewIconClick={onInterviewIconClick}
                   />
                 ))}
 

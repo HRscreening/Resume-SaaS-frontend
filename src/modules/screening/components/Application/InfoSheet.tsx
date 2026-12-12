@@ -161,19 +161,6 @@ const InfoSheet = ({ candidate, open, disabled = false }: { candidate: Applicati
           aria-hidden={open}
         >
           <Eye className="text-[#A0A0A0] hover:text-[#C85A17] " size={16} />
-          {candidate.has_unread_activity && candidate.unread_activity_count > 0 && (
-            <span
-              aria-hidden="true"
-              className={candidate.unread_activity_count === 1
-                ? "absolute -right-1 -top-1 h-2 w-2 rounded-full bg-[#C85A17] ring-2 ring-white"
-                : "absolute -right-2 -top-2 inline-flex h-[15px] min-w-[15px] items-center justify-center rounded-full border border-[#F1D2BB] bg-[#FFF4EB] px-0.5 text-[9px] font-semibold leading-none text-[#A74812] ring-1 ring-white"
-              }
-            >
-              {candidate.unread_activity_count === 1
-                ? null
-                : candidate.unread_activity_count > 99 ? "99+" : candidate.unread_activity_count}
-            </span>
-          )}
         </button>
       </SheetTrigger>
 
