@@ -2,10 +2,9 @@ import { BackLink } from "@/components/layout/BackLink";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Link, useParams, useNavigate, useSearch } from "@tanstack/react-router";
 // import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useQuery } from "@tanstack/react-query";
 import { useScreeningQuery } from "@/modules/screening/hooks/screening/queries/screening.query"
-import { getScreeningUsage } from "@/lib/api";
-import { ScreeningUsageQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
+import { useJobCounts } from "@/modules/screening/hooks/shared/jobCounts";
+import { JobCountsLine } from "@/modules/screening/components/shared/JobCountsLine";
 import {AnalyticsEvent, useAnalytics} from "@/analytics";
 import type { RubricCategory } from "@/types";
 import { formatDate, truncate } from "@/lib/utils";
@@ -63,14 +62,10 @@ export default function ScreeningDetail() {
     const { screening, isPending: isLoading, error, postJob, viewJD, exporting, handleExport } = useScreening(id);
 
 
-    // Per-job counters (e.g. resumes screened, voice calls made). Shown for
-    // every account, not just unlimited ones — these are counts, not limits.
-    const { data: screeningUsage = [] } = useQuery({
-        queryKey: ScreeningUsageQueryKeys.screening(id),
-        queryFn: () => getScreeningUsage(id),
-        enabled: !!id,
-        staleTime: 30_000,
-    });
+    // Live per-job counts: the header line and the numbers on the tabs.
+    const jobCounts = useJobCounts(id);
+    const tabCount = (tab: Sections) =>
+        jobCounts ? (tab === "Applications" ? jobCounts.toScreen : jobCounts.screened) : null;
 
 
     const viewedRef = useRef(false);
@@ -153,15 +148,7 @@ export default function ScreeningDetail() {
                         <div className="flex flex-row justify-start gap-3 items-end">
                         <h1 className="text-xl sm:text-2xl font-bold text-[#0F0F0F]">{screening.title}</h1>
                         </div>
-                        {screeningUsage.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
-                                {screeningUsage.map((counter) => (
-                                    <span key={counter.key} className="text-xs text-[#737373]">
-                                        {counter.label}: <span className="font-medium text-[#404040]">{counter.value}</span>
-                                    </span>
-                                ))}
-                            </div>
-                        )}
+                        {jobCounts && <JobCountsLine counts={jobCounts} />}
                     </div>
                     <div
                         data-guide="application_header_actions"
@@ -256,6 +243,11 @@ export default function ScreeningDetail() {
                             className={`px-4 py-2 text-sm font-medium rounded-t-lg focus:outline-none ${currentTab === tab ? "bg-[#0F0F0F] text-white" : "bg-[#E8E5DF] text-[#404040] hover:bg-[#D4D4D4]"}`}
                         >
                             {tab}
+                            {tabCount(tab) !== null && (
+                                <span className={`ml-2 rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${currentTab === tab ? "bg-white/15 text-white" : "bg-white/70 text-[#525252]"}`}>
+                                    {tabCount(tab)!.toLocaleString()}
+                                </span>
+                            )}
                         </button>
                     ))
                 }
