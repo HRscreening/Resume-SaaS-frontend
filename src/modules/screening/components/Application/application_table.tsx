@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { type ApplicationsSearchParams, applicationSearchSchema } from "@/modules/screening/types/searchSchema"
 import { useApplicationActions } from "@/modules/screening/hooks/application/custom/useApplicationActions";
 import { useAccount } from "@/hooks/useAccount";
+import { getApplicationIds } from "@/modules/screening/apis/getApplicationIds";
 
 interface ApplicationTableProps {
     screeningId: string;
@@ -66,8 +67,6 @@ export function ApplicationTable({
 
     const visibleIds = candidates.map(c => c.id);
 
-    const visibleApplications = candidates.map(candidate => (candidate.id));
-
     const allVisibleSelected =
         visibleIds.length > 0 &&
         visibleIds.every(id => selectedApplications.has(id));
@@ -75,6 +74,30 @@ export function ApplicationTable({
     const someVisibleSelected =
         visibleIds.some(id => selectedApplications.has(id)) &&
         !allVisibleSelected;
+
+    const [selectingAll, setSelectingAll] = useState(false);
+
+    // Rows load 30 at a time as you scroll, so the header checkbox asks the
+    // server for every matching id instead of selecting only the loaded rows.
+    const toggleAll = async () => {
+        const select = !allVisibleSelected;
+        if (!hasMore) {
+            togglePageSelection(visibleIds, select);
+            return;
+        }
+        setSelectingAll(true);
+        try {
+            const { ids, truncated } = await getApplicationIds(screeningId, applicationSearchParams);
+            togglePageSelection([...ids, ...visibleIds], select);
+            if (select && truncated) {
+                toast.info(`Selected the first ${ids.length.toLocaleString()} applications.`);
+            }
+        } catch {
+            toast.error("Couldn't select all applications. Try again.");
+        } finally {
+            setSelectingAll(false);
+        }
+    };
 
 
 
@@ -108,20 +131,17 @@ export function ApplicationTable({
                                             type="checkbox"
                                             aria-label={
                                                 allVisibleSelected
-                                                    ? "Deselect all on this page"
-                                                    : "Select all on this page"
+                                                    ? "Deselect all applications"
+                                                    : "Select all applications"
                                             }
                                             checked={allVisibleSelected}
+                                            disabled={selectingAll}
+                                            aria-busy={selectingAll}
                                             ref={(el) => {
                                                 if (el) el.indeterminate = someVisibleSelected;
                                             }}
-                                            onChange={() =>
-                                                togglePageSelection(
-                                                    visibleApplications,
-                                                    !allVisibleSelected
-                                                )
-                                            }
-                                            className="h-3.5 w-3.5 cursor-pointer accent-[#000000]"
+                                            onChange={() => void toggleAll()}
+                                            className="h-3.5 w-3.5 cursor-pointer accent-[#000000] disabled:cursor-wait disabled:opacity-50"
                                         />
                                     )}
                                 </th>
