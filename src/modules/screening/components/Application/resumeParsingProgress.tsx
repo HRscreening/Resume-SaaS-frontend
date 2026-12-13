@@ -1,17 +1,16 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useActiveParsingQuery } from '@/modules/screening/hooks/shared/progress.hook';
 import type { ResumeParsingBodyType, EventBodyType } from "@/modules/screening/types/progress.type";
 import { PendingResumeRow } from '@/modules/screening/components/shared/ProcessingResumeRow';
 import { queryClient } from '@/lib/queryClient';
-import { ApplicationQueryKeys, ResumeParsingQueryKeys, ActiveBatchesQueryKeys } from '@/modules/shared/queryKeys/screeningQueryKeys';
-import type { GetActiveBatchesResponse } from '@/modules/screening/apis/activeBatches';
+import { ResumeParsingQueryKeys } from '@/modules/shared/queryKeys/screeningQueryKeys';
+import { recheckActiveBatches, type MergedProgress } from '@/modules/screening/hooks/shared/batchLifecycle';
 import {
     Accordion,
     AccordionContent,
     AccordionItem,
     AccordionTrigger,
 } from "@/components/ui/accordion";
-import type { GetParsingResponseType } from '@/modules/screening/apis/getActiveParsings';
 
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -48,58 +47,40 @@ const ResumeParsingProgress = React.memo(({ screening_id, batch_id }: Props) => 
     const eventSourceRef = useRef<EventSource | null>(null);
     const { data, isError } = useActiveParsingQuery({ screening_id, batch_id });
 
-    const batchCompleteTimeout = useRef<number | null>(null);
 
     const resumes = data?.resumes || [];
     const total = data?.total || 0;
 
+    // Nothing left in flight: ask the server whether the batch is done. The
+    // active-batches query settles it (refreshes lists, drops this panel).
+    const inFlight = data?.inFlight;
+    useEffect(() => {
+        if (inFlight === 0) recheckActiveBatches(queryClient, screening_id);
+    }, [inFlight, screening_id]);
+
     useEffect(() => {
         if (!screening_id || !batch_id) return;
         if (eventSourceRef.current) return;
-
-
 
         const source = new EventSource(`${API_BASE}/api/v1/screenings/${screening_id}/subscribe-events/${batch_id}`);
         eventSourceRef.current = source;
 
         source.onmessage = (event) => {
             const payload: EventBodyType = JSON.parse(event.data);
-            const type = payload.type;
 
-            if (type === "Parsing_Batch_Complete") {
-                if (batchCompleteTimeout.current) {
-                    clearTimeout(batchCompleteTimeout.current);
-                }
-                batchCompleteTimeout.current = window.setTimeout(() => {
-
-
-                    queryClient.invalidateQueries({ queryKey: ApplicationQueryKeys.screening(screening_id) });
-                    queryClient.invalidateQueries({ queryKey: ResumeParsingQueryKeys.getActiveParsings(screening_id, batch_id) });
-                    queryClient.setQueryData(
-                        ActiveBatchesQueryKeys.screening(screening_id),
-                        (old: GetActiveBatchesResponse | undefined) => {
-                            if (!old) return old;
-                            return {
-                                ...old,
-                                parsing_batch_ids: old.parsing_batch_ids.filter(id => id !== batch_id),
-                            };
-                        }
-                    );
-                }, 700);
+            if (payload.type === "Parsing_Batch_Complete") {
+                recheckActiveBatches(queryClient, screening_id);
+                return;
             }
-
 
             queryClient.setQueryData(
                 ResumeParsingQueryKeys.getActiveParsings(screening_id, batch_id),
-                (old: GetParsingResponseType | undefined) => {
+                (old: MergedProgress<ResumeParsingBodyType> | undefined) => {
                     if (!old) return old;
-
                     return {
                         ...old,
                         resumes: old.resumes.map(r =>
-                            r.id === payload.resume_id
-                                ? { ...r, status: payload.status }
-                                : r
+                            r.id === payload.resume_id ? { ...r, status: payload.status } : r
                         ),
                     };
                 }
@@ -111,9 +92,6 @@ const ResumeParsingProgress = React.memo(({ screening_id, batch_id }: Props) => 
         };
 
         return () => {
-            if (batchCompleteTimeout.current) {
-                clearTimeout(batchCompleteTimeout.current);
-            }
             source.close();
             eventSourceRef.current = null;
         };

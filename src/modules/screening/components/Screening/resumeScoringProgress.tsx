@@ -1,12 +1,10 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useActiveScoringQuery } from '@/modules/screening/hooks/shared/progress.hook';
 import type { ResumeScoringBodyType, EventBodyType } from "@/modules/screening/types/progress.type";
-import type { GetScoringResponseType} from "@/modules/screening/apis/getActiveScorings";
-import type { Application } from "@/modules/screening/types/application.type";
+import { recheckActiveBatches, type MergedProgress } from '@/modules/screening/hooks/shared/batchLifecycle';
 import { PendingResumeRow } from '@/modules/screening/components/shared/ProcessingResumeRow';
 import { queryClient } from '@/lib/queryClient';
-import { ApplicationQueryKeys, ResumeScoringQueryKeys, ActiveBatchesQueryKeys,ScreeningResultsQueryKeys, ScreeningUsageQueryKeys } from '@/modules/shared/queryKeys/screeningQueryKeys';
-import type { GetActiveBatchesResponse } from '@/modules/screening/apis/activeBatches';
+import { ResumeScoringQueryKeys } from '@/modules/shared/queryKeys/screeningQueryKeys';
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
 import {
     Accordion,
@@ -55,6 +53,16 @@ const ResumeScoringProgress = React.memo(({ screening_id, batch_id }: Props) => 
 
    
 
+    const resumeCountRef = useRef(0);
+    resumeCountRef.current = resumes.length;
+
+    // Nothing left in flight: ask the server whether the batch is done. The
+    // active-batches query settles it (refreshes lists, drops this panel).
+    const inFlight = data?.inFlight;
+    useEffect(() => {
+        if (inFlight === 0) recheckActiveBatches(queryClient, screening_id);
+    }, [inFlight, screening_id]);
+
     useEffect(() => {
         if (!screening_id || !batch_id) return;
         if (eventSourceRef.current) return;
@@ -66,19 +74,15 @@ const ResumeScoringProgress = React.memo(({ screening_id, batch_id }: Props) => 
             const payload: EventBodyType = JSON.parse(event.data);
             const type = payload.type;
 
-
             if (type === "Scoring") {
                 queryClient.setQueryData(
                     ResumeScoringQueryKeys.getActiveScorings(screening_id, batch_id),
-                    (old:GetScoringResponseType | undefined) => {
+                    (old: MergedProgress<ResumeScoringBodyType> | undefined) => {
                         if (!old) return old;
-
                         return {
                             ...old,
                             resumes: old.resumes.map(r =>
-                                r.id === payload.resume_id
-                                    ? { ...r, status: payload.status }
-                                    : r
+                                r.id === payload.resume_id ? { ...r, status: payload.status } : r
                             ),
                         };
                     }
@@ -87,23 +91,9 @@ const ResumeScoringProgress = React.memo(({ screening_id, batch_id }: Props) => 
                 analytics.track(AnalyticsEvent.RESUME_SCREENED, {
                     screeningId: screening_id,
                     batchId: batch_id,
-                    screenedCount: resumes.length,
+                    screenedCount: resumeCountRef.current,
                 });
-                queryClient.invalidateQueries({ queryKey: ScreeningResultsQueryKeys.screening(screening_id) });
-                queryClient.invalidateQueries({ queryKey: ApplicationQueryKeys.screening(screening_id) });
-                queryClient.invalidateQueries({ queryKey: ResumeScoringQueryKeys.getActiveScorings(screening_id, batch_id) });
-                // A scoring batch just finished, so resumes_scored changed for this job.
-                queryClient.invalidateQueries({ queryKey: ScreeningUsageQueryKeys.screening(screening_id) });
-                queryClient.setQueryData(
-                    ActiveBatchesQueryKeys.screening(screening_id),
-                    (old: GetActiveBatchesResponse | undefined) => {
-                        if (!old) return old;
-                        return {
-                            ...old,
-                            scoring_batch_ids: old.scoring_batch_ids.filter(id => id !== batch_id),
-                        };
-                    }
-                );
+                recheckActiveBatches(queryClient, screening_id);
             }
         };
 
@@ -115,7 +105,7 @@ const ResumeScoringProgress = React.memo(({ screening_id, batch_id }: Props) => 
             source.close();
             eventSourceRef.current = null;
         };
-    }, [analytics, batch_id, resumes.length, screening_id]);
+    }, [analytics, batch_id, screening_id]);
 
     if (!screening_id) {
         return <div className="text-sm text-rose-500">No screening ID provided</div>;

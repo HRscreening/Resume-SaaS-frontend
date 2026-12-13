@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAccount } from "@/hooks/useAccount";
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
 import ResumeParsingProgress from "@/modules/screening/components/Application/resumeParsingProgress";
+import ResumeScoringProgress from "@/modules/screening/components/Screening/resumeScoringProgress";
 import { useGetBatchesQuery } from "@/modules/screening/hooks/shared/batch.hook";
 import { ApplicationsToolbar } from "@/modules/screening/components/Application/filters/ApplicationToolbar";
 import { APPLICATION_FILTER_KEYS, DEFAULT_MIN, DEFAULT_MAX, type ScreeningDetailsSearchParams } from "@/modules/screening/types/searchSchema";
@@ -63,6 +64,14 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
 
 
     const hasActiveParsing = (active_batches?.parsing_batch_ids?.length ?? 0) > 0;
+    // Scoring is started from this tab, so its progress shows here too.
+    const scoringPanels = (active_batches?.scoring_batch_ids?.length ?? 0) > 0 ? (
+        <div className="my-4 space-y-3">
+            {active_batches?.scoring_batch_ids?.map((batch_id) => (
+                <ResumeScoringProgress key={`scoring-${batch_id}`} screening_id={screening_id} batch_id={batch_id} />
+            ))}
+        </div>
+    ) : null;
     const applications = data?.pages.flatMap(page => page.items) ?? [];
     // Only the unfiltered active list can show the initial upload state.
     const isUnfilteredActiveView = state.appType === "Active" &&
@@ -184,6 +193,7 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
         return (
             <div>
                 {renderTableControls(false)}
+                {scoringPanels}
                 <div className="my-4 flex flex-col px-4 pb-6 sm:px-6 md:px-8 md:pb-8 gap-4">
                     <UploadResumes screening_id={screening_id} user_id={user?.id ?? ""} setShowUploadMore={setShowUploadMore} />
                 </div>
@@ -205,6 +215,7 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
                     <ResumeParsingProgress key={`parsing-${batch_id}`} screening_id={screening_id} batch_id={batch_id} />
                 ))}
             </div>
+            {scoringPanels}
 
             {renderTableControls()}
             {

@@ -1,6 +1,6 @@
-import { useQuery, useMutation, useQueryClient, useInfiniteQuery, type QueryClient, type InfiniteData } from "@tanstack/react-query";
-import { ApplicationQueryKeys, ResumeParsingQueryKeys, ScreeningResultsQueryKeys, ResumeScoringQueryKeys, ActiveBatchesQueryKeys, ScreeningUsageQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
-import { type GetActiveBatchesResponse } from "@/modules/screening/apis/activeBatches";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ApplicationQueryKeys, ScreeningResultsQueryKeys, ResumeScoringQueryKeys, ScreeningUsageQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
+import { addActiveBatch, recheckActiveBatches } from "@/modules/screening/hooks/shared/batchLifecycle";
 import { screenResume } from "@/modules/screening/apis/screenings.api"
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
 
@@ -68,29 +68,19 @@ export function useScoringMutation(
 
             // console.log("Screening applications successful:", data);
 
-            if (data?.batch_id && data.data?.length) {
-                queryClient.setQueryData(
-                    ActiveBatchesQueryKeys.screening(variables.screeningId),
-                    (old: GetActiveBatchesResponse | undefined) => {
-                        if (!old) return old;
-                        return {
-                            ...old,
-                            scoring_batch_ids: [...(old.scoring_batch_ids || []), data.batch_id],
-                        };
-                    }
-                );
-
-                queryClient.setQueryData(
-                    ResumeScoringQueryKeys.getActiveScorings(
-                        variables.screeningId,
-                        data.batch_id
-                    ),
-                    {
-                        total: data.data.length,
-                        resumes: data.data,
-                    }
-                );
+            // Show the batch at once. A batch that was already running comes
+            // back with no rows; it still gets a panel. The recheck confirms
+            // against the server and keeps polling until it finishes.
+            if (data?.batch_id) {
+                if (data.data?.length) {
+                    queryClient.setQueryData(
+                        ResumeScoringQueryKeys.getActiveScorings(variables.screeningId, data.batch_id),
+                        { total: data.data.length, resumes: data.data },
+                    );
+                }
+                addActiveBatch(queryClient, variables.screeningId, "scoring", data.batch_id);
             }
+            recheckActiveBatches(queryClient, variables.screeningId);
         },
 
         gcTime: 6 * 60 * 60 * 1000,
