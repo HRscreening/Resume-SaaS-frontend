@@ -7,20 +7,18 @@ interface JobCountsLineProps {
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /**
- * "8 resumes · 2 voice screens done", plus notes that appear only when they
- * apply. The per-tab counts sit on the tabs themselves.
+ * "8 resumes · 2 voice screens done", plus processing and archived notes that
+ * appear only when they apply. The per-tab counts sit on the tabs themselves.
  */
 export function JobCountsLine({ counts }: JobCountsLineProps) {
-  const parts: { text: string; tone: "plain" | "muted" | "warn" }[] = [
+  const parts: { text: string; tone: "plain" | "muted" }[] = [
     { text: plural(counts.resumesTotal, "resume", "resumes"), tone: "plain" },
     { text: plural(counts.voiceDone, "voice screen done", "voice screens done"), tone: "plain" },
   ];
   if (counts.processing > 0) parts.push({ text: `${counts.processing.toLocaleString()} processing`, tone: "muted" });
-  if (counts.voiceActive > 0) parts.push({ text: plural(counts.voiceActive, "call in progress", "calls in progress"), tone: "muted" });
   if (counts.archived > 0) parts.push({ text: `${counts.archived.toLocaleString()} archived`, tone: "muted" });
-  if (counts.failed > 0) parts.push({ text: `${counts.failed.toLocaleString()} couldn't be read`, tone: "warn" });
 
-  const toneClass = { plain: "text-[#404040]", muted: "text-[#737373]", warn: "font-medium text-[#B45309]" };
+  const toneClass = { plain: "text-[#404040]", muted: "text-[#737373]" };
 
   return (
     <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs" aria-live="polite">
