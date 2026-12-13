@@ -169,6 +169,8 @@ export interface UserMonthlyUsage {
   additional_allocated: number | string;
   additional_used: number | string;
   usage: QuotaUsage;
+  // Credits spent per feature this period. Absent from older API builds.
+  credits_by_feature?: Record<string, number | string>;
 }
 
 export const CreditTransactionType = {

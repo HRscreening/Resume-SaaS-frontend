@@ -51,6 +51,14 @@ export interface Screening {
   rubric: Rubric | null;
   parsed_cnt: number;
   screened_cnt: number;
+  // Optional: older API builds don't send these.
+  /** Every resume on the job, whatever its state. */
+  received_cnt?: number;
+  /** Uploaded, not yet read or scored. */
+  processing_cnt?: number;
+  failed_cnt?: number;
+  /** Candidates who finished a voice screen. */
+  voice_done_cnt?: number;
   stages?: StagesMap;
   created_at: string;
   last_accessed_at: string | null;

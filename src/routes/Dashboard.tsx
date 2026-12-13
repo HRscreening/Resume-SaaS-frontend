@@ -2,9 +2,11 @@ import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
-  BriefcaseBusiness, CalendarDays, CheckCheck, FileCheck2,
-  Files, Mic, Plus, Sparkles, Video, Wallet,
+  BriefcaseBusiness, CalendarDays, CheckCheck, Contact, FileCheck2,
+  Files, Inbox, Mic, Plus, Users, Video, Wallet, type LucideIcon,
 } from "lucide-react";
+import { creditBreakdown, pipelineTotals } from "@/modules/dashboard/dashboardStats";
+import type { QuotaUsage } from "@/types/subscription.type";
 import { listScreenings } from "@/lib/api";
 import { useUserKey } from "@/lib/userKey";
 import { formatRelativeDate } from "@/lib/utils";
@@ -17,6 +19,26 @@ import { useGuide } from "@/guides";
 const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C85A17] focus-visible:ring-offset-4";
 const panel = "rounded-2xl border border-[#E8E5DF] bg-white shadow-[0_2px_8px_-4px_rgba(15,15,15,0.08)]";
 const formatCount = (value: number) => value.toLocaleString();
+
+interface FeatureMeta {
+  label: string;
+  icon: LucideIcon;
+  tint: string;
+  /** Matching counter in the monthly usage, when there is one. */
+  countKey?: keyof QuotaUsage;
+  unit?: string;
+}
+
+// Keys match the API's credits_by_feature; "other" is credits used that the
+// per-feature log doesn't account for.
+const FEATURE_META: Record<string, FeatureMeta> = {
+  resume_scoring: { label: "Resume screening", icon: FileCheck2, tint: "bg-[#FCF0E7] text-[#A74812]", countKey: "resume_scoring", unit: "resumes" },
+  voice_screen: { label: "Voice screens", icon: Mic, tint: "bg-[#EFF5F1] text-[#466C56]", countKey: "voice_screen", unit: "calls" },
+  interview: { label: "Interviews", icon: Video, tint: "bg-[#F2EFF7] text-[#70618F]", countKey: "interview", unit: "interviews" },
+  sourced_candidates: { label: "Sourced candidates", icon: Users, tint: "bg-[#F5F3EE] text-[#62625D]", countKey: "sourced_candidates", unit: "candidates" },
+  contact_reveal: { label: "Contact reveals", icon: Contact, tint: "bg-[#F5F3EE] text-[#62625D]" },
+  other: { label: "Other", icon: Wallet, tint: "bg-[#F5F3EE] text-[#62625D]" },
+};
 
 function Skeleton({ className = "" }: { className?: string }) {
   return <span aria-hidden="true" className={`block rounded-md bg-[#EAE7DF] motion-safe:animate-pulse ${className}`} />;
@@ -34,11 +56,12 @@ export default function Dashboard() {
   });
   const { data: usageData, isPending: usageLoading, refetch: retryUsage, isFetching: usageFetching } = useUserUsageQuotas();
   const monthlyCredits = usageData ? creditBalance(usageData) : null;
-  const featureUsage = [
-    { label: "Resumes screened", used: usageData?.usage.resume_scoring ?? 0, icon: FileCheck2, tint: "bg-[#FCF0E7] text-[#A74812]" },
-    { label: "Voice screens", used: usageData?.usage.voice_screen ?? 0, icon: Mic, tint: "bg-[#EFF5F1] text-[#466C56]" },
-    { label: "Interviews", used: usageData?.usage.interview ?? 0, icon: Video, tint: "bg-[#F2EFF7] text-[#70618F]" },
-  ];
+  const creditLines = usageData && monthlyCredits
+    ? creditBreakdown(usageData.credits_by_feature, monthlyCredits.totalUsed)
+    : [];
+  const resetsOn = usageData && !usageData.is_expired
+    ? new Date(usageData.end).toLocaleDateString(undefined, { month: "short", day: "numeric" })
+    : null;
   const planUsedPercent = monthlyCredits && monthlyCredits.planAllocated > 0
     ? Math.min(100, Math.max(0, monthlyCredits.planUsed / monthlyCredits.planAllocated * 100))
     : 0;
@@ -49,12 +72,18 @@ export default function Dashboard() {
 
   const jobs = screenings ?? [];
   const recent = jobs.slice(0, 5);
-  const totalResumes = jobs.reduce((sum, job) => sum + job.screened_cnt, 0);
-  const totalApplications = jobs.reduce((sum, job) => sum + job.parsed_cnt + job.screened_cnt, 0);
+  const totals = pipelineTotals(jobs);
+  const receivedNote = [
+    totals.processing > 0 ? `${formatCount(totals.processing)} processing` : null,
+    totals.failed > 0 ? `${formatCount(totals.failed)} couldn't be read` : null,
+  ].filter(Boolean).join(" · ");
+  // All-time pipeline across active jobs: one number per stage.
   const stats = [
-    { label: "Total jobs", value: screenings ? jobs.length : null, loading: screeningsLoading, icon: BriefcaseBusiness, tint: "bg-[#FCF0E7] text-[#A74812]" },
-    { label: "Applications", value: screenings ? totalApplications : null, loading: screeningsLoading, icon: Files, tint: "bg-[#F2EFF7] text-[#70618F]" },
-    { label: "Resumes screened", value: screenings ? totalResumes : null, loading: screeningsLoading, icon: FileCheck2, tint: "bg-[#EFF5F1] text-[#466C56]" },
+    { label: "Active jobs", value: totals.jobs, note: "", icon: BriefcaseBusiness, tint: "bg-[#FCF0E7] text-[#A74812]" },
+    { label: "Resumes received", value: totals.received, note: receivedNote, icon: Inbox, tint: "bg-[#F2EFF7] text-[#70618F]" },
+    { label: "Ready to screen", value: totals.readyToScreen, note: "Read, not yet scored", icon: Files, tint: "bg-[#F5F3EE] text-[#62625D]" },
+    { label: "Screened", value: totals.screened, note: "Scored against the job", icon: FileCheck2, tint: "bg-[#EFF5F1] text-[#466C56]" },
+    { label: "Voice screens done", value: totals.voiceDone, note: "Candidates who finished a call", icon: Mic, tint: "bg-[#EFF5F1] text-[#466C56]" },
   ];
   const trackNewJob = (source: "dashboard" | "empty_state") => analytics.track(AnalyticsEvent.JOB_CREATE_STARTED, { source });
 
@@ -98,18 +127,22 @@ export default function Dashboard() {
         </div>
       </section> */}
 
-      <section aria-label="Workspace totals" className="grid gap-3 @min-[560px]:grid-cols-3 @min-[560px]:gap-4">
-        {stats.map(({ label, value, loading, icon: Icon, tint }) => (
-          <div key={label} className={`${panel} flex items-center justify-between gap-3 px-5 py-4`}>
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-[#62625D]">{label}</p>
-              <div className="mt-1.5 text-3xl font-semibold leading-none tracking-tight text-[#0F0F0F] tabular-nums" aria-busy={loading}>
-                {loading ? <><span className="sr-only">Loading</span><Skeleton className="h-8 w-20" /></> : value !== null ? formatCount(value) : <span aria-label="Unavailable">&mdash;</span>}
+      <section aria-labelledby="pipeline-heading" className="space-y-3">
+        <h2 id="pipeline-heading" className="text-sm font-semibold text-[#404040]">Your hiring pipeline <span className="font-normal text-[#737373]">· all active jobs, all time</span></h2>
+        <div className="grid gap-3 @min-[560px]:grid-cols-3 @min-[960px]:grid-cols-5 @min-[560px]:gap-4">
+          {stats.map(({ label, value, note, icon: Icon, tint }) => (
+            <div key={label} className={`${panel} flex items-start justify-between gap-3 px-5 py-4`}>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-[#62625D]">{label}</p>
+                <div className="mt-1.5 text-3xl font-semibold leading-none tracking-tight text-[#0F0F0F] tabular-nums" aria-busy={screeningsLoading}>
+                  {screeningsLoading ? <><span className="sr-only">Loading</span><Skeleton className="h-8 w-20" /></> : screenings ? formatCount(value) : <span aria-label="Unavailable">&mdash;</span>}
+                </div>
+                {note && screenings && <p className="mt-2 text-xs text-[#737373]">{note}</p>}
               </div>
+              <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${tint}`}><Icon size={19} strokeWidth={1.7} aria-hidden="true" /></span>
             </div>
-            <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${tint}`}><Icon size={19} strokeWidth={1.7} aria-hidden="true" /></span>
-          </div>
-        ))}
+          ))}
+        </div>
       </section>
 
       <div className="grid items-start gap-6 @min-[960px]:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
@@ -151,16 +184,14 @@ export default function Dashboard() {
           ) : (
             <ul className="divide-y divide-[#F0EEEA]">
               {recent.map((job) => {
-                const applications = job.screened_cnt + job.parsed_cnt;
-                const screenedPercent = applications > 0 ? Math.min(100, Math.max(0, job.screened_cnt / applications * 100)) : 0;
+                const applications = job.received_cnt ?? job.screened_cnt + job.parsed_cnt;
                 return (
                   <li key={job.id}>
                     <Link to="/screenings/$id" params={{ id: job.id }} className="group flex min-w-0 items-center gap-3 px-5 py-5 transition-colors hover:bg-[#FAF9F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C85A17] sm:gap-4 sm:px-6">
                       <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-[#E8E5DF] bg-[#F8F7F4] text-[#73736A] transition-colors group-hover:border-[#EBCDB7] group-hover:bg-[#FCF0E7] group-hover:text-[#A74812]"><BriefcaseBusiness size={19} strokeWidth={1.6} aria-hidden="true" /></span>
                       <div className="min-w-0 flex-1">
                         <h3 className="truncate text-sm font-semibold text-[#252521] group-hover:text-[#A74812]" title={job.title}>{job.title}</h3>
-                        <p className="mt-1 text-xs text-[#737373]">{formatCount(applications)} {applications === 1 ? "application" : "applications"}</p>
-                        <p className="mt-1 text-xs text-[#466C56] sm:hidden">{formatCount(job.screened_cnt)} screened</p>
+                        <p className="mt-1 text-xs text-[#737373]">{formatCount(applications)} {applications === 1 ? "resume" : "resumes"} · <span className="text-[#466C56]">{formatCount(job.screened_cnt)} screened</span></p>
                       </div>
                       <div className="hidden w-28 shrink-0 sm:block">
                         <p className="mb-2 text-right text-xs text-[#62625D]">{formatRelativeDate(job.created_at)}</p>
@@ -177,7 +208,7 @@ export default function Dashboard() {
         <aside className="grid min-w-0 gap-4 @min-[640px]:grid-cols-2 @min-[960px]:grid-cols-1" aria-label="Usage overview">
           <Link to="/usage" className={`block min-w-0 self-start rounded-xl border border-[#E8D9C9] bg-[#F8EFE5] px-4 py-3 transition-colors hover:bg-[#F3E6D8] ${focusRing}`}>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <span className="flex items-center gap-2 text-sm font-medium text-[#392B20]"><Wallet size={15} className="text-[#A74812]" aria-hidden="true" />Monthly credits</span>
+              <span className="flex items-center gap-2 text-sm font-medium text-[#392B20]"><Wallet size={15} className="text-[#A74812]" aria-hidden="true" />Monthly credits{resetsOn && <span className="font-normal text-[#7A6654]">· resets {resetsOn}</span>}</span>
               <span className="text-xs font-medium text-[#945020] underline decoration-[#DDC7B1] underline-offset-4">View usage</span>
             </div>
             {usageLoading && !usageData ? (
@@ -194,22 +225,34 @@ export default function Dashboard() {
             ) : <p className="mt-2 text-xs text-[#7A6654]">Credit balance is unavailable.</p>}
           </Link>
           <section className={`${panel} min-w-0 p-4 sm:p-5`} aria-labelledby="activity-heading">
-            <h2 id="activity-heading" className="mb-3 text-base font-semibold text-[#0F0F0F]">Activity this month</h2>
+            <h2 id="activity-heading" className="text-base font-semibold text-[#0F0F0F]">Credits used this month</h2>
+            <p className="mb-3 mt-1 text-xs text-[#737373]">What each feature cost. Reading resumes is free.</p>
             {!usageLoading && !usageData ? (
               <div role="status"><p className="text-sm text-[#737373]">Monthly usage is unavailable.</p><button type="button" onClick={() => void retryUsage()} disabled={usageFetching} className={`mt-3 min-h-11 rounded-lg px-2 text-sm font-medium text-[#A74812] hover:bg-[#FCF0E7] disabled:opacity-50 ${focusRing}`}>{usageFetching ? "Retrying..." : "Try again"}</button></div>
+            ) : usageLoading ? (
+              <div aria-busy="true" aria-label="Loading credit usage" className="grid gap-2"><Skeleton className="h-11 w-full" /><Skeleton className="h-11 w-full" /></div>
+            ) : creditLines.length === 0 ? (
+              <p className="text-sm text-[#737373]">No credits used yet this month.</p>
             ) : (
-              <dl className="grid gap-2" aria-busy={usageLoading}>
-                {featureUsage.map(({ label, used, icon: Icon, tint }) => (
-                  <div key={label} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[#EEEBE5] bg-[#FAF9F6] px-3 py-2.5">
-                    <dt className="flex min-w-0 items-center gap-2.5 text-sm font-medium text-[#404040]">
-                      <span className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${tint}`}><Icon size={14} aria-hidden="true" /></span>
-                      {label}
-                    </dt>
-                    <dd className="text-lg font-semibold leading-none text-[#252521] tabular-nums">
-                      {usageLoading ? <><span className="sr-only">Loading</span><Skeleton className="h-4 w-7" /></> : formatCount(used)}
-                    </dd>
-                  </div>
-                ))}
+              <dl className="grid gap-2">
+                {creditLines.map(({ key, credits }) => {
+                  const { label, icon: Icon, tint, countKey, unit } = FEATURE_META[key] ?? FEATURE_META.other;
+                  const count = countKey ? usageData?.usage[countKey] : undefined;
+                  return (
+                    <div key={key} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[#EEEBE5] bg-[#FAF9F6] px-3 py-2.5">
+                      <dt className="flex min-w-0 items-center gap-2.5 text-sm font-medium text-[#404040]">
+                        <span className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${tint}`}><Icon size={14} aria-hidden="true" /></span>
+                        <span className="min-w-0">
+                          <span className="block truncate">{label}</span>
+                          {count ? <span className="block text-xs font-normal text-[#737373]">{formatCount(count)} {unit}</span> : null}
+                        </span>
+                      </dt>
+                      <dd className="shrink-0 text-right text-lg font-semibold leading-none text-[#252521] tabular-nums">
+                        {formatCount(credits)}<span className="ml-1 text-xs font-normal text-[#737373]">credits</span>
+                      </dd>
+                    </div>
+                  );
+                })}
               </dl>
             )}
           </section>
