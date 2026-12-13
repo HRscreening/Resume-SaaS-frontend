@@ -7,12 +7,14 @@ interface JobCountsLineProps {
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /**
- * "8 resumes · 2 voice screens done", plus processing and archived notes that
- * appear only when they apply. The per-tab counts sit on the tabs themselves.
+ * "8 resumes · 0 to screen · 7 screened · 2 voice screens done", plus
+ * processing and archived notes that appear only when they apply.
  */
 export function JobCountsLine({ counts }: JobCountsLineProps) {
   const parts: { text: string; tone: "plain" | "muted" }[] = [
     { text: plural(counts.resumesTotal, "resume", "resumes"), tone: "plain" },
+    { text: `${counts.toScreen.toLocaleString()} to screen`, tone: "plain" },
+    { text: `${counts.screened.toLocaleString()} screened`, tone: "plain" },
     { text: plural(counts.voiceDone, "voice screen done", "voice screens done"), tone: "plain" },
   ];
   if (counts.processing > 0) parts.push({ text: `${counts.processing.toLocaleString()} processing`, tone: "muted" });
