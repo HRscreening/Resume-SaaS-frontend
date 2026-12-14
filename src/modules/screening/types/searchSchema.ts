@@ -180,6 +180,7 @@ export type ScreeningSortRule = z.infer<typeof ScreeningSortRuleSchema>;
 
 // Screening Filters (only update if backend filters are updated)
 export const screeningSearchSchema = z.object({
+  screenQuery: z.string().max(500).optional(),
   
   screenStage: z.array(z.string()).optional(),
   screenType: z.enum(ResumeSections).default("Active"),

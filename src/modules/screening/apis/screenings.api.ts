@@ -1,6 +1,6 @@
 import { request, getAuthHeader, API_BASE, } from "@/lib/api"
-import type { CandidateQueryState, Screening, ScreeningResultsPage } from "@/modules/screening/types/screening.type";
-import { buildScreeningQuery, buildScreeningFiltersBody } from "@/modules/screening/utils/queryEncoding";
+import type { CandidateQueryState, Screening, ScreeningResultsPage, AdvancedSearchResultsPage } from "@/modules/screening/types/screening.type";
+import { buildScreeningQuery, buildScreeningFiltersBody, buildAdvancedSearchFiltersBody } from "@/modules/screening/utils/queryEncoding";
 import type { ScreeningsSearchParams, ScreeningSearchParams as ScoredResumeSearchFilterSchema } from "@/modules/screening/types/searchSchema";
 import { clearSessionHint } from "@/lib/sessionHint";
 
@@ -37,12 +37,12 @@ export async function getScoredResumes(
   params: ScoredResumeSearchFilterSchema,
   cursor?: string | null,
   limit?: number
-): Promise<ScreeningResultsPage> {
+): Promise<AdvancedSearchResultsPage> {
   const qs = buildScreeningQuery(cursor, limit);
 
-  const body = buildScreeningFiltersBody(params);
+  const body = buildAdvancedSearchFiltersBody(params);
 
-  return request<ScreeningResultsPage>(`/api/v1/screenings/${screeningId}/results?${qs.toString()}`,
+  return request<AdvancedSearchResultsPage>(`/api/v1/screenings/${screeningId}/results-new?${qs.toString()}`,
     {
       method: "POST",
       body: JSON.stringify(body),

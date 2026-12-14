@@ -1,189 +1,114 @@
 import { useEffect, useState } from "react";
-import type { MatchTierId, StagesMap, RubricCategory } from "@/types"
-import { FilterAddOnButton as AddNewFilterDropDown } from "@/modules/screening/components/Screening/filters/ScreeningFilterAddOnButton";
-import { Screening_FILTER_KEYS, type ScreeningFilterKey } from "@/modules/screening/types/searchSchema"
+import { Loader2, Search } from "lucide-react";
+import type { MatchTierId, StagesMap } from "@/types";
 import type { CandidateQuery } from "@/modules/screening/hooks/screening/custom/useCandidateQuery";
-import { getFilterLabel } from "@/modules/screening/components/Screening/filters/ScreeningFilterUtils";
-import { FilterButton } from "@/modules/screening/components/shared/filters/FilterButton";
 import ExperienceRangeSelector from "@/modules/screening/components/shared/filters/ExperienceRangeSelector";
-import { DEFAULT_RANGE } from "@/modules/screening/types/searchSchema";
 import { MultiSelectPopover } from "@/modules/screening/components/shared/filters/MultiSelectPopover";
+import { FilterDialog } from "@/modules/screening/components/Screening/filters/FilterDialog";
 import { TIER_OPTIONS } from "./matchTiers";
 import { sortedStages } from "@/lib/stages";
-
-import { FilterDialog } from "@/modules/screening/components/Screening/filters/FilterDialog";
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
-import { TimeRangeFilter } from "@/modules/screening/components/shared/filters/TimeRangeFilter";
+import { Input } from "@/components/ui/input";
 
 interface ScreeningToolbarProps {
   screeningId: string;
   candidateQuery: CandidateQuery;
   stages: StagesMap;
-  categories: RubricCategory[]
-
 }
 
+const matchOptions = TIER_OPTIONS.map((tier) => ({ value: tier.id, label: tier.label, dot: tier.dot }));
 
+function chipValue(value: unknown): string {
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
+  try { return JSON.stringify(value); } catch { return String(value); }
+}
 
-
-const matchOptions = TIER_OPTIONS.map((t) => ({
-  value: t.id,
-  label: t.label,
-  dot: t.dot,
-}));
-
-export function ScreeningToolbar({
-  screeningId,
-  candidateQuery,
-  stages,
-  categories
-}: ScreeningToolbarProps) {
-
+export function ScreeningToolbar({ screeningId, candidateQuery, stages }: ScreeningToolbarProps) {
   const state = candidateQuery.state;
-  const [newFilter, setNewFilter] = useState<ScreeningFilterKey | null>(null);
+  const [draftQuery, setDraftQuery] = useState(state.screenQuery ?? "");
   const analytics = useAnalytics();
 
+  useEffect(() => setDraftQuery(state.screenQuery ?? ""), [state.screenQuery]);
 
-  const stageOptions = sortedStages(stages).map((s) => ({
-    value: s.name,
-    label: s.name,
-    dot: s.color,
+  const stageOptions = sortedStages(stages).map((stage) => ({
+    value: stage.name,
+    label: stage.name,
+    dot: stage.color,
   }));
-
-
-  const activeFilters = Screening_FILTER_KEYS.filter(
-    (key) => state[key] !== undefined && state[key] !== ""
-  );
-
-  const hasActiveStageFilter =
-    (state.screenStage?.length ?? 0) > 0;
-
-  const hasActiveMatchFilter =
-    (state.screenMatch?.length ?? 0) > 0;
-
-  const hasActiveScoreFilter =
-    state.screenOverallScore !== undefined ||
-    Object.keys(state.screenCategoryScores ?? {}).length > 0;
-
-  const hasActiveActivityFilter = Boolean(state.screenActivityTime);
-
-  const hasActiveFilters =
-    activeFilters.length > 0 ||
-    hasActiveStageFilter ||
-    hasActiveMatchFilter ||
-    hasActiveScoreFilter ||
-    hasActiveActivityFilter;
-
-
-  const filtersToRender = newFilter && !activeFilters.includes(newFilter)
-    ? [...activeFilters, newFilter]
-    : activeFilters;
+  const hasStage = (state.screenStage?.length ?? 0) > 0;
+  const hasMatch = (state.screenMatch?.length ?? 0) > 0;
+  const hasScore = state.screenOverallScore !== undefined;
+  const hasExperience = (state.sExp?.min ?? 0) > 0 || (state.sExp?.max ?? 50) < 50;
+  const hasActiveFilters = Boolean(state.screenQuery) || hasStage || hasMatch || hasScore || hasExperience;
 
   useEffect(() => {
-    const filterCount =
-      activeFilters.length +
-      (hasActiveStageFilter ? 1 : 0) +
-      (hasActiveMatchFilter ? 1 : 0) +
-      (hasActiveScoreFilter ? 1 : 0) +
-      (hasActiveActivityFilter ? 1 : 0);
-    if (filterCount > 0) {
-      analytics.track(AnalyticsEvent.FILTERS_APPLIED, {
-        screeningId,
-        filterCount,
-      });
-    }
-  }, [activeFilters.length, analytics, hasActiveActivityFilter, hasActiveMatchFilter, hasActiveScoreFilter, hasActiveStageFilter, screeningId]);
+    const filterCount = (state.screenQuery ? 1 : 0) + Number(hasStage) + Number(hasMatch) + Number(hasScore) + Number(hasExperience);
+    if (filterCount > 0) analytics.track(AnalyticsEvent.FILTERS_APPLIED, { screeningId, filterCount });
+  }, [analytics, hasExperience, hasMatch, hasScore, hasStage, screeningId, state.screenQuery]);
 
-
+  const interpretation = candidateQuery.query.data?.pages[0]?.interpretation;
+  const interpretationFilters = interpretation
+    ? [...Object.entries(interpretation.inferred_filters), ...Object.entries(interpretation.applied_filters)]
+        .filter(([key]) => key.toLowerCase() !== "type")
+    : [];
+  const submittedQuery = state.screenQuery ?? "";
+  const searchIsLoading = Boolean(submittedQuery) &&
+    candidateQuery.query.isFetching &&
+    draftQuery.trim() === submittedQuery;
 
   return (
-    <>
-      <div className="flex flex-col items-start gap-2">
-
-
-
-        <div className="flex flex-wrap items-center gap-1.5">
-
-          <AddNewFilterDropDown handleFilterSelect={setNewFilter} AlreadyAppliedFilters={filtersToRender} />
-          <TimeRangeFilter
-            value={state.screenActivityTime}
-            onChange={candidateQuery.setActivityTime}
-            activityTypes={["scored", "voice", "interview"]}
-            defaultActivityType="scored"
+    <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+      <form
+        className="flex w-full max-w-2xl items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          candidateQuery.setQuery(draftQuery);
+        }}
+      >
+        <div className="relative min-w-0 flex-1">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#737373]" />
+          <Input
+            value={draftQuery}
+            maxLength={500}
+            onChange={(event) => setDraftQuery(event.target.value)}
+            placeholder="Search candidates with natural language..."
+            aria-label="Search screened candidates"
+            className="h-10 pl-9 pr-3"
           />
-          <ExperienceRangeSelector setExperienceRange={candidateQuery.setExperience} initialRange={candidateQuery.state.sExp} />
-
-          <MultiSelectPopover
-            label="Stage"
-            options={stageOptions}
-            value={state.screenStage}
-            onChange={(v) => candidateQuery.setStage(v as string[])}
-            emptyHint="No stages configured"
-          />
-
-          <MultiSelectPopover
-            label="Match"
-            options={matchOptions}
-            value={state.screenMatch as MatchTierId[]}
-            onChange={(v) => candidateQuery.setMatch(v as MatchTierId[])}
-          />
-
-          <FilterDialog
-            categories={categories}
-            onCategoryChange={candidateQuery.setCategoryRange}
-            onOverallChange={candidateQuery.setOverallRange}
-            state={candidateQuery.state}
-          />
-
-
-
-
-          {(hasActiveFilters) && (
-            <button
-              type="button"
-              onClick={() => {
-                candidateQuery.clearAll();
-                setNewFilter(null);
-              }}
-              className="cursor-pointer text-xs font-medium text-[#737373] hover:text-[#0F0F0F] underline underline-offset-2 ml-1"
-
-            >
-              Clear All
-            </button>
-          )}
-
         </div>
+        <button
+          type="submit"
+          disabled={searchIsLoading}
+          className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0F0F0F] px-4 text-sm font-medium text-white hover:bg-[#303030] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {searchIsLoading && <Loader2 size={14} className="animate-spin" />}
+          Search
+        </button>
+      </form>
 
-        {/* Filter Chips */}
-        <div className="flex flex-wrap items-center gap-1.5">
-
-
-          {filtersToRender.map((key) => (
-            <FilterButton
-              key={key}
-              label={getFilterLabel(key)}
-              value={(state[key] ?? "") as string}
-              onChange={(value) =>
-                candidateQuery.setFilter(key, value)
-              }
-              initiallyOpen={key === newFilter}
-              onRemove={() => {
-                candidateQuery.setFilter(key, undefined);
-
-                if (key === newFilter) {
-                  setNewFilter(null);
-                }
-              }}
-            />
-          ))}
-
-        </div>
-
-
-
+      <div className="flex flex-wrap items-center gap-1.5">
+        <ExperienceRangeSelector setExperienceRange={candidateQuery.setExperience} initialRange={state.sExp} />
+        <MultiSelectPopover label="Stage" options={stageOptions} value={state.screenStage} onChange={(value) => candidateQuery.setStage(value as string[])} emptyHint="No stages configured" />
+        <MultiSelectPopover label="Match" options={matchOptions} value={state.screenMatch as MatchTierId[]} onChange={(value) => candidateQuery.setMatch(value as MatchTierId[])} />
+        <FilterDialog categories={[]} onCategoryChange={() => undefined} onOverallChange={candidateQuery.setOverallRange} state={state} />
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={() => { candidateQuery.clearAll(); setDraftQuery(""); }}
+            className="ml-1 cursor-pointer text-xs font-medium text-[#737373] underline underline-offset-2 hover:text-[#0F0F0F]"
+          >
+            Clear All
+          </button>
+        )}
       </div>
 
-
-    </>
+      {interpretation && (interpretation.lexical_queries.length > 0 || interpretationFilters.length > 0 || interpretation.fallback_used) && (
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Search interpretation">
+          {interpretation.fallback_used && <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">Fallback search</span>}
+          {interpretation.lexical_queries.map((query) => <span key={`lexical-${query}`} className="rounded-full bg-[#F5F3EE] px-2.5 py-1 text-xs text-[#404040]">Term: {query}</span>)}
+          {interpretationFilters.map(([key, value], index) => <span key={`${key}-${index}`} className="rounded-full bg-[#FBF1E4] px-2.5 py-1 text-xs text-[#6B4E2E]">{key}: {chipValue(value)}</span>)}
+        </div>
+      )}
+    </div>
   );
 }

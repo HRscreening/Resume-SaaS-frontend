@@ -1,8 +1,7 @@
 // Custom Hook for managing candidate query state in a screening context. It handles URL synchronization, debounced search input, and backend request preparation.
 
 
-import { useCallback, useMemo } from "react";
-import { tiersToRange } from "@/modules/screening/components/Screening/filters/matchTiers";
+import { useCallback } from "react";
 import { useScreeningDetailsNavigation } from "@/modules/screening/hooks/shared/useScreeningDetailNavigation"
 import type { ScreeningSearchParams, ScreeningDetailsSearchParams, RangeFilter, ScreeningSortRule, MatchTierId } from "@/modules/screening/types/searchSchema";
 import { screeningSearchSchema, uiSearchSchema, applicationSearchSchema } from "@/modules/screening/types/searchSchema";
@@ -103,10 +102,12 @@ function cleanScreeningSearch(params: ScreeningSearchParams) {
 }
 
 function clearScreeningSearch(prev: any) {
+    const currentScreeningState = screeningSearchSchema.parse(prev);
     return {
         ...uiSearchSchema.parse(prev),
         ...applicationSearchSchema.parse(prev),
         ...screeningSearchSchema.parse({}),
+        screenType: currentScreeningState.screenType,
     };
 }
 
@@ -121,45 +122,7 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
 
 
 
-    // Backend request includes match-tier-derived overall_score range. The
-    // URL keeps `match` as a separate tier id list so chips and dropdowns
-    // can render it; the request collapses it into a numeric range.
-    const requestState = useMemo(() => {
-        if (screenSearchParams.screenMatch?.length === 0) {
-            return screenSearchParams;
-        }
-
-        const tierRange =
-            screenSearchParams.screenMatch &&
-            tiersToRange(screenSearchParams.screenMatch);
-
-        if (!tierRange) {
-            return screenSearchParams;
-        }
-
-        const current = screenSearchParams.screenOverallScore;
-
-        const combined: RangeFilter = {
-            min: Math.max(
-                current?.min ?? -Infinity,
-                tierRange.min ?? -Infinity
-            ),
-            max: Math.min(
-                current?.max ?? Infinity,
-                tierRange.max ?? Infinity
-            ),
-        };
-
-        return {
-            ...screenSearchParams,
-            screenOverallScore: {
-                min: combined.min === -Infinity ? undefined : combined.min,
-                max: combined.max === Infinity ? undefined : combined.max,
-            },
-        };
-    }, [screenSearchParams]);
-
-    const query = useScreeningResultsQuery(screeningId, requestState, limit, true);
+    const query = useScreeningResultsQuery(screeningId, screenSearchParams, limit, true);
 
 
 
@@ -182,6 +145,17 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
             pushState({
                 ...screenSearchParams,
                 screenType: type,
+            });
+        },
+        [screenSearchParams]
+    );
+
+    const setQuery = useCallback(
+        (query: string) => {
+            const trimmed = query.trim();
+            pushState({
+                ...screenSearchParams,
+                screenQuery: trimmed || undefined,
             });
         },
         [screenSearchParams]
@@ -257,6 +231,7 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
 
     return {
         state: screenSearchParams,
+        setQuery,
         setStage,
         setScreenType,
         setMatch,

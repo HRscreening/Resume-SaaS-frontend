@@ -5,6 +5,7 @@ import { ScreeningResultsQueryKeys, ScreeningQueryKeys } from "@/modules/shared/
 import { getScreeningById } from "@/modules/screening/apis/screenings.api"
 import type { ScreeningsSearchParams, ScreeningSearchParams as ScoredResumeSearchFilterSchema } from "@/modules/screening/types/searchSchema";
 import type { ScreeningResultsPage } from "@/modules/screening/types/screening.type";
+import { ApiError } from "@/lib/api";
 
 
 
@@ -50,6 +51,13 @@ export function useScreeningResultsQuery(
       lastPage.has_more ? lastPage.next_cursor : undefined,
 
     enabled,
+    staleTime: 10 * 60 * 1000,
+    retry: (failureCount, error) => {
+      if (error instanceof ApiError && [400, 401, 403, 422].includes(error.status)) {
+        return false;
+      }
+      return failureCount < 1;
+    },
   });
 }
 
