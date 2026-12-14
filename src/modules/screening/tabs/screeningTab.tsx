@@ -12,7 +12,7 @@ import { CandidatesTable } from "@/modules/screening/components/Screening/Candid
 import { toast } from "sonner";
 import { useGetBatchesQuery } from "@/modules/screening/hooks/shared/batch.hook";
 import ResumeScoringProgress from "@/modules/screening/components/Screening/resumeScoringProgress";
-import { ApplicationQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
+import { ApplicationQueryKeys, ScreeningResultsQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
 import { SelectedCandidatesProvider, useSelectedCandidates } from "@/modules/screening/hooks/screening/custom/useSelectedCandidates";
 import type { RubricCategory } from "@/types";
 import { DEFAULT_STAGES } from "@/lib/stages";
@@ -26,6 +26,7 @@ import AnalysisSheetSkeleton from "@/modules/screening/components/Screening/Anal
 import CandidateMultiSelectToolBar from "@/modules/screening/components/Screening/CandidateMultiSelectToolBar";
 import { useAccount } from "@/hooks/useAccount";
 import { useGuide } from "@/guides";
+import { ApiError } from "@/lib/api";
 
 
 const tableOptions = ["All", "Active", "Archived", "Deleted"];
@@ -54,6 +55,7 @@ function ScreeningDetailContent({
     const { id } = useParams({ strict: false }) as { id: string };
     const { canWrite } = useAccount();
     const guide = useGuide();
+    const queryClient = useQueryClient();
 
     const { search} = useScreeningDetailsNavigation();
     const { data: active_batches, isLoading: isLoadingBatches } = useGetBatchesQuery(id);
@@ -76,7 +78,7 @@ function ScreeningDetailContent({
 
 
     const { query: ScreeningResultsQuery, setScreenType } = candidateQuery;
-    const { data, isLoading, isFetching, fetchNextPage, isFetchingNextPage, hasNextPage } = ScreeningResultsQuery;
+    const { data, error: resultsError, isLoading, isFetching, fetchNextPage, isFetchingNextPage, hasNextPage, refetch } = ScreeningResultsQuery;
 
 
 
@@ -84,6 +86,35 @@ function ScreeningDetailContent({
     const candidates = data?.pages.flatMap((page) => page.items) ?? []
     const interviewRound = data?.pages[0]?.interview_round ?? { id: null, state: "none" as const };
     const analysisOpen = search.tab === "Screening" && search.screenId != undefined;
+    const requestSignature = useMemo(() => JSON.stringify({
+        query: candidateQuery.state.screenQuery,
+        type: candidateQuery.state.screenType,
+        stages: candidateQuery.state.screenStage,
+        match: candidateQuery.state.screenMatch,
+        overall: candidateQuery.state.screenOverallScore,
+        experience: candidateQuery.state.sExp,
+    }), [candidateQuery.state]);
+    const previousRequestSignature = useRef(requestSignature);
+    const recoveringCursor = useRef(false);
+
+    useEffect(() => {
+        if (previousRequestSignature.current === requestSignature) return;
+        previousRequestSignature.current = requestSignature;
+        clearSelection();
+    }, [clearSelection, requestSignature]);
+
+    useEffect(() => {
+        if (!(resultsError instanceof ApiError) || resultsError.status !== 400 || !data?.pages.length) {
+            if (!resultsError) recoveringCursor.current = false;
+            return;
+        }
+        if (recoveringCursor.current) return;
+        recoveringCursor.current = true;
+        void queryClient.resetQueries({
+            queryKey: ScreeningResultsQueryKeys.getScreenings(id, candidateQuery.state),
+            exact: true,
+        });
+    }, [candidateQuery.state, data?.pages.length, id, queryClient, resultsError]);
 
     useEffect(() => {
         if (
@@ -178,7 +209,7 @@ function ScreeningDetailContent({
 
     const tableControls = (
         <div className="my-3 flex items-center justify-between gap-2">
-            <ScreeningToolbar screeningId={id} categories={rubricCategories} candidateQuery={candidateQuery} stages={stagesMap} />
+            <ScreeningToolbar screeningId={id} candidateQuery={candidateQuery} stages={stagesMap} />
             <CustomMenuButton selectedOption={search.screenType} options={options} handleOptionClick={(option: TableOptions) => {
                 setScreenType(option as ScreeningDetailsSearchParams["screenType"]);
                 clearSelection();
@@ -194,6 +225,13 @@ function ScreeningDetailContent({
         return (
             <div>
                 {tableControls}
+
+                {resultsError && !(resultsError instanceof ApiError && resultsError.status === 400 && data?.pages.length) && (
+                    <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                        <span>{resultsError instanceof Error ? resultsError.message : "Unable to load screening results."}</span>
+                        <button type="button" onClick={() => void refetch()} className="shrink-0 font-medium underline underline-offset-2">Retry</button>
+                    </div>
+                )}
                 <div className="p-4 sm:p-6 md:p-8 text-center">
                     <p className="text-sm text-[#737373]">
                         No candidates have been scored yet. Upload resumes to start scoring.
@@ -238,6 +276,13 @@ function ScreeningDetailContent({
                 </div>
 
                 {tableControls}
+
+                {resultsError && !(resultsError instanceof ApiError && resultsError.status === 400 && data?.pages.length) && (
+                    <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                        <span>{resultsError instanceof Error ? resultsError.message : "Unable to load screening results."}</span>
+                        <button type="button" onClick={() => void refetch()} className="shrink-0 font-medium underline underline-offset-2">Retry</button>
+                    </div>
+                )}
 
 
                 <div className="overflow-x-auto">

@@ -174,6 +174,26 @@ export function buildScreeningFiltersBody(
   };
 }
 
+/** Translate Screening URL state into the strict /results-new contract. */
+export function buildAdvancedSearchFiltersBody(
+  params: ScoredResumeSearchFilterSchema
+) {
+  const query = params.screenQuery?.trim();
+  return {
+    query: query || undefined,
+    type: params.screenType,
+    stages: params.screenStage?.length ? params.screenStage : undefined,
+    match: params.screenMatch?.length ? params.screenMatch : undefined,
+    overall_score: params.screenOverallScore
+      ? {
+          min: params.screenOverallScore.min,
+          max: params.screenOverallScore.max,
+        }
+      : undefined,
+    experience: experienceFilter(params.sExp),
+  };
+}
+
 
 
 /**

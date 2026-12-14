@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildApplicationFiltersBody, buildScreeningFiltersBody } from "./queryEncoding";
+import { buildAdvancedSearchFiltersBody, buildApplicationFiltersBody, buildScreeningFiltersBody } from "./queryEncoding";
 import { DEFAULT_MIN, DEFAULT_MAX } from "@/modules/screening/types/searchSchema";
 
 /**
@@ -110,5 +110,51 @@ describe("activity time request bodies", () => {
 
       expect(body.activity_time).toEqual({ activity_type, time_min: null, time_max: null });
     }
+  });
+});
+
+describe("advanced screening search request bodies", () => {
+  it("sends only fields supported by results-new", () => {
+    const body = buildAdvancedSearchFiltersBody({
+      screenQuery: "  senior Python engineer  ",
+      screenType: "Archived",
+      screenStage: ["Round 1"],
+      screenMatch: ["strong", "potential"],
+      screenOverallScore: { min: 70 },
+      sExp: { min: 5, max: DEFAULT_MAX },
+      sSkills: "Python",
+      sCurrentCompany: "Acme",
+      screenCategoryScores: { Communication: { min: 8 } },
+      screenSort: [{ field: "candidate_name", direction: "asc" }],
+    } as never);
+
+    expect(body).toEqual({
+      query: "senior Python engineer",
+      type: "Archived",
+      stages: ["Round 1"],
+      match: ["strong", "potential"],
+      overall_score: { min: 70, max: undefined },
+      experience: { min: 5, max: DEFAULT_MAX },
+    });
+    expect(body).not.toHaveProperty("skills");
+    expect(body).not.toHaveProperty("category_scores");
+    expect(body).not.toHaveProperty("sort");
+  });
+
+  it("omits a blank query and the default experience range", () => {
+    const body = buildAdvancedSearchFiltersBody({
+      screenQuery: "   ",
+      screenType: "Active",
+      sExp: { min: DEFAULT_MIN, max: DEFAULT_MAX },
+    } as never);
+
+    expect(body).toEqual({
+      query: undefined,
+      type: "Active",
+      stages: undefined,
+      match: undefined,
+      overall_score: undefined,
+      experience: undefined,
+    });
   });
 });

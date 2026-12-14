@@ -268,6 +268,40 @@ export interface ScreeningResultsPage extends PaginatedResults<RankedCandidate> 
   interview_round: InterviewRoundSummary;
 }
 
+export interface AdvancedSearchRequest {
+  query?: string | null;
+  name?: string | null;
+  type: "Active" | "Archived";
+  stages?: string[] | null;
+  match?: Array<"strong" | "potential" | "risky" | "poor"> | null;
+  overall_score?: { min?: number | null; max?: number | null } | null;
+  experience?: { min?: number | null; max?: number | null } | null;
+  activity_time?: {
+    activity_type: "parsed" | "scored" | "voice" | "interview";
+    time_min?: string | null;
+    time_max?: string | null;
+  } | null;
+}
+
+export interface SearchInterpretation {
+  original_query: string | null;
+  lexical_queries: string[];
+  semantic_query: string | null;
+  source_priorities: {
+    resume: "high" | "medium" | "low";
+    score: "high" | "medium" | "low";
+    voice: "high" | "medium" | "low";
+    interview: "high" | "medium" | "low";
+  };
+  inferred_filters: Record<string, unknown>;
+  applied_filters: Record<string, unknown>;
+  fallback_used: boolean;
+}
+
+export interface AdvancedSearchResultsPage extends ScreeningResultsPage {
+  interpretation: SearchInterpretation;
+}
+
 
 
 

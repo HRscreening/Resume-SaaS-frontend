@@ -10,6 +10,7 @@ describe("assertWritable", () => {
   });
   it("lets the declared read POSTs through", () => {
     expect(() => assertWritable("/api/v1/screenings/x/results?limit=10", "POST")).not.toThrow();
+    expect(() => assertWritable("/api/v1/screenings/x/results-new?limit=10", "POST")).not.toThrow();
     expect(() => assertWritable("/api/v1/screenings/x/get-applications", "POST")).not.toThrow();
     expect(() => assertWritable("/api/v1/screenings/x/file-url", "POST")).not.toThrow();
   });

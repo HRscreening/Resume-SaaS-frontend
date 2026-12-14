@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -29,6 +29,13 @@ export default function ExperienceRangeSelector({
         initialRange?.min ?? min,
         initialRange?.max ?? max,
     ]);
+
+    useEffect(() => {
+        setRange([
+            initialRange?.min ?? min,
+            initialRange?.max ?? max,
+        ]);
+    }, [initialRange?.min, initialRange?.max, min, max]);
 
     const isActive = range[0] !== min || range[1] !== max;
 
