@@ -15,7 +15,7 @@ import { usedRatio } from "@/components/usage/QuotaMeter";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PLAN_LABEL } from "@/lib/planLabels";
-import { User, Activity, BriefcaseBusiness, PanelLeft, UserSearch } from "lucide-react";
+import { Activity, BriefcaseBusiness, PanelLeft, UserSearch, UsersRound } from "lucide-react";
 
 import { ChevronRight, GearIcon, HelpIcon, LogoutIcon, StarIcon, UserIcon, HomeIcon, ListIcon, PlusIcon } from "@/components/layout/sidebarIcons"
 
@@ -35,7 +35,9 @@ const navItems: NavItem[] = [
   ...(TALENT_SEARCH_ENABLED
     ? [{ href: "/talent-search", label: "Find candidates", icon: <UserSearch size={18} />, exact: true }]
     : []),
-  // { href: "/candidates", label: "Candidates", icon: <User size={14} />, exact: true },
+  ...(import.meta.env.DEV
+    ? [{ href: "/candidates", label: "Candidates", icon: <UsersRound size={18} />, exact: true }]
+    : []),
 ];
 
 function getInitials(name: string | null | undefined, email: string | null | undefined): string {

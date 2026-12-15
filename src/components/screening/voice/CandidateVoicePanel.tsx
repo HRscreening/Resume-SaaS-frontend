@@ -33,6 +33,7 @@ interface CandidateVoicePanelProps {
   resumeId: string;
   candidateName?: string | null;
   currentStage?: string | null;
+  readOnly?: boolean;
 }
 
 // Call display buckets still moving through the pipeline → keep polling.
@@ -100,8 +101,9 @@ const PhoneIcon = ({ size = 13 }: { size?: number }) => (
  * score once the interview is done. All state comes from the same three queries
  * the /voice/calls page uses (shared cache keys → no duplicate fetches).
  */
-export function CandidateVoicePanel({ screeningId, resumeId, candidateName,currentStage }: CandidateVoicePanelProps) {
-  const { canWrite } = useAccount();
+export function CandidateVoicePanel({ screeningId, resumeId, candidateName, currentStage, readOnly = false }: CandidateVoicePanelProps) {
+  const { canWrite: accountCanWrite } = useAccount();
+  const canWrite = accountCanWrite && !readOnly;
   const analytics = useAnalytics();
   const trackedVoiceCalls = useRef(new Set<string>());
   const queryClient = useQueryClient();
@@ -291,13 +293,15 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
             ? candidateQueryError.message
             : "Could not load this candidate's phone interview."}
         </p>
-        <button
-          type="button"
-          onClick={() => void refetchCandidate()}
-          className="h-8 rounded-lg border border-red-200 bg-white px-3 text-xs font-medium text-red-700 hover:bg-red-50"
-        >
-          Try again
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => void refetchCandidate()}
+            className="h-8 rounded-lg border border-red-200 bg-white px-3 text-xs font-medium text-red-700 hover:bg-red-50"
+          >
+            Try again
+          </button>
+        )}
       </div>
     );
   }
@@ -317,16 +321,18 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
         </div>
         <div className="bg-[#F5F3EE] rounded-xl p-4">
           <p className="text-xs text-[#404040] leading-relaxed">
-            Set up the voice round for this screening to run an AI phone interview with this candidate.
+            {readOnly
+              ? "Voice screening is not configured for this screening."
+              : "Set up the voice round for this screening to run an AI phone interview with this candidate."}
           </p>
         </div>
-        <Link
+        {!readOnly && <Link
           to="/screenings/$id/voice"
           params={{ id: screeningId }}
           className="inline-flex h-8 px-3 items-center border border-[#0F0F0F] bg-[#0F0F0F] text-white text-xs font-medium rounded-lg hover:bg-[#262626]"
         >
           Set up voice round
-        </Link>
+        </Link>}
       </div>
     );
   }
@@ -491,7 +497,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
 
         {/* Re-call is secondary when a scorecard exists, so keep it collapsed
             until the recruiter explicitly wants to place another call. */}
-        {!scheduled && !active && (
+        {!readOnly && !scheduled && !active && (
           <Accordion
             type="single"
             collapsible
@@ -583,7 +589,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
 
         {/* Moving an existing booking: the picker replaces the summary row, so
             the recruiter is never looking at the old time while editing it. */}
-        {scheduled && scheduling && movingCallId && (
+        {canWrite && scheduled && scheduling && movingCallId && (
           <div className="bg-[#F5F3EE] rounded-xl px-4 py-3">{scheduler()}</div>
         )}
 
@@ -672,14 +678,16 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
         )}
       </div>
       <div className="bg-[#F5F3EE] rounded-xl p-4">
-        <p className="text-xs text-[#404040] leading-relaxed">Run an AI phone interview with this candidate.</p>
+        <p className="text-xs text-[#404040] leading-relaxed">
+          {readOnly ? "No voice interview has been started for this candidate." : "Run an AI phone interview with this candidate."}
+        </p>
       </div>
       {!canPlaceCall && (
         <div className="space-y-1.5">
           <p className="text-xs text-amber-700">
             {candidate?.reason ?? "This candidate cannot be called right now."}
           </p>
-          {candidate?.reason_code === "outside_calling_window" && (
+          {!readOnly && candidate?.reason_code === "outside_calling_window" && (
             <Link
               to="/screenings/$id/voice"
               params={{ id: screeningId }}
@@ -690,8 +698,8 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName,curre
           )}
         </div>
       )}
-      {(candidate?.eligible || canSupplyMissingPhone) && (
-        scheduling
+      {(candidate?.eligible || canSupplyMissingPhone) && !readOnly && (
+        scheduling && canWrite
           ? scheduler()
           : <div className="space-y-2">
               {phoneEditor}

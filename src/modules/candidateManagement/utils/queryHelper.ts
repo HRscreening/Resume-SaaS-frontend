@@ -1,5 +1,5 @@
-import type {MatchTierId,RangeFilter} from "@/types";
-import type {CandidateRepositoryQueryParams,SortField,SortRule} from "@/types/candidate.type";
+import type {MatchTierId} from "@/types";
+import type {CandidateRepositoryQueryParams,SortField,SortRule} from "@/modules/candidateManagement/types/candidate.type";
 
 // URL <-> CandidateQueryState. We keep the shape flat & string-y so the
 // router's untyped useSearch can round-trip it without a schema. Unknown
@@ -7,13 +7,11 @@ import type {CandidateRepositoryQueryParams,SortField,SortRule} from "@/types/ca
 // break old URLs.
 //
 // Encoding:
-//   page, page_size               number
+//   page                          loaded-page depth for URL restoration
+//   page_size                     number
 //   search                        string
 //   stage                         CSV
 //   match                         CSV of MatchTierId
-//   overall_min, overall_max      number
-//   cat_min__<name>, cat_max__<name>  number   (`__` separator so category
-//                                              names with colons survive)
 //   sort                          CSV of `field:direction`
 
 const VALID_TIERS: ReadonlySet<MatchTierId> = new Set(["strong", "potential", "risky", "poor"]);
@@ -27,12 +25,10 @@ export const DEFAULT_SORT: SortRule[] = [{ field: "avg_score", direction: "desc"
 
 export const DEFAULT_QUERY_STATE: CandidateRepositoryQueryParams = {
   page: 1,
-  page_size: 10,
+  page_size: 30,
   search: "",
   stage: [],
   match: [],
-  best_score: undefined,
-  avg_score: undefined,
   sort: DEFAULT_SORT,
 };
 
@@ -76,20 +72,6 @@ function isValidSortField(field: string): boolean {
 }
 
 export function decodeQueryState(search: Record<string, unknown>): CandidateRepositoryQueryParams {
-  const bestMin = parseNum(search.best_min);
-  const bestMax = parseNum(search.best_max);
-  const best_score: RangeFilter | undefined =
-    bestMin === undefined && bestMax === undefined
-      ? undefined
-      : { min: bestMin, max: bestMax };
-
-  const avgMin = parseNum(search.avg_min);
-  const avgMax = parseNum(search.avg_max);
-  const avg_score: RangeFilter | undefined =
-    avgMin === undefined && avgMax === undefined
-      ? undefined
-      : { min: avgMin, max: avgMax };
-
   const match = parseCsv(search.match).filter((m): m is MatchTierId =>
     VALID_TIERS.has(m as MatchTierId),
   );
@@ -100,8 +82,6 @@ export function decodeQueryState(search: Record<string, unknown>): CandidateRepo
     search: typeof search.search === "string" ? search.search : "",
     stage: parseCsv(search.stage),
     match,
-    avg_score,
-    best_score,
     sort: search.sort === undefined ? DEFAULT_SORT : parseSort(search.sort),
   };
 }
@@ -116,10 +96,6 @@ export function encodeQueryState(state: CandidateRepositoryQueryParams): Record<
   if (state.search) out.search = state.search;
   if (state.stage.length > 0) out.stage = state.stage.join(",");
   if (state.match.length > 0) out.match = state.match.join(",");
-  if (state.best_score?.min !== undefined) out.best_score_min = state.best_score.min;
-  if (state.best_score?.max !== undefined) out.best_score_max = state.best_score.max;
-  if (state.avg_score?.min !== undefined) out.avg_score_min = state.avg_score.min;
-  if (state.avg_score?.max !== undefined) out.avg_score_max = state.avg_score.max;
 
   // Omit the sort param when it matches the default so the URL stays clean
   // on first load. Decode re-applies DEFAULT_SORT when the key is absent.
@@ -129,19 +105,17 @@ export function encodeQueryState(state: CandidateRepositoryQueryParams): Record<
   return out;
 }
 
-// Backend query-string params. Same shape as URL encoding, but always
-// includes page/page_size and uses the exact key names from the backend
-// contract doc. Returns a URLSearchParams the API client can append.
-export function toRequestParams(state: CandidateRepositoryQueryParams): URLSearchParams {
+// Backend query-string params use cursor pagination. Page depth remains in
+// the URL for drawer restoration but is never sent to the API.
+export function toRequestParams(
+  state: CandidateRepositoryQueryParams,
+  cursor: string | null = null,
+): URLSearchParams {
   const qs = new URLSearchParams();
-  qs.set("page", String(state.page));
+  if (cursor) qs.set("cursor", cursor);
   qs.set("page_size", String(state.page_size));
   if (state.search) qs.set("search", state.search);
   if (state.stage.length > 0) qs.set("stage", state.stage.join(","));
-  if (state.best_score?.min !== undefined) qs.set("best_score_min", String(state.best_score.min));
-  if (state.best_score?.max !== undefined) qs.set("best_score_max", String(state.best_score.max));
-  if (state.avg_score?.min !== undefined) qs.set("avg_score_min", String(state.avg_score.min));
-  if (state.avg_score?.max !== undefined) qs.set("avg_score_max", String(state.avg_score.max));
   if (state.sort.length > 0) {
     qs.set("sort", state.sort.map((s) => `${s.field}:${s.direction}`).join(","));
   }
@@ -155,8 +129,6 @@ export function hasActiveFilters(state: CandidateRepositoryQueryParams): boolean
     !!state.search ||
     state.stage.length > 0 ||
     state.match.length > 0 ||
-    !!state.best_score?.min ||
-    !!state.avg_score?.max ||
     (state.sort.length > 0 && !isDefaultSort(state.sort))
   );
 }

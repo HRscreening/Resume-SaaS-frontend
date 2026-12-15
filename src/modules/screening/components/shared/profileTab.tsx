@@ -30,10 +30,11 @@ import { toast } from "sonner";
 /* ─── main component ─── */
 
 
-const InfoTab = ({ candidate }: { candidate: Application }) => {
+const InfoTab = ({ candidate, screeningId }: { candidate: Application; screeningId?: string }) => {
 
   const [showAllSkills, setShowAllSkills] = useState(false);
-  const { id: screening_id } = useParams({ strict: false }) as { id: string };
+  const { id } = useParams({ strict: false }) as { id?: string };
+  const screening_id = screeningId ?? id ?? "";
   const [isGeneratingResumeUrl, setIsGeneratingResumeUrl] = useState(false);
 
   const initials =

@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getCandidatesFromRepository} from "@/lib/apis/CandidateRepository";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { getCandidatesFromRepository} from "@/modules/candidateManagement/apis/CandidateRepository";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   DEFAULT_QUERY_STATE,
   decodeQueryState,
   encodeQueryState,
-} from "@/controllers/candidateRepository/queryHelper";
-import { tiersToRange } from "@/modules/screening/components/Screening/filters/matchTiers";
-import type {CandidateRepositoryQueryParams,SortRule} from "@/types/candidate.type";
-import type {MatchTierId,RangeFilter} from "@/types";
+} from "@/modules/candidateManagement/utils/queryHelper";
+import type {CandidateRepositoryQueryParams,SortRule} from "@/modules/candidateManagement/types/candidate.type";
+import type {MatchTierId} from "@/types";
 
 const SEARCH_DEBOUNCE_MS = 350;
 
@@ -22,10 +21,9 @@ interface UseCandidateRepositoryQueryOptions {
 }
 
 export function useCandidateRepositoryQuery( options: UseCandidateRepositoryQueryOptions = {}) {
-  const { pageSize = 10} = options;
+  const { pageSize = 30 } = options;
 
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const rawSearch = useSearch({ strict: false }) as Record<string, unknown>;
 
   // URL is the source of truth for filters/sort/page. Decode lazily — the
@@ -58,51 +56,35 @@ export function useCandidateRepositoryQuery( options: UseCandidateRepositoryQuer
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch]);
 
-  // Backend request includes match-tier-derived overall_score range. The
-  // URL keeps `match` as a separate tier id list so chips and dropdowns
-  // can render it; the request collapses it into a numeric range.
-  const requestState = useMemo<CandidateRepositoryQueryParams>(() => {
-    if (state.match.length === 0) return state;
-    const tierRange = tiersToRange(state.match);
-    if (!tierRange) return state;
-    // Combine with any explicit overall_score range. Intersection: take the
-    // tighter bound from each side.
-    const cur1 = state.best_score;
-    const combined1: RangeFilter = {
-      min: Math.max(cur1?.min ?? -Infinity, tierRange.min ?? -Infinity),
-      max: Math.min(cur1?.max ?? Infinity, tierRange.max ?? Infinity),
-    };
-    const cur2 = state.best_score;
-    const combined2: RangeFilter = {
-      min: Math.max(cur2?.min ?? -Infinity, tierRange.min ?? -Infinity),
-      max: Math.min(cur2?.max ?? Infinity, tierRange.max ?? Infinity),
-    };
-    return {
-      ...state,
-      best_score: {
-        min: combined1.min === -Infinity ? undefined : combined1.min,
-        max: combined1.max === Infinity ? undefined : combined1.max,
-      },
-      avg_score: {
-        min: combined2.min === -Infinity ? undefined : combined2.min,
-        max: combined2.max === Infinity ? undefined : combined2.max,
-      },
-    };
-  }, [state]);
+  const requestState = state;
 
-  const query = useQuery({
-    queryKey: ["CandidateRepository", requestState],
-    queryFn: () => getCandidatesFromRepository(requestState),
-    placeholderData: (prev) => prev,
+  const query = useInfiniteQuery({
+    queryKey: ["CandidateRepository", { ...requestState, page: 1 }],
+    queryFn: ({ pageParam }) =>
+      getCandidatesFromRepository(requestState, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) =>
+      lastPage.has_more === true && lastPage.next_cursor !== null && lastPage.next_cursor.length > 0
+        ? lastPage.next_cursor
+        : undefined,
   });
+  const nextPageRequestInFlight = useRef(false);
+  const fetchNextPageGuarded = useCallback(async () => {
+    if (!query.hasNextPage || nextPageRequestInFlight.current) return null;
+    nextPageRequestInFlight.current = true;
+    try {
+      return await query.fetchNextPage({ cancelRefetch: false });
+    } finally {
+      nextPageRequestInFlight.current = false;
+    }
+  }, [query.fetchNextPage, query.hasNextPage]);
 
   function pushState(next: CandidateRepositoryQueryParams) {
-    console.log("Feature Disabled")
-    // navigate({
-    //   to: "/candidates",
-    //   search: encodeQueryState(next) as never,
-    //   replace: true,
-    // });
+    navigate({
+      to: "/candidates",
+      search: encodeQueryState(next) as never,
+      replace: true,
+    });
   }
 
   // Setters — each one resets to page 1 when filter criteria change so the
@@ -110,34 +92,22 @@ export function useCandidateRepositoryQuery( options: UseCandidateRepositoryQuer
   const setSearch = useCallback((s: string) => setSearchInput(s), []);
   const setStage = useCallback((stage: string[]) => pushState({ ...urlState, stage, page: 1 }), [urlState]);
   const setMatch = useCallback((match: MatchTierId[]) => pushState({ ...urlState, match, page: 1 }), [urlState]);
-  const setBestScoreRange = useCallback(
-    (range: RangeFilter | undefined) => pushState({ ...urlState, best_score: range, page: 1 }),
-    [urlState],
-  );
-  const setAvgScoreRange = useCallback(
-    (range: RangeFilter | undefined) => pushState({ ...urlState, avg_score: range, page: 1 }),
-    [urlState],
-  );
-
   const setSort = useCallback((sort: SortRule[]) => pushState({ ...urlState, sort, page: 1 }), [urlState]);
-  const setPage = useCallback((page: number) => pushState({ ...urlState, page }), [urlState]);
+  const setPage = useCallback((page: number) => {
+    const nextSearch = encodeQueryState({ ...urlState, page });
+    if (typeof rawSearch.candidateId === "string") {
+      nextSearch.candidateId = rawSearch.candidateId;
+    }
+    navigate({
+      to: "/candidates",
+      search: nextSearch as never,
+      replace: true,
+    });
+  }, [navigate, rawSearch.candidateId, urlState]);
   const clearAll = useCallback(() => {
     setSearchInput("");
     pushState({ ...DEFAULT_QUERY_STATE, page_size: pageSize });
   }, [pageSize]);
-
-  // Hover-prefetch hook for pagination buttons — mirrors the existing
-  // prefetch pattern in ScreeningDetail.
-  const prefetchPage = useCallback(
-    (page: number) => {
-      const target = { ...requestState, page };
-      queryClient.prefetchQuery({
-        queryKey: ["CandidateRepository",target],
-        queryFn: () => getCandidatesFromRepository(target),
-      });
-    },
-    [queryClient, requestState],
-  );
 
   return {
     state,
@@ -145,12 +115,10 @@ export function useCandidateRepositoryQuery( options: UseCandidateRepositoryQuer
     setSearch,
     setStage,
     setMatch,
-    setBestScoreRange,
-    setAvgScoreRange,
     setSort,
     setPage,
     clearAll,
-    prefetchPage,
+    fetchNextPage: fetchNextPageGuarded,
     // Surface the underlying query for parent components that need
     // loading/data signals alongside the URL-state setters.
     query,

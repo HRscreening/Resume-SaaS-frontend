@@ -13,8 +13,17 @@ export type CandidateOverview = {
     best_score: number | null;
 
     applied_roles: string[];
+    resumes?: CandidateRepositoryResume[];
 };
 
+export type CandidateRepositoryResume = {
+    resume_id: string;
+    resume_url: string | null;
+    screening: {
+        id: string;
+        title: string;
+    };
+};
 
 
 
@@ -32,7 +41,7 @@ export type CandidateDetails = {
 }
 
 
-import type { MatchTierId, RangeFilter} from "@/types/index";
+import type { MatchTierId } from "@/types/index";
 
 export type SortField = "best_score" | "avg_score" | "candidate_name" | "stage" | "total_resumes" | `cat:${string}`;
 
@@ -41,14 +50,11 @@ export interface SortRule {
   direction: "asc" | "desc";
 }
 
-
 export type CandidateRepositoryQueryParams = {
     page: number;
     page_size: number;
     search: string;
     stage: string[];
     match: MatchTierId[];
-    best_score?: RangeFilter;
-    avg_score?:RangeFilter;
     sort: SortRule[];
 }

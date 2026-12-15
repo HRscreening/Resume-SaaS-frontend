@@ -51,7 +51,7 @@ import NotFound from "@/routes/NotFound";
 
 // Candidates
 // import Candidates from "@/routes/Candidates";
-import Candidates from "@/routes/NewCandidatePage";
+import Candidates from "@/modules/candidateManagement/routes/NewCandidatePage";
 
 
 
@@ -245,11 +245,11 @@ const screeningsRoute = createRoute({
   },
 });
 
-// const candidatesRoute = createRoute({
-//   getParentRoute: () => appLayoutRoute,
-//   path: "/candidates",
-//   component: Candidates,
-// });
+const candidatesRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: "/candidates",
+  component: Candidates,
+});
 
 const newScreeningRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
@@ -499,7 +499,7 @@ const routeTree = rootRoute.addChildren([
           talentCandidatesRoute,
         ]
       : []),
-    // candidatesRoute,
+    ...(import.meta.env.DEV ? [candidatesRoute] : []),
     newScreeningRoute,
     screeningDetailRoute,
     editRubricRoute,

@@ -15,6 +15,7 @@ interface InterviewScorecardPanelProps {
   screeningId: string;
   resumeId: string;
   candidateEmail?: string | null;
+  readOnly?: boolean;
 }
 
 /**
@@ -30,8 +31,9 @@ interface InterviewScorecardPanelProps {
  * The full result is fetched only for this candidate. The table gets its
  * lightweight score/status projection from the paginated /results response.
  */
-export function InterviewScorecardPanel({ screeningId, resumeId, candidateEmail }: InterviewScorecardPanelProps) {
-  const { canWrite } = useAccount();
+export function InterviewScorecardPanel({ screeningId, resumeId, candidateEmail, readOnly = false }: InterviewScorecardPanelProps) {
+  const { canWrite: accountCanWrite } = useAccount();
+  const canWrite = accountCanWrite && !readOnly;
   const [emailDraft, setEmailDraft] = useState<string | null>(null);
   const [editingEmail, setEditingEmail] = useState(false);
   const { data, isLoading, error } = useInterviewCandidateResult(screeningId, resumeId);
@@ -54,6 +56,13 @@ export function InterviewScorecardPanel({ screeningId, resumeId, candidateEmail 
     );
   }
   if (!data) return null;
+  if (readOnly && !scorecard) {
+    return (
+      <div className="py-10 text-center text-sm text-[#737373]">
+        No interview scorecard is available for this resume.
+      </div>
+    );
+  }
   if (!scorecard) {
     const candidate = data.candidate;
     const view = interviewCellState({
