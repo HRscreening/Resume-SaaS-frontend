@@ -26,7 +26,7 @@ export function useCandidateRepositoryQuery( options: UseCandidateRepositoryQuer
   const navigate = useNavigate();
   const rawSearch = useSearch({ strict: false }) as Record<string, unknown>;
 
-  // URL is the source of truth for filters/sort/page. Decode lazily — the
+  // URL is the source of truth for filters and sort. Decode lazily — the
   // decoded value is referentially stable across renders that don't change
   // the URL, so downstream memoisation keeps working.
   const urlState = useMemo<CandidateRepositoryQueryParams>(() => {
@@ -45,21 +45,21 @@ export function useCandidateRepositoryQuery( options: UseCandidateRepositoryQuer
   // the debounced value, via the effect below.
   const state = useMemo<CandidateRepositoryQueryParams>(() => {
     if (debouncedSearch === urlState.search) return urlState;
-    return { ...urlState, search: debouncedSearch, page: 1 };
+    return { ...urlState, search: debouncedSearch };
   }, [urlState, debouncedSearch]);
 
   // Push debounced search to URL whenever it diverges. Other setters write
   // synchronously through pushState() below.
   useEffect(() => {
     if (debouncedSearch === urlState.search) return;
-    pushState({ ...urlState, search: debouncedSearch, page: 1 });
+    pushState({ ...urlState, search: debouncedSearch });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch]);
 
   const requestState = state;
 
   const query = useInfiniteQuery({
-    queryKey: ["CandidateRepository", { ...requestState, page: 1 }],
+    queryKey: ["CandidateRepository", requestState],
     queryFn: ({ pageParam }) =>
       getCandidatesFromRepository(requestState, pageParam),
     initialPageParam: null as string | null,
@@ -87,23 +87,12 @@ export function useCandidateRepositoryQuery( options: UseCandidateRepositoryQuer
     });
   }
 
-  // Setters — each one resets to page 1 when filter criteria change so the
-  // user isn't left on page 5 of a result set that only has 2 pages.
+  // Filter changes produce a new query key, so infinite-query pagination
+  // restarts with a fresh first page.
   const setSearch = useCallback((s: string) => setSearchInput(s), []);
-  const setStage = useCallback((stage: string[]) => pushState({ ...urlState, stage, page: 1 }), [urlState]);
-  const setMatch = useCallback((match: MatchTierId[]) => pushState({ ...urlState, match, page: 1 }), [urlState]);
-  const setSort = useCallback((sort: SortRule[]) => pushState({ ...urlState, sort, page: 1 }), [urlState]);
-  const setPage = useCallback((page: number) => {
-    const nextSearch = encodeQueryState({ ...urlState, page });
-    if (typeof rawSearch.candidateId === "string") {
-      nextSearch.candidateId = rawSearch.candidateId;
-    }
-    navigate({
-      to: "/candidates",
-      search: nextSearch as never,
-      replace: true,
-    });
-  }, [navigate, rawSearch.candidateId, urlState]);
+  const setStage = useCallback((stage: string[]) => pushState({ ...urlState, stage }), [urlState]);
+  const setMatch = useCallback((match: MatchTierId[]) => pushState({ ...urlState, match }), [urlState]);
+  const setSort = useCallback((sort: SortRule[]) => pushState({ ...urlState, sort }), [urlState]);
   const clearAll = useCallback(() => {
     setSearchInput("");
     pushState({ ...DEFAULT_QUERY_STATE, page_size: pageSize });
@@ -116,7 +105,6 @@ export function useCandidateRepositoryQuery( options: UseCandidateRepositoryQuer
     setStage,
     setMatch,
     setSort,
-    setPage,
     clearAll,
     fetchNextPage: fetchNextPageGuarded,
     // Surface the underlying query for parent components that need

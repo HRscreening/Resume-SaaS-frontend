@@ -35,9 +35,7 @@ const navItems: NavItem[] = [
   ...(TALENT_SEARCH_ENABLED
     ? [{ href: "/talent-search", label: "Find candidates", icon: <UserSearch size={18} />, exact: true }]
     : []),
-  ...(import.meta.env.DEV
-    ? [{ href: "/candidates", label: "Candidates", icon: <UsersRound size={18} />, exact: true }]
-    : []),
+  { href: "/candidates", label: "Candidates", icon: <UsersRound size={18} />, exact: true },
 ];
 
 function getInitials(name: string | null | undefined, email: string | null | undefined): string {

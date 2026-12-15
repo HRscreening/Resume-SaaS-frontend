@@ -7,7 +7,6 @@ import type {CandidateRepositoryQueryParams,SortField,SortRule} from "@/modules/
 // break old URLs.
 //
 // Encoding:
-//   page                          loaded-page depth for URL restoration
 //   page_size                     number
 //   search                        string
 //   stage                         CSV
@@ -24,7 +23,6 @@ const VALID_SIMPLE_FIELDS: ReadonlySet<string> = new Set(["best_score", "avg_sco
 export const DEFAULT_SORT: SortRule[] = [{ field: "avg_score", direction: "desc" }];
 
 export const DEFAULT_QUERY_STATE: CandidateRepositoryQueryParams = {
-  page: 1,
   page_size: 30,
   search: "",
   stage: [],
@@ -77,7 +75,6 @@ export function decodeQueryState(search: Record<string, unknown>): CandidateRepo
   );
 
   return {
-    page: parseNum(search.page) ?? DEFAULT_QUERY_STATE.page,
     page_size: parseNum(search.page_size) ?? DEFAULT_QUERY_STATE.page_size,
     search: typeof search.search === "string" ? search.search : "",
     stage: parseCsv(search.stage),
@@ -91,7 +88,6 @@ export function decodeQueryState(search: Record<string, unknown>): CandidateRepo
 // stays clean (`/screenings/abc` instead of `/screenings/abc?search=&...`).
 export function encodeQueryState(state: CandidateRepositoryQueryParams): Record<string, string | number> {
   const out: Record<string, string | number> = {};
-  if (state.page !== DEFAULT_QUERY_STATE.page) out.page = state.page;
   if (state.page_size !== DEFAULT_QUERY_STATE.page_size) out.page_size = state.page_size;
   if (state.search) out.search = state.search;
   if (state.stage.length > 0) out.stage = state.stage.join(",");
@@ -105,8 +101,7 @@ export function encodeQueryState(state: CandidateRepositoryQueryParams): Record<
   return out;
 }
 
-// Backend query-string params use cursor pagination. Page depth remains in
-// the URL for drawer restoration but is never sent to the API.
+// Backend query-string params use cursor pagination.
 export function toRequestParams(
   state: CandidateRepositoryQueryParams,
   cursor: string | null = null,
@@ -122,7 +117,7 @@ export function toRequestParams(
   return qs;
 }
 
-// True when nothing beyond page/page_size is active. Used to decide
+// True when no filters or non-default sort are active. Used to decide
 // whether to render the "Clear all" affordance and active-chip strip.
 export function hasActiveFilters(state: CandidateRepositoryQueryParams): boolean {
   return (

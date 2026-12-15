@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCandidateRepositoryQuery } from '@/modules/candidateManagement/hooks/useCandidateRepository'
 import type { CandidateOverview } from '@/modules/candidateManagement/types/candidate.type';
@@ -18,7 +18,6 @@ const NewCandidatePage = () => {
         setMatch,
         setStage,
         setSort,
-        setPage,
         clearAll,
         fetchNextPage,
         state,
@@ -40,16 +39,7 @@ const NewCandidatePage = () => {
     const totalCandidates = data?.pages[0]?.total_candidates
     const selectedCandidateId = typeof rawSearch.candidateId === "string" ? rawSearch.candidateId : null;
     const selectedCandidate = candidates.find((candidate) => candidate.id === selectedCandidateId) ?? null;
-    const restoringPages = !isFetchNextPageError &&
-        (data?.pages.length ?? 0) < state.page &&
-        hasNextPage === true;
-
     const sortRule = state.sort?.[0] as SortRule | undefined
-
-    useEffect(() => {
-        if (!restoringPages || isFetchingNextPage || isFetchNextPageError) return;
-        void fetchNextPage();
-    }, [fetchNextPage, isFetchNextPageError, isFetchingNextPage, restoringPages]);
 
     if (isError && !data) {
         return <div role="alert">{error instanceof Error ? error.message : "Error loading candidates."}</div>;
@@ -70,12 +60,9 @@ const NewCandidatePage = () => {
         });
     };
 
-    const loadMore = useCallback(async () => {
-        const result = await fetchNextPage();
-        if (result && !result.isFetchNextPageError) {
-            setPage(Math.max(state.page, result.data?.pages.length ?? state.page));
-        }
-    }, [fetchNextPage, setPage, state.page]);
+    const loadMore = useCallback(() => {
+        void fetchNextPage();
+    }, [fetchNextPage]);
 
     const handleSort = (field: SortField) => {
         setSort([{ field, direction: state.sort?.[0]?.direction === "asc" ? "desc" : "asc" }]);
@@ -87,7 +74,7 @@ const NewCandidatePage = () => {
             <CandidatesTable candidates={candidates ?? []} isLoading={isLoading} handleRowClick={handleRowClick}
                 handleSort={handleSort} sortRule={sortRule}
                 hasMore={hasNextPage}
-                loadingMore={isFetchingNextPage || restoringPages}
+                loadingMore={isFetchingNextPage}
                 loadMoreFailed={isFetchNextPageError}
                 onLoadMore={loadMore}
                 compact={!!selectedCandidate}

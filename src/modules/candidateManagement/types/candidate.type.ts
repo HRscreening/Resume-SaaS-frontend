@@ -51,7 +51,6 @@ export interface SortRule {
 }
 
 export type CandidateRepositoryQueryParams = {
-    page: number;
     page_size: number;
     search: string;
     stage: string[];

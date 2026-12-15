@@ -499,7 +499,7 @@ const routeTree = rootRoute.addChildren([
           talentCandidatesRoute,
         ]
       : []),
-    ...(import.meta.env.DEV ? [candidatesRoute] : []),
+    candidatesRoute,
     newScreeningRoute,
     screeningDetailRoute,
     editRubricRoute,

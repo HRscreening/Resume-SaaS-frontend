@@ -12,7 +12,6 @@ describe("getCandidatesFromRepository", () => {
   beforeEach(() => requestMock.mockReset());
 
   const params = {
-    page: 1,
     page_size: 30,
     search: "",
     stage: [],
