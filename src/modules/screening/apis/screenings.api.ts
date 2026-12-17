@@ -42,7 +42,7 @@ export async function getScoredResumes(
 
   const body = buildAdvancedSearchFiltersBody(params);
 
-  return request<AdvancedSearchResultsPage>(`/api/v1/screenings/${screeningId}/results-new?${qs.toString()}`,
+  return request<AdvancedSearchResultsPage>(`/api/v1/screenings/${screeningId}/results?${qs.toString()}`,
     {
       method: "POST",
       body: JSON.stringify(body),
