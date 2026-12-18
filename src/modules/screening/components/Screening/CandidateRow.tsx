@@ -190,16 +190,18 @@ export function CandidateRow({
                             <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: tier.dot }} />
                             <span className="truncate">{tier.label}</span>
                         </span>
-                        <span
-                            aria-label={`Must-have criteria ${candidate.must_have_passed ? "passed" : "failed"}`}
-                            title={`Must-have criteria ${candidate.must_have_passed ? "passed" : "failed"}`}
-                            className={`inline-flex items-center gap-1 text-[10px] font-semibold ${candidate.must_have_passed ? "text-green-700" : "text-red-700"}`}
-                        >
-                            {candidate.must_have_passed
-                                ? <CheckCircle2 size={12} aria-hidden="true" />
-                                : <XCircle size={12} aria-hidden="true" />}
-                            Must Have {candidate.must_have_passed ? "Passed" : "Failed"}
-                        </span>
+                        {typeof candidate.must_have_passed === "boolean" && (
+                            <span
+                                aria-label={`Must-have criteria ${candidate.must_have_passed ? "passed" : "failed"}`}
+                                title={`Must-have criteria ${candidate.must_have_passed ? "passed" : "failed"}`}
+                                className={`inline-flex items-center gap-1 text-[10px] font-semibold ${candidate.must_have_passed ? "text-green-700" : "text-red-700"}`}
+                            >
+                                {candidate.must_have_passed
+                                    ? <CheckCircle2 size={12} aria-hidden="true" />
+                                    : <XCircle size={12} aria-hidden="true" />}
+                                Must Have {candidate.must_have_passed ? "Passed" : "Failed"}
+                            </span>
+                        )}
                     </div>
                 </td>
                 {!compact && (

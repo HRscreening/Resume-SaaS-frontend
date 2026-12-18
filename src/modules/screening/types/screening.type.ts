@@ -183,7 +183,7 @@ export interface RankedCandidate {
   candidate_current_company: string | null;
   experience_years: number | null;
   overall_score: number;
-  must_have_passed: boolean;
+  must_have_passed?: boolean | null;
   category_scores: CategoryScore[];
   overall_summary: string;
   stage?: HiringStage;
