@@ -76,7 +76,7 @@ export function useRubricEditor(
     updateCategory(categoryIndex, (current) =>
       current.subcategories.length >= MAX_SUBCATEGORIES ? current : {
         ...current,
-        subcategories: [...current.subcategories, { name: "", weight: 3, description: "" }],
+        subcategories: [...current.subcategories, { name: "", weight: 3, description: "", is_must_have: false }],
       },
     );
     onEdit?.("add");

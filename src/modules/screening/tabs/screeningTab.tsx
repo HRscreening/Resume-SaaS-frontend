@@ -21,7 +21,7 @@ import { useScreeningDetailsNavigation } from "@/modules/screening/hooks/shared/
 import { ScreeningToolbar } from "@/modules/screening/components/Screening/filters/ScreeningToolbar";
 import { CustomMenuButton } from "@/modules/screening/components/shared/MenuButton"
 import { type ScreeningDetailsSearchParams } from "@/modules/screening/types/searchSchema"
-import { CircleCheck, Archive } from "lucide-react";
+import { CircleCheck, Archive, RefreshCw } from "lucide-react";
 import AnalysisSheetSkeleton from "@/modules/screening/components/Screening/AnalysisSheetSkeleton";
 import CandidateMultiSelectToolBar from "@/modules/screening/components/Screening/CandidateMultiSelectToolBar";
 import { useAccount } from "@/hooks/useAccount";
@@ -91,6 +91,7 @@ function ScreeningDetailContent({
         type: candidateQuery.state.screenType,
         stages: candidateQuery.state.screenStage,
         match: candidateQuery.state.screenMatch,
+        mustHavePassed: candidateQuery.state.screenMustHavePassed,
         overall: candidateQuery.state.screenOverallScore,
         experience: candidateQuery.state.sExp,
     }), [candidateQuery.state]);
@@ -210,10 +211,22 @@ function ScreeningDetailContent({
     const tableControls = (
         <div className="my-3 flex items-center justify-between gap-2">
             <ScreeningToolbar screeningId={id} candidateQuery={candidateQuery} stages={stagesMap} />
-            <CustomMenuButton selectedOption={search.screenType} options={options} handleOptionClick={(option: TableOptions) => {
-                setScreenType(option as ScreeningDetailsSearchParams["screenType"]);
-                clearSelection();
-            }} align="end" />
+            <div className="shrink-0 flex h-9 items-center rounded-lg border border-[#D4D4D4]">
+                <CustomMenuButton selectedOption={search.screenType} options={options} triggerClassName="h-full rounded-r-none border-0 hover:bg-[#E8E5DF]" handleOptionClick={(option: TableOptions) => {
+                    setScreenType(option as ScreeningDetailsSearchParams["screenType"]);
+                    clearSelection();
+                }} align="end" />
+                <button
+                    type="button"
+                    aria-label="Refresh screening results"
+                    title="Refresh screening results"
+                    disabled={isFetching}
+                    onClick={() => void refetch()}
+                    className="h-full w-9 shrink-0 inline-flex items-center justify-center rounded-r-[7px] border-l border-[#D4D4D4] text-[#737373] hover:bg-[#E8E5DF] hover:text-[#0F0F0F] cursor-pointer disabled:cursor-default disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#737373]"
+                >
+                    <RefreshCw size={15} className={isFetching ? "animate-spin" : undefined} />
+                </button>
+            </div>
         </div>
     );
 

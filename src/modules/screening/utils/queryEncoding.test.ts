@@ -1,6 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { buildAdvancedSearchFiltersBody, buildApplicationFiltersBody, buildScreeningFiltersBody } from "./queryEncoding";
-import { DEFAULT_MIN, DEFAULT_MAX } from "@/modules/screening/types/searchSchema";
+import { DEFAULT_MIN, DEFAULT_MAX, screeningSearchSchema } from "@/modules/screening/types/searchSchema";
+
+describe("must-have screening filter", () => {
+  it.each([true, false, undefined])("preserves the filter value %s in the request", (passed) => {
+    const params = screeningSearchSchema.parse({ screenMustHavePassed: passed });
+    const body = JSON.parse(JSON.stringify(buildScreeningFiltersBody(params)));
+    expect(body.must_have_passed).toBe(passed);
+  });
+});
 
 /**
  * The experience range always has a value, because the schema defaults it so

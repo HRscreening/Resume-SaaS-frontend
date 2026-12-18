@@ -175,6 +175,10 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
 
     const setStage = useCallback((stage: string[]) => pushState({ ...screenSearchParams, screenStage: stage }), [screenSearchParams]);
     const setMatch = useCallback((match: MatchTierId[]) => pushState({ ...screenSearchParams, screenMatch: match }), [screenSearchParams]);
+    const setMustHavePassed = useCallback(
+        (passed: boolean | undefined) => pushState({ ...screenSearchParams, screenMustHavePassed: passed }),
+        [screenSearchParams],
+    );
     
     
     const setOverallRange = useCallback(
@@ -235,6 +239,7 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
         setStage,
         setScreenType,
         setMatch,
+        setMustHavePassed,
         setExperience,
         setOverallRange,
         setCategoryRange,

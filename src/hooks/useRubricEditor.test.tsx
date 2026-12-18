@@ -14,7 +14,7 @@ const fixture = (): Rubric => ({
     name: "Technical skills",
     subcategories: [{
       name: "Node.js", description: "Experience building APIs.", weight: 3,
-      is_non_negotiable: true, is_external_context: true,
+      is_must_have: true, is_non_negotiable: true, is_external_context: true,
     }],
   }],
 });
@@ -59,12 +59,19 @@ describe("useRubricEditor", () => {
         expect(saved.categories[0]).toEqual(input.categories[0]);
         expect(saved.categories[1].subcategories[0]).toMatchObject({
           description: "Evaluate backend experience.",
+          is_must_have: true,
           is_non_negotiable: true, is_external_context: true,
         });
+        editor.getCategoryProps(1).onSubcategoryChange(0, { is_must_have: false });
         expect(input.categories[1].subcategories[0].description).toBe("Experience building APIs.");
       },
+      (editor) => {
+        expect(editor.validateForSave()?.categories[1].subcategories[0].is_must_have).toBe(false);
+      },
     ]);
-    expect(onEdit).toHaveBeenCalledExactlyOnceWith("subcategory");
+    expect(onEdit).toHaveBeenCalledTimes(2);
+    expect(onEdit).toHaveBeenNthCalledWith(1, "subcategory");
+    expect(onEdit).toHaveBeenNthCalledWith(2, "subcategory");
   });
 
   it("keeps validation, dirty state, and undo/redo in sync after adding a parameter", () => {

@@ -40,7 +40,10 @@ export async function getScoredResumes(
 ): Promise<AdvancedSearchResultsPage> {
   const qs = buildScreeningQuery(cursor, limit);
 
-  const body = buildAdvancedSearchFiltersBody(params);
+  const body = {
+    ...buildAdvancedSearchFiltersBody(params),
+    must_have_passed: params.screenMustHavePassed,
+  };
 
   return request<AdvancedSearchResultsPage>(`/api/v1/screenings/${screeningId}/results?${qs.toString()}`,
     {

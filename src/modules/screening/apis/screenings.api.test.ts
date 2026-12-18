@@ -15,7 +15,7 @@ import { getScoredResumes } from "./screenings.api";
 describe("getScoredResumes", () => {
   beforeEach(() => requestMock.mockReset());
 
-  it("posts the advanced-search body to results-new", async () => {
+  it.each([true, false, undefined])("posts the screening body to results with must-have filter %s", async (passed) => {
     requestMock.mockResolvedValue({ items: [], next_cursor: null, has_more: false });
 
     await getScoredResumes("screening-1", {
@@ -23,13 +23,14 @@ describe("getScoredResumes", () => {
       screenType: "Active",
       screenStage: ["Round 1"],
       screenMatch: ["strong"],
+      screenMustHavePassed: passed,
       screenOverallScore: { min: 70 },
       sExp: { min: 5, max: 50 },
       screenSort: [{ field: "overall_score", direction: "desc" }],
     }, "cursor-2", 30);
 
     expect(requestMock).toHaveBeenCalledWith(
-      "/api/v1/screenings/screening-1/results-new?limit=30&cursor=cursor-2",
+      "/api/v1/screenings/screening-1/results?limit=30&cursor=cursor-2",
       {
         method: "POST",
         body: JSON.stringify({
@@ -39,6 +40,7 @@ describe("getScoredResumes", () => {
           match: ["strong"],
           overall_score: { min: 70 },
           experience: { min: 5, max: 50 },
+          must_have_passed: passed,
         }),
       },
     );

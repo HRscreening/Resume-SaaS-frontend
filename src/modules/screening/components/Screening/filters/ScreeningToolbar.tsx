@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, Search } from "lucide-react";
+import { ChevronDown, Loader2, Search } from "lucide-react";
 import type { MatchTierId, StagesMap } from "@/types";
 import type { CandidateQuery } from "@/modules/screening/hooks/screening/custom/useCandidateQuery";
 import ExperienceRangeSelector from "@/modules/screening/components/shared/filters/ExperienceRangeSelector";
@@ -9,6 +9,7 @@ import { TIER_OPTIONS } from "./matchTiers";
 import { sortedStages } from "@/lib/stages";
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
 import { Input } from "@/components/ui/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 interface ScreeningToolbarProps {
   screeningId: string;
@@ -39,12 +40,13 @@ export function ScreeningToolbar({ screeningId, candidateQuery, stages }: Screen
   const hasMatch = (state.screenMatch?.length ?? 0) > 0;
   const hasScore = state.screenOverallScore !== undefined;
   const hasExperience = (state.sExp?.min ?? 0) > 0 || (state.sExp?.max ?? 50) < 50;
-  const hasActiveFilters = Boolean(state.screenQuery) || hasStage || hasMatch || hasScore || hasExperience;
+  const hasActiveMustHaveFilter = state.screenMustHavePassed !== undefined;
+  const hasActiveFilters = Boolean(state.screenQuery) || hasStage || hasMatch || hasScore || hasExperience || hasActiveMustHaveFilter;
 
   useEffect(() => {
-    const filterCount = (state.screenQuery ? 1 : 0) + Number(hasStage) + Number(hasMatch) + Number(hasScore) + Number(hasExperience);
+    const filterCount = (state.screenQuery ? 1 : 0) + Number(hasStage) + Number(hasMatch) + Number(hasScore) + Number(hasExperience) + Number(hasActiveMustHaveFilter);
     if (filterCount > 0) analytics.track(AnalyticsEvent.FILTERS_APPLIED, { screeningId, filterCount });
-  }, [analytics, hasExperience, hasMatch, hasScore, hasStage, screeningId, state.screenQuery]);
+  }, [analytics, hasActiveMustHaveFilter, hasExperience, hasMatch, hasScore, hasStage, screeningId, state.screenQuery]);
 
   const interpretation = candidateQuery.query.data?.pages[0]?.interpretation;
   const interpretationFilters = interpretation
@@ -91,6 +93,26 @@ export function ScreeningToolbar({ screeningId, candidateQuery, stages }: Screen
         <MultiSelectPopover label="Stage" options={stageOptions} value={state.screenStage} onChange={(value) => candidateQuery.setStage(value as string[])} emptyHint="No stages configured" />
         <MultiSelectPopover label="Match" options={matchOptions} value={state.screenMatch as MatchTierId[]} onChange={(value) => candidateQuery.setMatch(value as MatchTierId[])} />
         <FilterDialog categories={[]} onCategoryChange={() => undefined} onOverallChange={candidateQuery.setOverallRange} state={state} />
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className={`h-9 px-3 rounded-lg cursor-pointer text-sm font-medium flex items-center gap-2 whitespace-nowrap outline-none ${hasActiveMustHaveFilter
+              ? "text-[#8A6D46] bg-[#FBF1E4] border border-[#F0D9B5]"
+              : "text-[#404040]"}`}
+          >
+            Must Have{hasActiveMustHaveFilter ? (state.screenMustHavePassed ? ": Passed" : ": Failed") : ""}
+            <ChevronDown size={14} className={hasActiveMustHaveFilter ? "text-[#8A6D46]" : "text-[#A3A3A3]"} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" sideOffset={6} className="w-44 p-1.5 rounded-lg border border-[#E5E5E5] bg-white shadow-lg">
+            <DropdownMenuRadioGroup
+              value={hasActiveMustHaveFilter ? String(state.screenMustHavePassed) : "all"}
+              onValueChange={(value) => candidateQuery.setMustHavePassed(value === "all" ? undefined : value === "true")}
+            >
+              <DropdownMenuRadioItem value="all" className="cursor-pointer">All</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="true" className="cursor-pointer">Passed</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="false" className="cursor-pointer">Failed</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         {hasActiveFilters && (
           <button
             type="button"

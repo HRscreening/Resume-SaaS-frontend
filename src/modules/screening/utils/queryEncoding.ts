@@ -106,6 +106,8 @@ export function buildScreeningFiltersBody(
 ) {
   return {
     // Screening filters
+    must_have_passed: params.screenMustHavePassed,
+
     stages:
       params.screenStage?.length
         ? params.screenStage
