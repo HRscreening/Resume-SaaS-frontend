@@ -148,10 +148,10 @@ export default function NewScreening() {
         ...result,
         categories: result.categories.map((cat) => ({
           ...cat,
-          // Non-negotiables first, then by weight descending
+          // Must-have criteria first, then by weight descending
           subcategories: [...cat.subcategories].sort((a, b) => {
-            if (a.is_non_negotiable && !b.is_non_negotiable) return -1;
-            if (!a.is_non_negotiable && b.is_non_negotiable) return 1;
+            if (a.is_must_have && !b.is_must_have) return -1;
+            if (!a.is_must_have && b.is_must_have) return 1;
             return b.weight - a.weight;
           }),
         })),

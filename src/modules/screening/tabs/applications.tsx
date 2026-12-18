@@ -12,7 +12,7 @@ import ResumeScoringProgress from "@/modules/screening/components/Screening/resu
 import { useGetBatchesQuery } from "@/modules/screening/hooks/shared/batch.hook";
 import { ApplicationsToolbar } from "@/modules/screening/components/Application/filters/ApplicationToolbar";
 import { APPLICATION_FILTER_KEYS, DEFAULT_MIN, DEFAULT_MAX, type ScreeningDetailsSearchParams } from "@/modules/screening/types/searchSchema";
-import { Archive, CircleCheck } from 'lucide-react'
+import { Archive, CircleCheck, RefreshCw } from 'lucide-react'
 import { useScreeningDetailsNavigation } from "@/modules/screening/hooks/shared/useScreeningDetailNavigation";
 import { useApplicationQuery } from "@/modules/screening/hooks/application/custom/useApplicationQuery"
 import InfoSheetSkeleton from "@/modules/screening/components/Application/InfoSheetSkeleton";
@@ -50,7 +50,7 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
 
     const ApplicationQuery = useApplicationQuery(screening_id, { limit: PAGE_SIZE });
     const { query: ApplicationResultsQuery, setType, state } = ApplicationQuery;
-    const { data, isLoading, isFetching, fetchNextPage, isFetchingNextPage, hasNextPage } = ApplicationResultsQuery;
+    const { data, isLoading, isFetching, fetchNextPage, isFetchingNextPage, hasNextPage, refetch } = ApplicationResultsQuery;
 
     const { data: active_batches } = useGetBatchesQuery(screening_id);
 
@@ -139,7 +139,7 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
                 {showAddResumesButton && (
                     <button
                         type="button"
-                        className="my-2 px-3 py-1 rounded-lg bg-[#0F0F0F] text-white text-sm font-medium cursor-pointer"
+                        className="h-9 px-3 rounded-lg bg-[#0F0F0F] text-white text-sm font-medium cursor-pointer"
                         disabled={!canWrite || search.appType !== "Active"}
                         onClick={() => {
                             setShowUploadMore((visible) => {
@@ -155,10 +155,22 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
                         {showUploadMore ? "Cancel" : "Add Resumes"}
                     </button>
                 )}
-                <CustomMenuButton selectedOption={search.appType} options={options} handleOptionClick={(option: TableOptions) => {
-                    setType(option as ScreeningDetailsSearchParams["appType"]);
-                    clearSelection();
-                }} />
+                <div className="flex h-9 items-center rounded-lg border border-[#D4D4D4]">
+                    <CustomMenuButton selectedOption={search.appType} options={options} triggerClassName="h-full rounded-r-none border-0 hover:bg-[#E8E5DF]" handleOptionClick={(option: TableOptions) => {
+                        setType(option as ScreeningDetailsSearchParams["appType"]);
+                        clearSelection();
+                    }} />
+                    <button
+                        type="button"
+                        aria-label="Refresh applications"
+                        title="Refresh applications"
+                        disabled={isFetching}
+                        onClick={() => void refetch()}
+                        className="h-full w-9 shrink-0 inline-flex items-center justify-center rounded-r-[7px] border-l border-[#D4D4D4] text-[#737373] hover:bg-[#E8E5DF] hover:text-[#0F0F0F] cursor-pointer disabled:cursor-default disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#737373]"
+                    >
+                        <RefreshCw size={15} className={isFetching ? "animate-spin" : undefined} />
+                    </button>
+                </div>
             </div>
         </div>
     );

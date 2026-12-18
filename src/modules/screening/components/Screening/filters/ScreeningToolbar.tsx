@@ -14,6 +14,14 @@ import { sortedStages } from "@/lib/stages";
 import { FilterDialog } from "@/modules/screening/components/Screening/filters/FilterDialog";
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
 import { TimeRangeFilter } from "@/modules/screening/components/shared/filters/TimeRangeFilter";
+import { ChevronDown } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface ScreeningToolbarProps {
   screeningId: string;
@@ -66,13 +74,15 @@ export function ScreeningToolbar({
     Object.keys(state.screenCategoryScores ?? {}).length > 0;
 
   const hasActiveActivityFilter = Boolean(state.screenActivityTime);
+  const hasActiveMustHaveFilter = state.screenMustHavePassed !== undefined;
 
   const hasActiveFilters =
     activeFilters.length > 0 ||
     hasActiveStageFilter ||
     hasActiveMatchFilter ||
     hasActiveScoreFilter ||
-    hasActiveActivityFilter;
+    hasActiveActivityFilter ||
+    hasActiveMustHaveFilter;
 
 
   const filtersToRender = newFilter && !activeFilters.includes(newFilter)
@@ -85,14 +95,15 @@ export function ScreeningToolbar({
       (hasActiveStageFilter ? 1 : 0) +
       (hasActiveMatchFilter ? 1 : 0) +
       (hasActiveScoreFilter ? 1 : 0) +
-      (hasActiveActivityFilter ? 1 : 0);
+      (hasActiveActivityFilter ? 1 : 0) +
+      (hasActiveMustHaveFilter ? 1 : 0);
     if (filterCount > 0) {
       analytics.track(AnalyticsEvent.FILTERS_APPLIED, {
         screeningId,
         filterCount,
       });
     }
-  }, [activeFilters.length, analytics, hasActiveActivityFilter, hasActiveMatchFilter, hasActiveScoreFilter, hasActiveStageFilter, screeningId]);
+  }, [activeFilters.length, analytics, hasActiveActivityFilter, hasActiveMatchFilter, hasActiveScoreFilter, hasActiveStageFilter, hasActiveMustHaveFilter, screeningId]);
 
 
 
@@ -134,6 +145,27 @@ export function ScreeningToolbar({
             onOverallChange={candidateQuery.setOverallRange}
             state={candidateQuery.state}
           />
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className={`h-9 px-3 rounded-lg cursor-pointer text-sm font-medium flex items-center gap-2 whitespace-nowrap outline-none ${hasActiveMustHaveFilter
+                ? "text-[#8A6D46] bg-[#FBF1E4] border border-[#F0D9B5]"
+                : "text-[#404040]"}`}
+            >
+              Must Have{hasActiveMustHaveFilter ? (state.screenMustHavePassed ? ": Passed" : ": Failed") : ""}
+              <ChevronDown size={14} className={hasActiveMustHaveFilter ? "text-[#8A6D46]" : "text-[#A3A3A3]"} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" sideOffset={6} className="w-44 p-1.5 rounded-lg border border-[#E5E5E5] bg-white shadow-lg">
+              <DropdownMenuRadioGroup
+                value={hasActiveMustHaveFilter ? String(state.screenMustHavePassed) : "all"}
+                onValueChange={(value) => candidateQuery.setMustHavePassed(value === "all" ? undefined : value === "true")}
+              >
+                <DropdownMenuRadioItem value="all" className="cursor-pointer">All</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="true" className="cursor-pointer">Passed</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="false" className="cursor-pointer">Failed</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
 
 

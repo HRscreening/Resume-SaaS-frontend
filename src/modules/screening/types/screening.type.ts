@@ -2,6 +2,7 @@ export interface Subcategory {
   name: string;
   weight: number; // 1–5 importance (1=low, 5=critical); normalised to weights during scoring
   description: string;
+  is_must_have?: boolean;
   is_non_negotiable?: boolean;
   is_external_context?: boolean;
 }
@@ -182,6 +183,7 @@ export interface RankedCandidate {
   candidate_current_company: string | null;
   experience_years: number | null;
   overall_score: number;
+  must_have_passed: boolean;
   category_scores: CategoryScore[];
   overall_summary: string;
   stage?: HiringStage;

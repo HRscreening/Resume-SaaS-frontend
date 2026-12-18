@@ -10,7 +10,7 @@ import { MenuButton, type Option } from "@/modules/screening/components/shared/M
 import ScoreProgressBar from "@/modules/screening/components/shared/ProgressBars/ScoreProgressBar";
 import { generateCategoryProgressBarsInput } from "@/modules/screening/utils/Screeening.utils";
 import AddNote from "@/modules/screening/components/Dialogs/AddNoteDialog"
-import { PhoneOutgoing } from "lucide-react"
+import { CheckCircle2, PhoneOutgoing, XCircle } from "lucide-react"
 
 interface CandidateRowProps {
     MenuOptions: Option[];
@@ -182,13 +182,25 @@ export function CandidateRow({
                     <StageSelect value={stage} stages={stages} onChange={onStageChange} onManage={onManageStages} disabled={disableStageChange} />
                 </td>
                 <td className="px-2 py-3 align-middle">
-                    <span
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0F0F0F] whitespace-nowrap"
-                        title={tier.label}
-                    >
-                        <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: tier.dot }} />
-                        <span className="truncate">{tier.label}</span>
-                    </span>
+                    <div className="flex flex-col items-start gap-1">
+                        <span
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0F0F0F] whitespace-nowrap"
+                            title={tier.label}
+                        >
+                            <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: tier.dot }} />
+                            <span className="truncate">{tier.label}</span>
+                        </span>
+                        <span
+                            aria-label={`Must-have criteria ${candidate.must_have_passed ? "passed" : "failed"}`}
+                            title={`Must-have criteria ${candidate.must_have_passed ? "passed" : "failed"}`}
+                            className={`inline-flex items-center gap-1 text-[10px] font-semibold ${candidate.must_have_passed ? "text-green-700" : "text-red-700"}`}
+                        >
+                            {candidate.must_have_passed
+                                ? <CheckCircle2 size={12} aria-hidden="true" />
+                                : <XCircle size={12} aria-hidden="true" />}
+                            Must Have {candidate.must_have_passed ? "Passed" : "Failed"}
+                        </span>
+                    </div>
                 </td>
                 {!compact && (
                     <td className="gap-1 py-3 text-center flex justify-start align-middle" onClick={(e) => e.stopPropagation()}>

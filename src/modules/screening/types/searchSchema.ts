@@ -185,6 +185,7 @@ export const screeningSearchSchema = z.object({
   screenType: z.enum(ResumeSections).default("Active"),
   screenActivityTime: activityTimeFilterSchema.nullable().optional(),
   screenMatch: z.array(z.enum(["strong", "potential", "risky", "poor"])).optional(),
+  screenMustHavePassed: z.boolean().optional(),
   screenOverallScore: rangeFilterSchema.optional(),
   screenCategoryScores: z.record(z.string(), rangeFilterSchema).optional(),
   screenSort: z.array(ScreeningSortRuleSchema).default([{direction: "desc",field: "overall_score",}]),
