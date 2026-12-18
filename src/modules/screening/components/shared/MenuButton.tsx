@@ -5,6 +5,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { EllipsisVertical, ChevronDown } from "lucide-react"
+import { cn } from "@/lib/utils"
 
 export interface Option {
     label: string
@@ -58,20 +59,22 @@ interface extendedMenuButtonProps {
     handleOptionClick: (option: string) => void
     align?: "start" | "center" | "end"
     isActive?: boolean
+    triggerClassName?: string
 }
 export function CustomMenuButton({
     selectedOption,
     options,
     handleOptionClick,
     align = "center",
-    isActive = false
+    isActive = false,
+    triggerClassName
 }: extendedMenuButtonProps) {
     const [open, setOpen] = useState(false);
  
     return (
         <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger
-                className={`
+                className={cn(`
                     h-9 px-3
                     rounded-lg
                     cursor-pointer
@@ -84,7 +87,7 @@ export function CustomMenuButton({
                         ? "text-[#8A6D46] bg-[#FBF1E4] border border-[#F0D9B5]"
                         : "text-[#404040]"
                     }
-                `}
+                `, triggerClassName)}
             >
                 <span>{selectedOption}</span>
                 <ChevronDown

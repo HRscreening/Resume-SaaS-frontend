@@ -22,7 +22,7 @@ interface RubricCategoryTableProps {
 const EDITABLE_FIELD = "block w-full min-h-9 resize-none rounded-md border border-transparent bg-transparent py-1.5 pl-2.5 pr-8 text-sm leading-relaxed transition-colors placeholder:text-[#737373] hover:border-[#E8E5DF] hover:bg-[#FAFAF8] focus:border-[#C85A17] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#C85A17]/20 [field-sizing:content]";
 const EDIT_HINT = "pointer-events-none absolute right-2.5 top-3 text-[#A0A0A0] opacity-0 transition-opacity group-hover/field:opacity-100 group-focus-within/field:opacity-0 [@media(hover:none)]:opacity-100";
 
-const TABLE_COLUMNS = "lg:grid-cols-[minmax(11rem,0.85fr)_minmax(24rem,2fr)_minmax(10rem,auto)_2.5rem]";
+const TABLE_COLUMNS = "lg:grid-cols-[minmax(11rem,0.85fr)_minmax(24rem,2fr)_4.25rem_minmax(10rem,auto)_2.5rem]";
 
 export function RubricCategoryTable({
   category,
@@ -73,7 +73,8 @@ export function RubricCategoryTable({
           >
             <span role="columnheader">Screening Parameter</span>
             <span role="columnheader">What to evaluate</span>
-            <span role="columnheader">Importance</span>
+            <span role="columnheader" className="whitespace-nowrap text-center">Must Have</span>
+            <span role="columnheader" className="text-center">Importance</span>
             <span role="columnheader" className="sr-only">Actions</span>
           </div>
 
@@ -142,9 +143,23 @@ export function RubricCategoryTable({
                   </span>
                 </div>
 
-                <div role="cell">
-                  <span className="mb-1 block text-xs font-medium text-[#737373] lg:sr-only">Importance</span>
-                  <div className="flex w-fit flex-col items-start gap-1 lg:pt-1.5">
+                <div role="cell" className="flex min-w-0 justify-center">
+                  <label htmlFor={`${id}-must-have-${subIdx}`} className="inline-flex min-h-9 items-center gap-2 text-xs font-medium text-[#737373] lg:min-h-0">
+                    <input
+                      id={`${id}-must-have-${subIdx}`}
+                      type="checkbox"
+                      checked={subcategory.is_must_have ?? false}
+                      aria-label={`Must Have for ${subcategory.name || "subcategory"}`}
+                      onChange={(event) => onSubcategoryChange(subIdx, { is_must_have: event.target.checked })}
+                      className="h-4 w-4 cursor-pointer accent-[#C85A17]"
+                    />
+                    <span className="lg:hidden">Must Have</span>
+                  </label>
+                </div>
+
+                <div role="cell" className="flex flex-col items-center">
+                  <span className="mb-1 block text-center text-xs font-medium text-[#737373] lg:sr-only">Importance</span>
+                  <div className="flex w-fit flex-col items-center gap-1 lg:pt-1.5">
                     <div
                       role="group"
                       aria-label={`Importance for ${subcategory.name || "subcategory"}`}

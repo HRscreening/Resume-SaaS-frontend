@@ -79,11 +79,11 @@ export default function ResumeDetail({
   const { data, isLoading } = useCandidateScreeningDetail(id, resumeId);
   const { data: screening } = useScreening(id, { enabled: !!data });
 
-  const nonNegotiableSet = useMemo(() => {
+  const mustHaveSet = useMemo(() => {
     const set = new Set<string>();
     screening?.rubric?.categories?.forEach((cat) =>
       cat.subcategories?.forEach((sub) => {
-        if (sub.is_non_negotiable) set.add(sub.name);
+        if (sub.is_must_have) set.add(sub.name);
       })
     );
     return set;
@@ -346,15 +346,15 @@ export default function ResumeDetail({
                 <div className="space-y-2">
                   {[...score.breakdown]
                     .sort((a, b) => {
-                      const aNn = nonNegotiableSet.has(a.criterion) ? 1 : 0;
-                      const bNn = nonNegotiableSet.has(b.criterion) ? 1 : 0;
+                      const aNn = mustHaveSet.has(a.criterion) ? 1 : 0;
+                      const bNn = mustHaveSet.has(b.criterion) ? 1 : 0;
                       return bNn - aNn;
                     })
                     .map((cs, i) => (
                       <CriterionCard
                         key={i}
                         cs={cs}
-                        isNonNegotiable={nonNegotiableSet.has(cs.criterion)}
+                        isMustHave={mustHaveSet.has(cs.criterion)}
                       />
                     ))
                   }
@@ -476,18 +476,18 @@ export default function ResumeDetail({
 
 // ─── Criterion Card ───────────────────────────────────────────────────────────
 
-function CriterionCard({ cs, isNonNegotiable = false }: {
+function CriterionCard({ cs, isMustHave = false }: {
   cs: { criterion: string; score: number; confidence: "high" | "medium" | "low"; evidence: string[]; explanation: string };
-  isNonNegotiable?: boolean;
+  isMustHave?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const pct = cs.score * 10;
   const barColor = criterionBarColor(cs.score);
-  const failed = isNonNegotiable && cs.score < 4;
+  const failed = isMustHave && cs.score <= 5;
 
   const borderClass = failed
     ? "border-red-400 bg-red-50"
-    : isNonNegotiable
+    : isMustHave
       ? "border-amber-300 bg-amber-50/30"
       : "border-[#E8E5DF] bg-white";
 
@@ -509,7 +509,7 @@ function CriterionCard({ cs, isNonNegotiable = false }: {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-sm font-medium text-[#0F0F0F] truncate">{cs.criterion}</span>
-            {isNonNegotiable && (
+            {isMustHave && (
               <span className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded font-semibold ${failed ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"
                 }`}>
                 <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor">
