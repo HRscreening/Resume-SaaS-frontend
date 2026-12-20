@@ -2,6 +2,7 @@ export interface Subcategory {
   name: string;
   weight: number; // 1–5 importance (1=low, 5=critical); normalised to weights during scoring
   description: string;
+  is_must_have?: boolean;
   is_non_negotiable?: boolean;
   is_external_context?: boolean;
 }
@@ -170,21 +171,21 @@ export interface InterviewRoundSummary {
 }
 
 
-export interface RankedCandidate {
+import type { ApplicationIdentity } from './application.type';
+
+export interface RankedCandidate extends ApplicationIdentity {
   rank: number;
-  resume_id: string;
-  score_id: string;
-  filename: string;
+  score_id: string | null;
   candidate_name: string | null;
   candidate_email: string | null;
   candidate_phone: string | null;
   candidate_current_job: string | null;
   candidate_current_company: string | null;
   experience_years: number | null;
-  overall_score: number;
+  overall_score: number | null;
+  must_have_passed?: boolean | null;
   category_scores: CategoryScore[];
   overall_summary: string;
-  stage?: HiringStage;
   resume_url?: string | null;
   /** Lightweight round projections returned with the paginated results row. */
   voice: CandidateVoiceSummary;
@@ -267,13 +268,14 @@ export interface MarkActivityReadResponse {
 
 
 export interface PaginatedResults<T> {
+  total_count: number;
   items: T[];
   next_cursor: string | null;
   has_more: boolean;
 }
 
 export interface ScreeningResultsPage extends PaginatedResults<RankedCandidate> {
-  interview_round: InterviewRoundSummary;
+  interview_round: InterviewRoundSummary | null;
 }
 
 export interface AdvancedSearchRequest {
@@ -307,7 +309,7 @@ export interface SearchInterpretation {
 }
 
 export interface AdvancedSearchResultsPage extends ScreeningResultsPage {
-  interpretation: SearchInterpretation;
+  interpretation?: SearchInterpretation;
 }
 
 
@@ -316,11 +318,11 @@ export interface AdvancedSearchResultsPage extends ScreeningResultsPage {
 
 export type ScreeningActionStatus = {
     isProcessing: boolean;
-    action: "download" | "archive" | "unarchive" | "delete" | "rescore" | "share" | "export" |null;
+    action: "download" | "archive" | "unarchive" | "delete" | "undelete" | "rescore" | "share" | "export" |null;
 };
 
 
-export type ScoredResumeMutliSelectAction = "rescore" | "share" | "export" | "call" | "change_stage" | "archive" | "unarchive" | "delete";
+export type ScoredResumeMutliSelectAction = "rescore" | "share" | "export" | "call" | "change_stage" | "archive" | "unarchive" | "delete" | "undelete";
 
 
 import {ResumeSections} from "./searchSchema";

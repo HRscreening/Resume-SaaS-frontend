@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import ResumeTab, { resumeFileType } from "./ResumeTab";
-import { uiSearchSchema } from "../../types/searchSchema";
+import ResumeTab, { resumeFileType } from "@/modules/screening/components/shared/ResumeTab";
+import { uiSearchSchema } from "@/modules/screening/types/searchSchema";
 
 vi.mock("@/lib/services/storage", () => ({
   resumeUploadService: { generateSignedUrls: vi.fn() },

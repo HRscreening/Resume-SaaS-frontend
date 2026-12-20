@@ -1,6 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { buildAdvancedSearchFiltersBody, buildApplicationFiltersBody, buildScreeningFiltersBody } from "./queryEncoding";
-import { DEFAULT_MIN, DEFAULT_MAX } from "@/modules/screening/types/searchSchema";
+import { buildApplicationSearchBody, buildAdvancedSearchFiltersBody, buildApplicationFiltersBody, buildScreeningFiltersBody } from "@/modules/screening/utils/queryEncoding";
+import { DEFAULT_MIN, DEFAULT_MAX, screeningSearchSchema, applicationSearchSchema } from "@/modules/screening/types/searchSchema";
+
+describe("must-have screening filter", () => {
+  it.each([true, false, undefined])("preserves the filter value %s in the request", (passed) => {
+    const params = screeningSearchSchema.parse({ screenMustHavePassed: passed });
+    const body = JSON.parse(JSON.stringify(buildScreeningFiltersBody(params)));
+    expect(body.must_have_passed).toBe(passed);
+  });
+});
 
 /**
  * The experience range always has a value, because the schema defaults it so
@@ -155,6 +163,61 @@ describe("advanced screening search request bodies", () => {
       match: undefined,
       overall_score: undefined,
       experience: undefined,
+    });
+  });
+});
+
+describe("unified application search", () => {
+  it("loads the default active job table without AI or metadata filters", () => {
+    for (const params of [applicationSearchSchema.parse({}), screeningSearchSchema.parse({})]) {
+      expect(JSON.parse(JSON.stringify(buildApplicationSearchBody(params, "job-1")))).toEqual({
+        boundary: "job", screening_id: "job-1", type: "Active",
+      });
+    }
+  });
+
+  it("supports an account-wide automatic semantic search", () => {
+    expect(JSON.parse(JSON.stringify(buildApplicationSearchBody(screeningSearchSchema.parse({
+      screenQuery: " Experienced legal associates ",
+    }))))).toEqual({
+      boundary: "account", type: "Active", user_query: "Experienced legal associates",
+    });
+  });
+
+  it("combines targeted semantic search with metadata, score filters and ordering", () => {
+    const request = buildApplicationSearchBody(screeningSearchSchema.parse({
+      screenQuery: "Negotiated MSAs",
+      screenScope: "interview",
+      screenStage: ["Shortlisted"],
+      screenMatch: ["strong"],
+      screenMustHavePassed: false,
+      sExp: { min: 2 },
+      sCurrentCompany: "Acme",
+      screenCategoryScores: { "Legal drafting": { min: 8 } },
+      screenOverallScore: { min: 70, max: 100 },
+      screenActivityTime: { activity_type: "interview", time_min: "2026-12-01T12:00:00+05:30" },
+      screenSort: [{ field: "overall_score", direction: "asc" }],
+    }), "job-1");
+    expect(JSON.parse(JSON.stringify(request))).toEqual({
+      boundary: "job", screening_id: "job-1", type: "Active",
+      user_query: "Negotiated MSAs", user_defined_scope: "interview",
+      experience: { min: 2 }, current_company: "Acme",
+      activity_time: { activity_type: "interview", time_min: "2026-12-01T06:30:00.000Z" },
+      sort: [{ field: "overall_score", direction: "asc" }],
+      stages: ["Shortlisted"], match: ["strong"], must_have_passed: false,
+      overall_score: { min: 70, max: 100 }, category_scores: { "Legal drafting": { min: 8 } },
+    });
+  });
+
+  it("omits removed resume content filters and unsupported activity from parsed searches", () => {
+    const request = buildApplicationSearchBody(applicationSearchSchema.parse({
+      appQuery: "LLB graduate", appScope: "parsed", skills: "drafting",
+      appActivityTime: { activity_type: "voice", time_min: "2026-12-01T00:00:00Z" },
+      appStages: ["Applied"],
+    }), "job-1");
+    expect(JSON.parse(JSON.stringify(request))).toEqual({
+      boundary: "job", screening_id: "job-1", type: "Active",
+      user_query: "LLB graduate", user_defined_scope: "parsed", stages: ["Applied"],
     });
   });
 });

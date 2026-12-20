@@ -10,7 +10,7 @@ import { MenuButton, type Option } from "@/modules/screening/components/shared/M
 import ScoreProgressBar from "@/modules/screening/components/shared/ProgressBars/ScoreProgressBar";
 import { generateCategoryProgressBarsInput } from "@/modules/screening/utils/Screeening.utils";
 import AddNote from "@/modules/screening/components/Dialogs/AddNoteDialog"
-import { PhoneOutgoing } from "lucide-react"
+import { CheckCircle2, PhoneOutgoing, XCircle } from "lucide-react"
 
 interface CandidateRowProps {
     MenuOptions: Option[];
@@ -64,12 +64,12 @@ export function CandidateRow({
 
     function handleRowClick() {
         if (isProcessing) return;
-        setScreenId(candidate.resume_id);
+        setScreenId(candidate.application_id);
     }
 
 
 
-    const tier: { label: string; dot: string } = getTier(candidate.overall_score);
+    const tier = candidate.overall_score == null ? { label: 'Unavailable', dot: '#A3A3A3' } : getTier(candidate.overall_score);
 
     const progressBarsInput = generateCategoryProgressBarsInput(candidate.category_scores);
 
@@ -95,12 +95,12 @@ export function CandidateRow({
                         type="checkbox"
                         aria-label={`Select ${candidate.candidate_name ?? candidate.filename}`}
                         checked={selected}
-                        onChange={(e) => onToggle?.(candidate.resume_id, e)}
+                        onChange={(e) => onToggle?.(candidate.application_id, e)}
                         onClick={(e) => {
                             // Forward shift/ctrl modifiers to the toggle handler via the click event.
                             if ((e as React.MouseEvent).shiftKey || (e as React.MouseEvent).ctrlKey || (e as React.MouseEvent).metaKey) {
                                 e.preventDefault();
-                                onToggle?.(candidate.resume_id, e as React.MouseEvent);
+                                onToggle?.(candidate.application_id, e as React.MouseEvent);
                             }
                         }}
                         className={`h-3.5 w-3.5 cursor-pointer accent-[#060505]`}
@@ -125,7 +125,7 @@ export function CandidateRow({
                         </div>
                         <div className="min-w-0 flex-1">
                             <p className="min-w-0 truncate text-sm font-semibold text-[#0F0F0F]">
-                                {formatName(candidate.candidate_name ?? candidate.filename)}
+                                {formatName(candidate.candidate_name ?? candidate.filename ?? 'Unnamed candidate')}
                             </p>
                             <div className="flex gap-1">
                                 <p className="text-[11px] text-[#737373] truncate" title={candidate.candidate_current_job ?? undefined}>
@@ -154,7 +154,7 @@ export function CandidateRow({
                     data-guide="screening_candidate_score"
                     className="px-2 py-3 text-center align-middle"
                 >
-                    <ScoreProgressBar items={progressBarsInput} overall_score={candidate.overall_score} />
+                    {candidate.overall_score == null ? '—' : <ScoreProgressBar items={progressBarsInput} overall_score={candidate.overall_score} />}
                 </td>
                 {/* {!compact && ( */}
                 <td className="px-2 py-3 text-center align-middle">
@@ -171,7 +171,7 @@ export function CandidateRow({
                         screeningId={screening_id}
                         round={interviewRound}
                         canWrite={!disableStageChange}
-                        onOpen={onInterviewIconClick}
+                        onOpen={() => onInterviewIconClick(candidate.application_id)}
                     />
                 </td>
 
@@ -182,25 +182,39 @@ export function CandidateRow({
                     <StageSelect value={stage} stages={stages} onChange={onStageChange} onManage={onManageStages} disabled={disableStageChange} />
                 </td>
                 <td className="px-2 py-3 align-middle">
-                    <span
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0F0F0F] whitespace-nowrap"
-                        title={tier.label}
-                    >
-                        <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: tier.dot }} />
-                        <span className="truncate">{tier.label}</span>
-                    </span>
+                    <div className="flex flex-col items-start gap-1">
+                        <span
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0F0F0F] whitespace-nowrap"
+                            title={tier.label}
+                        >
+                            <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: tier.dot }} />
+                            <span className="truncate">{tier.label}</span>
+                        </span>
+                        {typeof candidate.must_have_passed === "boolean" && (
+                            <span
+                                aria-label={`Must-have criteria ${candidate.must_have_passed ? "passed" : "failed"}`}
+                                title={`Must-have criteria ${candidate.must_have_passed ? "passed" : "failed"}`}
+                                className={`inline-flex items-center gap-1 text-[10px] font-semibold ${candidate.must_have_passed ? "text-green-700" : "text-red-700"}`}
+                            >
+                                {candidate.must_have_passed
+                                    ? <CheckCircle2 size={12} aria-hidden="true" />
+                                    : <XCircle size={12} aria-hidden="true" />}
+                                Must Have {candidate.must_have_passed ? "Passed" : "Failed"}
+                            </span>
+                        )}
+                    </div>
                 </td>
                 {!compact && (
                     <td className="gap-1 py-3 text-center flex justify-start align-middle" onClick={(e) => e.stopPropagation()}>
-                        <AnalysisSheet resume_id={candidate.resume_id} candidate={candidate} />
-                        <AddNote resumeId={candidate.resume_id} screeningId={screening_id} onViwAllNotes={onViwAllNotes} />
+                        <AnalysisSheet resume_id={candidate.resume_id ?? ''} candidate={candidate} />
+                        <AddNote resumeId={candidate.application_id} screeningId={screening_id} onViwAllNotes={onViwAllNotes} />
                         <MenuButton key={candidate.resume_id} options={MenuOptions} data={candidate} />
 
                     </td>
                 )}
                 {compact && isOpen && (
                     <td className="hidden" onClick={(e) => e.stopPropagation()}>
-                        <AnalysisSheet resume_id={candidate.resume_id} candidate={candidate} />
+                        <AnalysisSheet resume_id={candidate.resume_id ?? ''} candidate={candidate} />
                     </td>
                 )}
             </ProcessingOverlay>
@@ -281,7 +295,7 @@ function VoiceCell({ candidate, onVoiceIconClick }: { candidate: RankedCandidate
 
     function handleVoiceIconClick(e: React.MouseEvent) {
         e.stopPropagation();
-        onVoiceIconClick(candidate.resume_id);
+        onVoiceIconClick(candidate.application_id);
     }
 
     if (!status) {

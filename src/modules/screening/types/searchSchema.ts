@@ -67,6 +67,26 @@ export type RangeFilter = z.infer<typeof rangeFilterSchema>;
 
 export const ACTIVITY_TYPES = ["parsed", "scored", "voice", "interview"] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
+export type SearchScope = ActivityType;
+
+export interface ApplicationSearchRequest {
+  boundary: 'job' | 'account';
+  screening_id?: string;
+  user_query?: string;
+  user_defined_scope?: SearchScope;
+  type?: 'ALL' | 'Active' | 'Archived' | 'Deleted';
+  stages?: string[];
+  name?: string;
+  experience?: RangeFilter;
+  current_role?: string;
+  current_company?: string;
+  match?: MatchTierId[];
+  must_have_passed?: boolean;
+  overall_score?: RangeFilter;
+  category_scores?: Record<string, RangeFilter>;
+  activity_time?: { activity_type: SearchScope; time_min?: string; time_max?: string };
+  sort?: { field: 'overall_score' | 'experience' | 'name' | 'candidate_name' | 'stage' | 'applied_at'; direction: 'asc' | 'desc' }[];
+}
 
 export const activityTimeFilterSchema = z.object({
   activity_type: z.enum(ACTIVITY_TYPES),
@@ -88,7 +108,7 @@ export type SortRule<T extends readonly [string, ...string[]]> = z.infer<ReturnT
 
 // ---------------- Common ----------------
 
-export const ResumeSections = ["Active", "Archived"] as const;
+export const ResumeSections = ["Active", "Archived", "Deleted"] as const;
 
 
 // UI Search Params only used for navigation and UI state, not sent to backend
@@ -115,26 +135,21 @@ export const APPLICATION_FILTER_KEYS = [
     "appName",
     "appCurrentRole",
     "appCurrentCompany",
-    "skills",
-    "education",
-    "workEx",
-    "project",
-    "certification",
-    "achivement",
-    "pors",
-    "lang",
 ] as const;
 
 export type ApplicationFilterKey = (typeof APPLICATION_FILTER_KEYS)[number];
 
 
 
-const ApplicationsSortableFields = ["experience", "name"] as const;
+const ApplicationsSortableFields = ["experience", "name", "stage", "applied_at"] as const;
 
 export type ApplicationsSortableFields = (typeof ApplicationsSortableFields)[number];
 
 // Application Filters (only update if backend filters are updated)
 export const applicationSearchSchema = z.object({
+  appQuery: z.string().max(500).optional(),
+  appScope: z.literal('parsed').optional(),
+  appStages: z.array(z.string()).optional(),
   appType: z.enum(ResumeSections).default("Active"),
   appActivityTime: activityTimeFilterSchema.nullable().optional(),
   
@@ -168,7 +183,7 @@ export type ApplicationsSearchParams = z.infer<typeof applicationSearchSchema>;
 
 export type MatchTierId = "strong" | "potential" | "risky" | "poor";
 
-const ScreeningSortableFields = ["overall_score","experience", "candidate_name", "stage"] as const;
+const ScreeningSortableFields = ["overall_score","experience", "candidate_name", "stage", "applied_at", "name"] as const;
 
 const ScreeningSortRuleSchema = z.object({
   field: z.union([z.enum(ScreeningSortableFields), z.string().regex(/^cat:.+$/),]),
@@ -181,14 +196,16 @@ export type ScreeningSortRule = z.infer<typeof ScreeningSortRuleSchema>;
 // Screening Filters (only update if backend filters are updated)
 export const screeningSearchSchema = z.object({
   screenQuery: z.string().max(500).optional(),
+  screenScope: z.enum(ACTIVITY_TYPES).optional(),
   
   screenStage: z.array(z.string()).optional(),
   screenType: z.enum(ResumeSections).default("Active"),
   screenActivityTime: activityTimeFilterSchema.nullable().optional(),
   screenMatch: z.array(z.enum(["strong", "potential", "risky", "poor"])).optional(),
+  screenMustHavePassed: z.boolean().optional(),
   screenOverallScore: rangeFilterSchema.optional(),
   screenCategoryScores: z.record(z.string(), rangeFilterSchema).optional(),
-  screenSort: z.array(ScreeningSortRuleSchema).default([{direction: "desc",field: "overall_score",}]),
+  screenSort: z.array(ScreeningSortRuleSchema).default([]),
 
 
   // Along with this , same filters as applicationSearchSchema are also sent to backend for screening search, so we can't merge as they need to be separate for both tabs

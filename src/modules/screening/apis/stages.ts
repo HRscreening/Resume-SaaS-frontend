@@ -5,22 +5,20 @@ export async function saveScreeningStages(
   screeningId: string,
   stages: StagesMap,
 ): Promise<string> {
-  return request<string>(`/api/v1/screenings/${screeningId}/save-stages`, {
+  return request<string>(`/api/v2/screenings/${screeningId}/save-stages`, {
     method: "POST",
     body: JSON.stringify(stages),
   });
 }
 
-// Update a single candidate's current stage. Backend contract:
-// POST /api/v1/scores/:scoreId/update-stage?new_stage=<stage>. Returns a
-// plain string body.
+// Update the application stage using the same endpoint as bulk stage updates.
 export async function updateCandidateStage(
-  scoreId: string,
+  screeningId: string,
+  applicationId: string,
   stage: HiringStage,
 ): Promise<string> {
-  const qs = new URLSearchParams({ new_stage: stage });
   return request<string>(
-    `/api/v1/scores/${scoreId}/update-stage?${qs.toString()}`,
-    { method: "POST" },
+    `/api/v1/application/${screeningId}/update-stage`,
+    { method: "POST", body: JSON.stringify({ application_ids: [applicationId], new_stage: stage }) },
   );
 }

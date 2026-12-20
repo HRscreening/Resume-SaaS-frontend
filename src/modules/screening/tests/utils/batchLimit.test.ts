@@ -12,7 +12,7 @@ import {
   resolveMaxBatchSize,
   screenBlock,
   screeningErrorMessage,
-} from "./batchLimit";
+} from "@/modules/screening/utils/batchLimit";
 
 const plan = (key: PlanSpec["key"], max_batch_size: number) =>
   ({ key, max_batch_size }) as PlanSpec;

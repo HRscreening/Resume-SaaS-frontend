@@ -35,12 +35,7 @@ function cleanScreeningSearch(params: ScreeningSearchParams) {
                 ? undefined
                 : params.screenCategoryScores,
 
-        screenSort:
-            params.screenSort.length === 1 &&
-                params.screenSort[0].field === "overall_score" &&
-                params.screenSort[0].direction === "desc"
-                ? undefined
-                : params.screenSort,
+        screenSort: params.screenSort.length ? params.screenSort : undefined,
 
 
         // Resume Filters
@@ -175,6 +170,10 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
 
     const setStage = useCallback((stage: string[]) => pushState({ ...screenSearchParams, screenStage: stage }), [screenSearchParams]);
     const setMatch = useCallback((match: MatchTierId[]) => pushState({ ...screenSearchParams, screenMatch: match }), [screenSearchParams]);
+    const setMustHavePassed = useCallback(
+        (passed: boolean | undefined) => pushState({ ...screenSearchParams, screenMustHavePassed: passed }),
+        [screenSearchParams],
+    );
     
     
     const setOverallRange = useCallback(
@@ -231,10 +230,17 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
 
     return {
         state: screenSearchParams,
+        setSearch: (query: string, scope?: ScreeningSearchParams['screenScope']) => navigate({
+            to: "/screenings/$id",
+            params: { id: screeningId },
+            search: prev => ({ ...prev, screenQuery: query.trim() || undefined, screenScope: scope }) as never,
+            replace: true,
+        }),
         setQuery,
         setStage,
         setScreenType,
         setMatch,
+        setMustHavePassed,
         setExperience,
         setOverallRange,
         setCategoryRange,

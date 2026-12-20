@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { QuestionBody } from "./RoundView";
+import { QuestionBody } from "@/modules/screening/components/RoundView";
 import type { Question } from "@/types";
 
 const coding = {

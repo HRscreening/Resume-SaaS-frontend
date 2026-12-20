@@ -98,13 +98,13 @@ export interface AnalyticsEventProperties {
   resume_upload_panel_opened: { screeningId: string; uploadedCount: number };
   multi_select_action: {
     screeningId: string;
-    operation: "cancel" | "export" | "download" | "screen" | "archive" | "unarchive" | "delete" | "share" | "call" | "rescore" | "change_stage";
+    operation: "cancel" | "export" | "download" | "screen" | "archive" | "unarchive" | "delete" | "undelete" | "share" | "call" | "rescore" | "change_stage";
     selectedCount: number;
   };
   row_menu_action: {
     screeningId: string;
     table: "applications" | "screening";
-    operation: "resume" | "scorecard" | "profile" | "voice" | "rescore" | "expand" | "share" | "archive" | "unarchive" | "delete" | "addNote";
+    operation: "resume" | "scorecard" | "profile" | "voice" | "rescore" | "expand" | "share" | "archive" | "unarchive" | "delete" | "undelete" | "addNote";
     resumeId: string;
   };
 

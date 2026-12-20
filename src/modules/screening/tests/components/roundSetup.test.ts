@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SETUP_INCOMPLETE_MESSAGE, publishBlockingReason } from "./roundSetup";
+import { SETUP_INCOMPLETE_MESSAGE, publishBlockingReason } from "@/modules/screening/components/roundSetup";
 
 const question = { allocated_minutes: 48 };
 

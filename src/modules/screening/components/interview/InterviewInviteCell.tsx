@@ -29,7 +29,7 @@ export function InterviewInviteCell({ candidate, screeningId, round, canWrite, o
         view={view}
         screeningId={screeningId}
         variant="compact"
-        onInvite={() => onOpen(candidate.resume_id)}
+        onInvite={() => onOpen(candidate.application_id)}
         inviting={false}
       />
     );
@@ -41,7 +41,7 @@ export function InterviewInviteCell({ candidate, screeningId, round, canWrite, o
         type="button"
         title="Open first round"
         aria-label={`Open first round for ${candidate.candidate_name ?? candidate.filename}`}
-        onClick={() => onOpen(candidate.resume_id)}
+        onClick={() => onOpen(candidate.application_id)}
         className="inline-flex items-center justify-center text-[#0F0F0F] transition-colors hover:text-[#C85A17]"
       >
         <MailSend size={16} />
@@ -54,13 +54,13 @@ export function InterviewInviteCell({ candidate, screeningId, round, canWrite, o
       type="button"
       title="Open first round"
       aria-label={`Open first round for ${candidate.candidate_name ?? candidate.filename}`}
-      onClick={() => onOpen(candidate.resume_id)}
+      onClick={() => onOpen(candidate.application_id)}
     >
       <InterviewRoundAction
         view={view}
         screeningId={screeningId}
         variant="compact"
-        onInvite={() => onOpen(candidate.resume_id)}
+        onInvite={() => onOpen(candidate.application_id)}
         inviting={false}
       />
     </button>

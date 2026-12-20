@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FilterAddOnButton as AddNewFilterDropDown } from "@/modules/screening/components/Application/filters/FilterAddOnButton";
 import { APPLICATION_FILTER_KEYS, type ApplicationFilterKey } from "@/modules/screening/types/searchSchema"
 import type { ApplicationQuery } from "@/modules/screening/hooks/application/custom/useApplicationQuery";
@@ -6,19 +6,27 @@ import { getFilterLabel } from "@/modules/screening/components/Application/filte
 import { FilterButton } from "@/modules/screening/components/shared/filters/FilterButton";
 import { DEFAULT_RANGE } from "@/modules/screening/types/searchSchema";
 import ExperienceRangeSelector from "@/modules/screening/components/shared/filters/ExperienceRangeSelector";
+import { MultiSelectPopover } from '@/modules/screening/components/shared/filters/MultiSelectPopover';
+import { sortedStages } from '@/lib/stages';
+import type { StagesMap } from '@/types';
 import { TimeRangeFilter } from "@/modules/screening/components/shared/filters/TimeRangeFilter";
 
 interface CandidatesToolbarProps {
   applicationQuery: ApplicationQuery;
+  stages: StagesMap;
 }
 
 
 
 export function ApplicationsToolbar({
   applicationQuery,
+  stages,
 }: CandidatesToolbarProps) {
 
   const state = applicationQuery.state;
+  const [draft, setDraft] = useState(state.appQuery ?? "");
+  const [scope, setScope] = useState<"" | "parsed">(state.appScope ?? "");
+  useEffect(() => { setDraft(state.appQuery ?? ""); setScope(state.appScope ?? ""); }, [state.appQuery, state.appScope]);
   const [newFilter, setNewFilter] = useState<ApplicationFilterKey | null>(null);
 
 
@@ -35,12 +43,32 @@ export function ApplicationsToolbar({
 
   return (
     <>
-      <div className="flex flex-col items-start gap-2">
+      <div className="flex w-full flex-col items-start gap-2">
+        <form className="flex w-full max-w-2xl items-center gap-2" onSubmit={event => {
+          event.preventDefault();
+          applicationQuery.setSearch(draft, scope || undefined);
+        }}>
+          <input className="h-10 min-w-0 flex-1 rounded-lg border px-3 text-sm" aria-label="Search applications" placeholder="Search candidates with natural language..." maxLength={500} value={draft} onChange={event => setDraft(event.target.value)} />
+          <select className="h-10 rounded-lg border px-2 text-sm" aria-label="Search scope" value={scope} onChange={event => setScope(event.target.value as "" | "parsed")}>
+            <option value="">Automatic</option><option value="parsed">Resume</option>
+          </select>
+          <button type="submit" className="h-10 rounded-lg bg-[#0F0F0F] px-4 text-sm font-medium text-white">Search</button>
+        </form>
      
 
 
         <div className="flex flex-wrap items-center gap-1.5">
 
+          <select aria-label="Sort applications" className="h-9 rounded-lg border px-2 text-sm" value={state.appSort?.[0] ? state.appSort[0].field + ":" + state.appSort[0].direction : ""} onChange={event => {
+            const [field, direction] = event.target.value.split(":");
+            applicationQuery.setSort(field ? [{ field: field as NonNullable<typeof state.appSort>[number]["field"], direction: direction as "asc" | "desc" }] : undefined);
+          }}>
+            <option value="">Default order</option>
+            <option value="name:asc">Name A–Z</option><option value="name:desc">Name Z–A</option>
+            <option value="experience:desc">Most experience</option><option value="experience:asc">Least experience</option>
+            <option value="applied_at:desc">Newest applications</option><option value="applied_at:asc">Oldest applications</option>
+          </select>
+          <MultiSelectPopover label="Stage" options={sortedStages(stages).map(stage => ({ value: stage.name, label: stage.name, dot: stage.color }))} value={state.appStages} onChange={values => applicationQuery.setStages(values as string[])} />
           <AddNewFilterDropDown handleFilterSelect={setNewFilter} AlreadyAppliedFilters={filtersToRender} />
           <TimeRangeFilter
             value={state.appActivityTime}
@@ -51,11 +79,13 @@ export function ApplicationsToolbar({
           <ExperienceRangeSelector setExperienceRange={applicationQuery.setExperience} initialRange={applicationQuery.state.appExperience} />
 
 
-          {(activeFilters.length > 0 || state.appActivityTime) && (
+          {(activeFilters.length > 0 || state.appActivityTime || state.appQuery || state.appStages?.length || state.appSort?.length || (state.appExperience.min ?? 0) > 0 || (state.appExperience.max ?? 50) < 50) && (
             <button
               type="button"
               onClick={() => {
                 applicationQuery.clearAll();
+                setDraft('');
+                setScope('');
                 setNewFilter(null);
               }}
               className="cursor-pointer text-xs font-medium text-[#737373] hover:text-[#0F0F0F] underline underline-offset-2 ml-1"

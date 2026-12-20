@@ -3,7 +3,7 @@ import { useMutationState } from "@tanstack/react-query";
 import { Archive, Trash2, Share2, Download,NotebookPen } from "lucide-react";
 import { useApplicationUtility } from "@/modules/screening/hooks/application/queries/application.hook"
 import type { Application, ApplicationActionStatus } from "@/modules/screening/types/application.type";
-import { archiveResume, unarchiveResume, deleteResume } from "@/modules/screening/apis/screenings.api"
+import { archiveResume, unarchiveResume, deleteResume, undeleteResume } from "@/modules/screening/apis/screenings.api"
 import type { ApplicationsSearchParams, applicationSearchSchema } from "@/modules/screening/types/searchSchema"
 import { toast } from "sonner";
 import { type Option } from "@/modules/screening/components/shared/MenuButton";
@@ -29,7 +29,7 @@ export function useApplicationActions({
 
 
     const trackRowAction = (
-        operation: "resume" | "archive" | "unarchive" | "delete" | "addNote",
+        operation: "resume" | "archive" | "unarchive" | "delete" | "undelete" | "addNote",
         resumeId: string,
     ) => {
         analytics.track(AnalyticsEvent.ROW_MENU_ACTION, {
@@ -81,6 +81,7 @@ export function useApplicationActions({
     const unarchiveMutation = useApplicationUtility(unarchiveResume, applicationSearchParams, "unarchive");
 
     const deleteMutation = useApplicationUtility(deleteResume, applicationSearchParams, "delete");
+    const undeleteMutation = useApplicationUtility(undeleteResume, applicationSearchParams, "undelete");
 
     const pendingMutations = useMutationState({
         filters: {
@@ -113,10 +114,10 @@ export function useApplicationActions({
                 startLocalAction(application.id, "download");
 
                 try {
-                    await resumeUploadService.downloadResume(application.resume_url, application.candidate_name, screeningId);
+                    await resumeUploadService.downloadResume(application.resume_url, application.candidate_name ?? 'Resume', screeningId);
                     analytics.track(AnalyticsEvent.RESUME_DOWNLOADED, {
                         screeningId,
-                        resumeId: application.id,
+                        resumeId: application.resume_id ?? application.id,
                     });
                 } catch (error) {
                     console.error("Error downloading resume:", error);
@@ -178,6 +179,23 @@ export function useApplicationActions({
 
 
 
+    if (appType === "Deleted") {
+        menuOptions.push({
+            label: "Restore",
+            icon: <Archive size={12} />,
+            onClick: (application) => {
+                trackRowAction("undelete", application.id);
+                undeleteMutation.mutate({
+                    screeningId,
+                    resumeId: application.id,
+                }, {
+                    onSuccess: () => toast.success("Application restored"),
+                    onError: (error) => toast.error(error instanceof Error ? error.message : "Failed to restore application"),
+                });
+            },
+        });
+    }
+
     const getRowStatus = (resumeId: string): ApplicationActionStatus => {
 
         const localAction = localActions.get(resumeId);
@@ -204,7 +222,7 @@ export function useApplicationActions({
 
         const action = mutation.mutationKey?.[1];
 
-        if (action !== "archive" && action !== "unarchive" && action !== "delete") {
+        if (action !== "archive" && action !== "unarchive" && action !== "delete" && action !== "undelete") {
             return {
                 isProcessing: false,
                 action: null,

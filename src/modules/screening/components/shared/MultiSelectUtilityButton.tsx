@@ -58,7 +58,7 @@ export function UtilityButton({
             aria-label={title}
             title={disabledReason}
             className={`
-        inline-flex items-center justify-center gap-1.5
+        inline-flex shrink-0 items-center justify-center gap-1.5
         h-9 rounded-xl
         text-sm font-medium
         transition-colors
@@ -73,7 +73,7 @@ export function UtilityButton({
             {isLoading ? (
                 <LoadingSpinner />
             ) : (
-                Icon && <Icon className="w-4 h-4" />
+                Icon && <Icon className="w-4 h-4 shrink-0" />
             )}
             {!iconOnly && title}
         </button>

@@ -14,6 +14,7 @@ import {
   Archive,
   ArchiveRestore,
   Trash2,
+  X,
   CirclePlay,
   ClipboardPenLine
 } from 'lucide-react'
@@ -23,9 +24,10 @@ import { useErrorToast } from "@/lib/useErrorToast";
 import type { StagesMap } from "@/types";
 import { ResumeSections } from "@/modules/screening/types/screening.type"
 import { useMultiScoredResumeUtility, type MultiMutationOptions } from "@/modules/screening/hooks/screening/queries/screening.query"
-import { archiveResumeMulti, deleteResumeMulti, unarchiveResumeMulti, downloadSelectedResumes, callSelectedScreenings, exportSelectedScreenings, rescoreScreenings, changeScreeningsStage, shareScreenings } from "@/modules/screening/apis/screenings.api"
+import { archiveResumeMulti, deleteResumeMulti, undeleteResumeMulti, unarchiveResumeMulti, downloadSelectedResumes, callSelectedScreenings, exportSelectedScreenings, rescoreScreenings, changeScreeningsStage, shareScreenings } from "@/modules/screening/apis/screenings.api"
 import { useScoringMutation } from "@/modules/screening/hooks/shared/useScoringMutation"
 import { UtilityButton } from "@/modules/screening/components/shared/MultiSelectUtilityButton"
+import { useCompactToolbar } from "@/modules/screening/hooks/shared/useCompactToolbar"
 import MultiShareDialog from "@/modules/screening/components/shared/MultiShareDialog";
 import { useNavigate } from "@tanstack/react-router"
 import { useScreenLimits } from "@/modules/screening/hooks/shared/useScreenLimits"
@@ -65,6 +67,7 @@ const NO_RESUME_SELECTED_MESSAGE = "Select at least one resume to use this actio
 
 interface CandidateMultiSelectToolBarProps {
   type: ResumeSections,
+  candidates: import('../../types/screening.type').RankedCandidate[];
   analysisOpen: boolean;
   startingRescore?: boolean;
   stages: StagesMap | undefined | null;
@@ -74,7 +77,8 @@ const CandidateMultiSelectToolBar = ({
   type,
   analysisOpen,
   startingRescore = false,
-  stages
+  stages,
+  candidates
 }: CandidateMultiSelectToolBarProps) => {
 
   const navigate = useNavigate()
@@ -82,6 +86,15 @@ const CandidateMultiSelectToolBar = ({
 
   const { screening_id, selectedCandidates, clearSelection, showSelectedOnly, setShowSelectedOnly } = useSelectedCandidates()
   const { canWrite } = useAccount()
+  const selectedResumeIds = () => {
+    const ids = [...selectedCandidates].map(id => candidates.find(item => item.application_id === id)?.resume_id);
+    if (ids.some(id => !id)) {
+      const message = 'Load all selected applications with available resumes before using this action.';
+      toast.error(message);
+      throw new Error(message);
+    }
+    return [...new Set(ids as string[])];
+  };
   const analytics = useAnalytics();
 
   const [isResumeDownloading, setIsResumeDownloading] = useState(false)
@@ -102,8 +115,12 @@ const CandidateMultiSelectToolBar = ({
   const multiArchiveMutation = useMultiScoredResumeUtility(archiveResumeMulti, TOAST_MESSAGES.ARCHIVE)
   const multiUnarchiveMutation = useMultiScoredResumeUtility(unarchiveResumeMulti, TOAST_MESSAGES.UNARCHIVE)
   const multiDeleteMutation = useMultiScoredResumeUtility(deleteResumeMulti, TOAST_MESSAGES.DELETE)
+  const multiUndeleteMutation = useMultiScoredResumeUtility(undeleteResumeMulti, {
+    successMessage: "Applications restored successfully",
+    errorMessage: "Failed to restore applications",
+  })
   const multiCallMutation = useMultiScoredResumeUtility(callSelectedScreenings)
-  const multiExportMutation = useMultiScoredResumeUtility(exportSelectedScreenings, TOAST_MESSAGES.EXPORT)
+  const multiExportMutation = useMultiScoredResumeUtility(exportSelectedScreenings, { ...TOAST_MESSAGES.EXPORT, refresh: false })
   const multiRescoreMutation = useScoringMutation(TOAST_MESSAGES.RESCORE)
   const showError = useErrorToast()
   const multiChangeStageMutation = useMultiScoredResumeUtility(changeScreeningsStage, TOAST_MESSAGES.CHANGE_STAGE)
@@ -120,7 +137,7 @@ const CandidateMultiSelectToolBar = ({
         if (!canWrite || !user || !totalSelected || startingRescore) return;
         if (limitBlock) { toast.error(limitBlock.message); return; }
         try {
-          const rescoreAction = createPendingRescore(screening_id, user.id, getIdsFromSet(selectedCandidates));
+          const rescoreAction = createPendingRescore(screening_id, user.id, selectedResumeIds());
           navigate({
             to: "/screenings/$id/rubric",
             params: { id: screening_id },
@@ -151,7 +168,7 @@ const CandidateMultiSelectToolBar = ({
     analytics.track(AnalyticsEvent.MULTI_SELECT_ACTION, { screeningId: screening_id, operation: "export", selectedCount: totalSelected });
     try {
       // const { blob, filename } = await exportResults(id, queryState);
-      const { blob, filename } = await multiExportMutation.mutateAsync({ screeningId: screening_id, resumeIds: getIdsFromSet(selectedCandidates) });
+      const { blob, filename } = await multiExportMutation.mutateAsync({ screeningId: screening_id, resumeIds: selectedResumeIds() });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -175,7 +192,7 @@ const CandidateMultiSelectToolBar = ({
     try {
       const { blob, filename } = await downloadSelectedResumes({
         screeningId: screening_id,
-        resumeIds: getIdsFromSet(selectedCandidates),
+        resumeIds: selectedResumeIds(),
       });
 
       const url = URL.createObjectURL(blob);
@@ -209,7 +226,7 @@ const CandidateMultiSelectToolBar = ({
         return;
       }
 
-      const res = await multiCallMutation.mutateAsync({ screeningId: screening_id, resumeIds: getIdsFromSet(selectedCandidates) }, { onSuccess: closeToolBar });
+      const res = await multiCallMutation.mutateAsync({ screeningId: screening_id, resumeIds: selectedResumeIds() }, { onSuccess: closeToolBar });
 
       if (res) {
 
@@ -239,7 +256,7 @@ const CandidateMultiSelectToolBar = ({
 
     try {
 
-      const resumeIds = getIdsFromSet(selectedCandidates)
+      const resumeIds = selectedResumeIds()
 
       if (resumeIds.length === 0) {
         toast.error("No candidates selected for Screening.");
@@ -278,7 +295,7 @@ const CandidateMultiSelectToolBar = ({
     }
 
     try {
-      const resume_ids = getIdsFromSet(selectedCandidates);
+      const resume_ids = selectedResumeIds();
       const res = await multiRescoreMutation.mutateAsync({ screeningId: screening_id, resumeIds: resume_ids, isRescore: true });
       toast.success(res.message || "Candidates scoring batch started successfully.");
       closeToolBar()
@@ -297,8 +314,7 @@ const CandidateMultiSelectToolBar = ({
 
 
 
-  // compact mode kicks in once the analysis panel eats up horizontal space
-  const compact = analysisOpen;
+  const compact = useCompactToolbar(analysisOpen);
 
   return (
     <div
@@ -310,7 +326,7 @@ const CandidateMultiSelectToolBar = ({
     flex items-center gap-4
     rounded-2xl border border-[#E5E2DA] bg-white
     shadow-[0_12px_32px_-8px_rgba(0,0,0,0.18)]
-    ${compact ? "px-3 py-2 flex-nowrap justify-between" : "px-5 py-3 flex-wrap justify-between"}
+    ${compact ? "px-3 py-2 flex-wrap xl:flex-nowrap justify-between" : "px-5 py-3 flex-wrap justify-between"}
   `}
       >
         <div className="flex items-center gap-4 flex-wrap min-w-0">
@@ -324,7 +340,7 @@ const CandidateMultiSelectToolBar = ({
             </span>
           )}
 
-          {!compact && (
+          {!analysisOpen && (
             <>
               <div className="h-4 w-px bg-[#E5E2DA]" />
 
@@ -347,11 +363,11 @@ const CandidateMultiSelectToolBar = ({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 overflow-x-auto scrollbar-hide">
+        <div className="flex max-w-full items-center gap-1.5 shrink-0 overflow-x-auto scrollbar-hide">
 
           {
             totalSelected > 0 &&
-            <UtilityButton title="Cancel" onClick={cancelMultiSelectMode} variant="ghost" compact={compact} />
+            <UtilityButton title="Cancel" onClick={cancelMultiSelectMode} variant="ghost" Icon={compact ? X : undefined} compact={compact} />
           }
 
           {canWrite && stages && Object.keys(stages).length > 0 &&
@@ -414,6 +430,13 @@ const CandidateMultiSelectToolBar = ({
             }} Icon={Archive} variant="danger" compact={compact} isLoading={multiArchiveMutation.isPending}
               disabled={!totalSelected} disabledReason={NO_RESUME_SELECTED_MESSAGE} />
           )}
+          {canWrite && type === "Deleted" && (
+            <UtilityButton title="Restore" onClick={() => {
+              analytics.track(AnalyticsEvent.MULTI_SELECT_ACTION, { screeningId: screening_id, operation: "undelete", selectedCount: totalSelected });
+              multiUndeleteMutation.mutate({ screeningId: screening_id, resumeIds: getIdsFromSet(selectedCandidates) }, { onSuccess: closeToolBar });
+            }} Icon={ArchiveRestore} compact={compact} isLoading={multiUndeleteMutation.isPending}
+              disabled={!totalSelected} disabledReason={NO_RESUME_SELECTED_MESSAGE} />
+          )}
           {canWrite && type === "Archived" && (
             <>
               <UtilityButton title="Unarchive" onClick={() => {
@@ -472,9 +495,10 @@ function StageSelectButton({
 
   const trigger = (
     <DropdownMenuTrigger
+      aria-label="Stage"
       disabled={disabled || isLoading}
       className={`
-        inline-flex items-center justify-center gap-1.5
+        inline-flex shrink-0 items-center justify-center gap-1.5
         h-9 rounded-xl
         text-sm font-medium
         border border-[#0F0F0F] bg-[#0F0F0F] text-white
@@ -587,9 +611,10 @@ function RescoreButton({
 
   const trigger = (
     <DropdownMenuTrigger
+      aria-label="Re-Score"
       disabled={disabled || isLoading}
       className={`
-        inline-flex items-center justify-center gap-1.5
+        inline-flex shrink-0 items-center justify-center gap-1.5
         h-9 rounded-xl
         text-sm font-medium
         border border-[#D9D6CE] bg-white text-[#3A3A3A] hover:bg-[#F5F3EE] hover:border-[#C9C5BA]

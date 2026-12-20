@@ -1,19 +1,22 @@
-import { request } from "@/lib/api";
-import type { ApplicationsSearchParams } from "@/modules/screening/types/searchSchema";
-import { buildApplicationFiltersBody } from "@/modules/screening/utils/queryEncoding";
+﻿import type { ApplicationsSearchParams } from "@/modules/screening/types/searchSchema";
+import { getApplications, type GetApplicationsResponseType } from "./getApplications";
+import { collectApplicationPages } from "./collectApplicationPages";
 
 export interface ApplicationIdsResponse {
     ids: string[];
-    /** True when the job has more matches than one select-all returns. */
     truncated: boolean;
+    pages: GetApplicationsResponseType[];
+    pageParams: (string | null)[];
 }
 
-/** Every application matching the filters, not just the rows loaded so far. */
-export const getApplicationIds = async (
+/** Iterate the same search used by the table to preserve semantic matches. */
+export async function getApplicationIds(
     screeningId: string,
     params: ApplicationsSearchParams,
-): Promise<ApplicationIdsResponse> =>
-    request(`/api/v1/screenings/${screeningId}/get-application-ids`, {
-        method: "POST",
-        body: JSON.stringify(buildApplicationFiltersBody(params)),
-    }) as Promise<ApplicationIdsResponse>;
+): Promise<ApplicationIdsResponse> {
+    const { pages, pageParams } = await collectApplicationPages(cursor =>
+        getApplications({ screening_id: screeningId, params, cursor, limit: 30 }),
+    );
+    const ids = [...new Set(pages.flatMap(page => page.items.map(item => item.application_id)))];
+    return { ids, truncated: false, pages, pageParams };
+}

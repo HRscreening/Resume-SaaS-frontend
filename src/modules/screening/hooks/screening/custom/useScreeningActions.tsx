@@ -3,7 +3,7 @@ import { useMutationState } from "@tanstack/react-query";
 import { RotateCcw, Archive, Trash2, Share2,ExternalLink, UserRound, ChartNoAxesCombined, PhoneCall, Download,NotebookPen } from "lucide-react";
 import { useScoredResumeUtility } from "@/modules/screening/hooks/screening/queries/screening.query"
 import type { RankedCandidate, ScreeningActionStatus } from "@/modules/screening/types/screening.type";
-import { archiveResume, unarchiveResume, deleteResume } from "@/modules/screening/apis/screenings.api"
+import { archiveResume, unarchiveResume, deleteResume, undeleteResume } from "@/modules/screening/apis/screenings.api"
 import type { ScreeningSearchParams, ScreeningDetailsSearchParams } from "@/modules/screening/types/searchSchema"
 import { useScreeningDetailsNavigation } from "@/modules/screening/hooks/shared/useScreeningDetailNavigation"
 import { toast } from "sonner";
@@ -69,6 +69,7 @@ export function useScreeningActions({
     const unarchiveMutation = useScoredResumeUtility(unarchiveResume, screeningSearchParams, "unarchive");
 
     const deleteMutation = useScoredResumeUtility(deleteResume, screeningSearchParams, "delete");
+    const undeleteMutation = useScoredResumeUtility(undeleteResume, screeningSearchParams, "undelete");
 
     const pendingMutations = useMutationState({
         filters: {
@@ -87,7 +88,7 @@ export function useScreeningActions({
     const analytics = useAnalytics();
 
     const trackRowAction = (
-        operation: "resume" | "scorecard" | "profile" | "voice" | "rescore" | "expand" | "share" | "archive" | "unarchive" | "delete" | "addNote",
+        operation: "resume" | "scorecard" | "profile" | "voice" | "rescore" | "expand" | "share" | "archive" | "unarchive" | "delete" | "undelete" | "addNote",
         resumeId: string,
     ) => {
         analytics.track(AnalyticsEvent.ROW_MENU_ACTION, {
@@ -110,8 +111,8 @@ export function useScreeningActions({
             label,
             icon: <Icon size={12} />,
             onClick: (candidate: RankedCandidate) => {
-                trackRowAction(tab as "scorecard" | "profile" | "voice", candidate.resume_id);
-                setScreenId(candidate.resume_id);
+                trackRowAction(tab as "scorecard" | "profile" | "voice", candidate.application_id);
+                setScreenId(candidate.application_id);
                 setAnalysisTab(tab as "profile" | "scorecard" | "voice");
             }
         })),
@@ -119,13 +120,13 @@ export function useScreeningActions({
             label: "Resume",
             icon: <Download size={12} />,
             onClick: async (candidate: RankedCandidate) => {
-                trackRowAction("resume", candidate.resume_id);
+                trackRowAction("resume", candidate.application_id);
                 if (!candidate.resume_url) {
                     toast.error("Resume URL is not available for this candidate.");
                     return;
                 }
 
-                startLocalAction(candidate.resume_id, "download");
+                startLocalAction(candidate.application_id, "download");
 
                 try {
                     await resumeUploadService.downloadResume(candidate.resume_url, candidate.candidate_name ?? "Resume", screeningId);
@@ -134,7 +135,7 @@ export function useScreeningActions({
                     toast.error("Failed to download resume. Please try again.");
                 }
                 finally {
-                    finishLocalAction(candidate.resume_id);
+                    finishLocalAction(candidate.application_id);
                 }
 
             },
@@ -143,7 +144,7 @@ export function useScreeningActions({
             label: "Rescore",
             icon: <RotateCcw size={12} />,
             onClick: (candidate: RankedCandidate) => {
-                trackRowAction("rescore", candidate.resume_id);
+                trackRowAction("rescore", candidate.application_id);
                 // console.log("Rescore clicked for candidate:", candidate);
                 toast.success("Unavaileble Currently");
             },
@@ -152,6 +153,7 @@ export function useScreeningActions({
             label: "Expand",
             icon: <ExternalLink size={12} />,
             onClick: (candidate) => {
+                if (!candidate.resume_id) { toast.error('No resume is available.'); return; }
                 trackRowAction("expand", candidate.resume_id);
                 window.open(
                     `/screenings/${screeningId}/${candidate.resume_id}`,
@@ -165,6 +167,7 @@ export function useScreeningActions({
             icon:
                 <Share2 size={12} />,
             onClick: (candidate: RankedCandidate) => {
+                if (!candidate.resume_id) { toast.error('No resume is available for sharing.'); return; }
                 trackRowAction("share", candidate.resume_id);
                 setShareCandidate(candidate);
                 setIsShareDialogOpen(true);
@@ -180,10 +183,10 @@ export function useScreeningActions({
                 label: "Archive",
                 icon: <Archive size={12} />,
                 onClick: (candidate: RankedCandidate) => {
-                    trackRowAction("archive", candidate.resume_id);
+                    trackRowAction("archive", candidate.application_id);
                     archiveMutation.mutate({
                         screeningId: screeningId,
-                        resumeId: candidate.resume_id,
+                        resumeId: candidate.application_id,
                     });
                 },
             },
@@ -197,10 +200,10 @@ export function useScreeningActions({
             label: "Unarchive",
             icon: <Archive size={12} />,
             onClick: (candidate: RankedCandidate) => {
-                trackRowAction("unarchive", candidate.resume_id);
+                trackRowAction("unarchive", candidate.application_id);
                 unarchiveMutation.mutate({
                     screeningId,
-                    resumeId: candidate.resume_id,
+                    resumeId: candidate.application_id,
                 });
             },
         },)
@@ -213,10 +216,10 @@ export function useScreeningActions({
                 label: "Delete",
                 icon: <Trash2 size={12} />,
                 onClick: (candidate: RankedCandidate) => {
-                    trackRowAction("delete", candidate.resume_id);
+                    trackRowAction("delete", candidate.application_id);
                     deleteMutation.mutate({
                         screeningId,
-                        resumeId: candidate.resume_id,
+                        resumeId: candidate.application_id,
                     });
                 },
             },
@@ -224,6 +227,23 @@ export function useScreeningActions({
     }
 
 
+
+    if (screenType === "Deleted") {
+        menuOptions.push({
+            label: "Restore",
+            icon: <Archive size={12} />,
+            onClick: (candidate) => {
+                trackRowAction("undelete", candidate.application_id);
+                undeleteMutation.mutate({
+                    screeningId,
+                    resumeId: candidate.application_id,
+                }, {
+                    onSuccess: () => toast.success("Application restored"),
+                    onError: (error) => toast.error(error instanceof Error ? error.message : "Failed to restore application"),
+                });
+            },
+        });
+    }
 
     const getRowStatus = (resumeId: string): ScreeningActionStatus => {
 
@@ -251,7 +271,7 @@ export function useScreeningActions({
 
         const action = mutation.mutationKey?.[1];
 
-        if (action !== "archive" && action !== "unarchive" && action !== "delete") {
+        if (action !== "archive" && action !== "unarchive" && action !== "delete" && action !== "undelete") {
             return {
                 isProcessing: false,
                 action: null,

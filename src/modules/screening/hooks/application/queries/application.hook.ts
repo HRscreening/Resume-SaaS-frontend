@@ -1,5 +1,6 @@
+import { ApiError } from '@/lib/api';
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery, type QueryClient, type InfiniteData } from "@tanstack/react-query";
-import { ApplicationQueryKeys, ResumeParsingQueryKeys, ResumeScoringQueryKeys, ScreeningUsageQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
+import { ScreeningResultsQueryKeys, ApplicationQueryKeys, ResumeParsingQueryKeys, ResumeScoringQueryKeys, ScreeningUsageQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
 import { addActiveBatch, recheckActiveBatches } from "@/modules/screening/hooks/shared/batchLifecycle";
 import { getApplications } from "@/modules/screening/apis/getApplications";
 import { addApplications } from "@/modules/screening/apis/addApplications";
@@ -11,7 +12,7 @@ import type { PaginatedResults } from "@/modules/screening/types/screening.type"
 export function useApplicationsInfiniteQuery({
     screening_id,
     params,
-    limit = 10,
+    limit = 30,
 }: {
     screening_id: string;
     params: ApplicationsSearchParams;
@@ -24,12 +25,13 @@ export function useApplicationsInfiniteQuery({
         ),
         initialPageParam: null as string | null,
 
-        queryFn: ({ pageParam }: { pageParam: string | null }) =>
+        queryFn: ({ pageParam, signal }) =>
             getApplications({
                 screening_id,
                 params,
                 cursor: pageParam,
                 limit: limit,
+                signal,
             }),
 
         getNextPageParam: (lastPage) =>
@@ -48,6 +50,7 @@ export function useApplicationsInfiniteQuery({
         // reaches the list solely through this timeout. 30s matches the per-job
         // usage counters on the same screen (screening.tsx).
         staleTime: 30_000,
+        retry: (failureCount, error) => !(error instanceof ApiError && [400, 401, 403, 422].includes(error.status)) && failureCount < 1,
     });
 }
 
@@ -141,9 +144,8 @@ export function useApplicationUtility(
                 resumeId
             );
 
-            queryClient.invalidateQueries({
-                queryKey: ApplicationQueryKeys.screening(screeningId),
-            });
+            queryClient.resetQueries({ queryKey: ApplicationQueryKeys.screening(screeningId) });
+            queryClient.resetQueries({ queryKey: ScreeningResultsQueryKeys.screening(screeningId) });
         },
     });
 }
@@ -160,6 +162,7 @@ type BaseMultiResumeVariables = {
 export type MultiMutationOptions = {
   successMessage?: string;
   errorMessage?: string;
+  refresh?: boolean;
 };
 
 
@@ -179,9 +182,10 @@ export function useMultiApplicationResumeUtility<
     mutationFn,
 
     onSuccess: (_, { screeningId }) => {
-      queryClient.invalidateQueries({
-        queryKey: ApplicationQueryKeys.screening(screeningId),
-      });
+      if (options?.refresh !== false) {
+        queryClient.resetQueries({ queryKey: ApplicationQueryKeys.screening(screeningId) });
+        queryClient.resetQueries({ queryKey: ScreeningResultsQueryKeys.screening(screeningId) });
+      }
 
       if (options?.successMessage) {
         toast.success(options.successMessage)

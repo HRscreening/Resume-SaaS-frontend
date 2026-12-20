@@ -102,11 +102,12 @@ export function settleFinishedBatches(
         queryClient.removeQueries({ queryKey: ResumeScoringQueryKeys.batch(screeningId, batchId), exact: true });
     }
 
-    queryClient.invalidateQueries({ queryKey: ApplicationQueryKeys.screening(screeningId) });
+    queryClient.resetQueries({ queryKey: ApplicationQueryKeys.screening(screeningId) });
+    queryClient.resetQueries({ queryKey: ScreeningResultsQueryKeys.screening(screeningId) });
     queryClient.invalidateQueries({ queryKey: ScreeningUsageQueryKeys.screening(screeningId) });
     queryClient.invalidateQueries({ queryKey: ScreeningQueryKeys.all });
     if (finished.scoring.length) {
-        queryClient.invalidateQueries({ queryKey: ScreeningResultsQueryKeys.screening(screeningId) });
+
         queryClient.invalidateQueries({ queryKey: ["usage"] });
     }
 }

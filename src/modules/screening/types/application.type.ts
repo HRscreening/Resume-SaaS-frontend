@@ -61,11 +61,25 @@ export interface Project {
   technologies_used: string[] | null;
 }
 
-export interface Application {
+export interface ApplicationIdentity {
+  application_id: string;
+  resume_id: string | null;
+  candidate_id: string;
+  screening_id: string;
+  screening_title: string;
+  account_id: string;
+  stage: string;
+  status: string;
+  applied_at: string;
+  archived_at: string | null;
+  deleted_at: string | null;
+  filename: string | null;
+}
 
+export interface Application extends Partial<ApplicationIdentity> {
   id: string;
 
-  candidate_name: string;
+  candidate_name: string | null;
   candidate_email: string | null;
   candidate_phone: string | null;
 
@@ -110,5 +124,5 @@ export interface Application {
 
 export type ApplicationActionStatus = {
     isProcessing: boolean;
-    action: "download" | "archive" | "unarchive" | "delete" | null;
+    action: "download" | "archive" | "unarchive" | "delete" | "undelete" | null;
 };

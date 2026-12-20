@@ -36,7 +36,7 @@ type AnalysisSheetProps = {
   resume_id: string;
   candidate: Pick<
     RankedCandidate,
-    "candidate_name" | "candidate_email" | "filename" | "has_unread_activity" | "unread_activity_count"
+    "application_id" | "candidate_name" | "candidate_email" | "filename" | "has_unread_activity" | "unread_activity_count"
   >;
 };
 
@@ -90,7 +90,7 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
   const { search, navigate, setScreenId, setAnalysisTab } = useScreeningDetailsNavigation();
 
   const tab = search.analysisTab ?? "scorecard";
-  const open = search.screenId === resume_id;
+  const open = search.screenId === candidate.application_id;
   const needsFullResult = tab === "resume" || tab === "profile" || tab === "scorecard";
   const analytics = useAnalytics();
   const trackedOpen = useRef(false);   
@@ -109,7 +109,7 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
       navigate({
         search: (prev) => ({
           ...prev,
-          screenId: resume_id,
+          screenId: candidate.application_id,
           analysisTab: "scorecard",
         }),
         replace: true,
@@ -133,7 +133,7 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
     isError,
     error,
   } = useCandidateScreeningDetail(screening_id, resume_id, {
-    enabled: open && needsFullResult,
+    enabled: open && needsFullResult && Boolean(resume_id),
   });
 
 
@@ -141,11 +141,11 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
     enabled: open && tab === "scorecard" && !!data,
   });
 
-  const nonNegotiableSet = useMemo(() => {
+  const mustHaveSet = useMemo(() => {
     const set = new Set<string>();
     screening?.rubric?.categories?.forEach((cat) =>
       cat.subcategories?.forEach((sub) => {
-        if (sub.is_non_negotiable) set.add(sub.name);
+        if (sub.is_must_have) set.add(sub.name);
       }),
     );
     return set;
@@ -538,15 +538,15 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
                   <div className="space-y-2">
                     {[...score.breakdown]
                       .sort((a, b) => {
-                        const aNn = nonNegotiableSet.has(a.criterion) ? 1 : 0;
-                        const bNn = nonNegotiableSet.has(b.criterion) ? 1 : 0;
+                        const aNn = mustHaveSet.has(a.criterion) ? 1 : 0;
+                        const bNn = mustHaveSet.has(b.criterion) ? 1 : 0;
                         return bNn - aNn;
                       })
                       .map((cs, i) => (
                         <CriterionCard
                           key={i}
                           cs={cs as BreakdownItem}
-                          isNonNegotiable={nonNegotiableSet.has(cs.criterion)}
+                          isMustHave={mustHaveSet.has(cs.criterion)}
                         />
                       ))}
                   </div>
@@ -621,7 +621,7 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
           {
             tab === "note" && (
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-2">
-                <NotesTab screeningId={screening_id} resumeId={resume_id}/>
+                <NotesTab screeningId={screening_id} resumeId={candidate.application_id}/>
               </div>
             )
           }
@@ -639,19 +639,19 @@ export default AnalysisSheet;
 
 function CriterionCard({
   cs,
-  isNonNegotiable = false,
+  isMustHave = false,
 }: {
   cs: BreakdownItem;
-  isNonNegotiable?: boolean;
+  isMustHave?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const pct = cs.score * 10;
   const barColor = criterionBarColor(cs.score);
-  const failed = isNonNegotiable && cs.score < 4;
+  const failed = isMustHave && cs.score <= 5;
 
   const borderClass = failed
     ? "border-red-400 bg-red-50"
-    : isNonNegotiable
+    : isMustHave
       ? "border-amber-300 bg-amber-50/30"
       : "border-[#E8E5DF] bg-white";
 
@@ -677,7 +677,7 @@ function CriterionCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-sm font-medium text-[#0F0F0F] truncate">{cs.criterion}</span>
-            {isNonNegotiable && (
+            {isMustHave && (
               <span
                 className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded font-semibold ${failed ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"
                   }`}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isJobBusy, toJobCounts } from "./jobCounts";
+import { isJobBusy, toJobCounts } from "@/modules/screening/hooks/shared/jobCounts";
 
 const counter = (key: string, value: number) => ({ key, label: key, value });
 

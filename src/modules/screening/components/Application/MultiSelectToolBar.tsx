@@ -10,14 +10,16 @@ import {
   Archive,
   ArchiveRestore,
   Trash2,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useErrorToast } from "@/lib/useErrorToast";
 import { ResumeSections } from "@/modules/screening/types/screening.type"
 import { useMultiApplicationResumeUtility, type MultiMutationOptions } from "@/modules/screening/hooks/application/queries/application.hook"
-import { archiveResumeMulti, deleteResumeMulti, unarchiveResumeMulti, downloadSelectedResumes, } from "@/modules/screening/apis/screenings.api"
+import { archiveResumeMulti, deleteResumeMulti, undeleteResumeMulti, unarchiveResumeMulti, downloadSelectedResumes, } from "@/modules/screening/apis/screenings.api"
 import { exportSelectedApplications } from "@/modules/screening/apis/addApplications"
 import { UtilityButton } from "@/modules/screening/components/shared/MultiSelectUtilityButton"
+import { useCompactToolbar } from "@/modules/screening/hooks/shared/useCompactToolbar"
 import {useScoringMutation} from "@/modules/screening/hooks/shared/useScoringMutation"
 import { useScreenLimits } from "@/modules/screening/hooks/shared/useScreenLimits"
 import { screenBlock, screeningErrorMessage } from "@/modules/screening/utils/batchLimit"
@@ -35,6 +37,7 @@ const NO_APPLICATION_SELECTED_MESSAGE = "Select at least one application to use 
 
 interface CandidateMultiSelectToolBarProps {
   type: ResumeSections,
+  applications: import('../../types/application.type').Application[];
   analysisOpen: boolean;
   onTabChange?: (tab: "Applications" | "Screening") => void;
 }
@@ -42,11 +45,21 @@ interface CandidateMultiSelectToolBarProps {
 const CandidateMultiSelectToolBar = ({
   type,
   analysisOpen,
-  onTabChange
+  onTabChange,
+  applications
 }: CandidateMultiSelectToolBarProps) => {
 
   const { screening_id, selectedApplications, clearSelection, showSelectedOnly, setShowSelectedOnly } = useSelectedApplications()
   const { canWrite } = useAccount()
+  const selectedResumeIds = () => {
+    const ids = [...selectedApplications].map(id => applications.find(item => item.id === id)?.resume_id);
+    if (ids.some(id => !id)) {
+      const message = 'Load all selected applications with available resumes before using this action.';
+      toast.error(message);
+      throw new Error(message);
+    }
+    return [...new Set(ids as string[])];
+  };
   const analytics = useAnalytics();
 
   const [isResumeDownloading, setIsResumeDownloading] = useState(false)
@@ -65,9 +78,13 @@ const CandidateMultiSelectToolBar = ({
   const multiArchiveMutation = useMultiApplicationResumeUtility(archiveResumeMulti, TOAST_MESSAGES.ARCHIVE)
   const multiUnarchiveMutation = useMultiApplicationResumeUtility(unarchiveResumeMulti, TOAST_MESSAGES.UNARCHIVE)
   const multiDeleteMutation = useMultiApplicationResumeUtility(deleteResumeMulti, TOAST_MESSAGES.DELETE)
+  const multiUndeleteMutation = useMultiApplicationResumeUtility(undeleteResumeMulti, {
+    successMessage: "Applications restored successfully",
+    errorMessage: "Failed to restore applications",
+  })
   const multiScoreMutation = useScoringMutation(TOAST_MESSAGES.SCORE)
   const showError = useErrorToast()
-  const multiExportMutation = useMultiApplicationResumeUtility(exportSelectedApplications, TOAST_MESSAGES.EXPORT)
+  const multiExportMutation = useMultiApplicationResumeUtility(exportSelectedApplications, { ...TOAST_MESSAGES.EXPORT, refresh: false })
 
   const closeToolBar = () => {
     clearSelection()
@@ -84,7 +101,7 @@ const CandidateMultiSelectToolBar = ({
     analytics.track(AnalyticsEvent.MULTI_SELECT_ACTION, { screeningId: screening_id, operation: "export", selectedCount: totalSelected });
     try {
       // const { blob, filename } = await exportResults(id, queryState);
-      const { blob, filename } = await multiExportMutation.mutateAsync({ screeningId: screening_id, resumeIds: getIdsFromSet(selectedApplications) }, { onSuccess: closeToolBar });
+      const { blob, filename } = await multiExportMutation.mutateAsync({ screeningId: screening_id, resumeIds: selectedResumeIds() }, { onSuccess: closeToolBar });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -108,7 +125,7 @@ const CandidateMultiSelectToolBar = ({
     try {
       const { blob, filename } = await downloadSelectedResumes({
         screeningId: screening_id,
-        resumeIds: getIdsFromSet(selectedApplications),
+        resumeIds: selectedResumeIds(),
       });
 
       const url = URL.createObjectURL(blob);
@@ -142,7 +159,7 @@ const CandidateMultiSelectToolBar = ({
         }
 
         try {
-            const resume_ids = Array.from(selectedApplications);
+            const resume_ids = selectedResumeIds();
             const res = await multiScoreMutation.mutateAsync({ screeningId: screening_id, resumeIds: resume_ids });
             toast.success(res.message || "Candidates scoring batch started successfully.");
             closeToolBar()
@@ -160,8 +177,7 @@ const CandidateMultiSelectToolBar = ({
 
 
 
-  // compact mode kicks in once the analysis panel eats up horizontal space
-  const compact = analysisOpen;
+  const compact = useCompactToolbar(analysisOpen);
 
 
   return (
@@ -174,7 +190,7 @@ const CandidateMultiSelectToolBar = ({
     flex items-center gap-4
     rounded-2xl border border-[#E5E2DA] bg-white
     shadow-[0_12px_32px_-8px_rgba(0,0,0,0.18)]
-    ${compact ? "px-3 py-2 flex-nowrap justify-between" : "px-5 py-3 flex-wrap justify-between"}
+    ${compact ? "px-3 py-2 flex-wrap xl:flex-nowrap justify-between" : "px-5 py-3 flex-wrap justify-between"}
   `}
       >
         <div className="flex items-center gap-4 flex-wrap min-w-0">
@@ -188,7 +204,7 @@ const CandidateMultiSelectToolBar = ({
             </span>
           )}
 
-          {!compact && (
+          {!analysisOpen && (
             <>
               <div className="h-4 w-px bg-[#E5E2DA]" />
 
@@ -211,9 +227,9 @@ const CandidateMultiSelectToolBar = ({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 overflow-x-auto scrollbar-hide">
+        <div className="flex max-w-full items-center gap-1.5 shrink-0 overflow-x-auto scrollbar-hide">
           {totalSelected > 0 &&
-            <UtilityButton title="Cancel" onClick={cancelMultiSelectMode} variant="ghost" compact={compact} />
+            <UtilityButton title="Cancel" onClick={cancelMultiSelectMode} variant="ghost" Icon={compact ? X : undefined} compact={compact} />
           }
 
 
@@ -247,6 +263,13 @@ const CandidateMultiSelectToolBar = ({
               analytics.track(AnalyticsEvent.MULTI_SELECT_ACTION, { screeningId: screening_id, operation: "archive", selectedCount: totalSelected });
               multiArchiveMutation.mutate({ screeningId: screening_id, resumeIds: getIdsFromSet(selectedApplications) }, { onSuccess: closeToolBar });
             }} Icon={Archive} variant="danger" compact={compact} isLoading={multiArchiveMutation.isPending}
+              disabled={!totalSelected} disabledReason={NO_APPLICATION_SELECTED_MESSAGE} />
+          )}
+          {canWrite && type === "Deleted" && (
+            <UtilityButton title="Restore" onClick={() => {
+              analytics.track(AnalyticsEvent.MULTI_SELECT_ACTION, { screeningId: screening_id, operation: "undelete", selectedCount: totalSelected });
+              multiUndeleteMutation.mutate({ screeningId: screening_id, resumeIds: getIdsFromSet(selectedApplications) }, { onSuccess: closeToolBar });
+            }} Icon={ArchiveRestore} compact={compact} isLoading={multiUndeleteMutation.isPending}
               disabled={!totalSelected} disabledReason={NO_APPLICATION_SELECTED_MESSAGE} />
           )}
           {canWrite && type === "Archived" && (

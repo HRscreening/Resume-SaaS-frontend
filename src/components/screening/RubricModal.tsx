@@ -44,7 +44,7 @@ export function RubricModal({ categories, onClose, onEdit }: RubricModalProps) {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="text-sm font-medium text-[#0F0F0F]">{sub.name}</p>
-                          {sub.is_non_negotiable && (
+                          {sub.is_must_have && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-red-100 text-red-700">Must Have</span>
                           )}
                           {sub.is_external_context && (
