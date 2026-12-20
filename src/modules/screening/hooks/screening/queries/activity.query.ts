@@ -84,7 +84,7 @@ function useMarkApplicationCandidateActivityRead(screeningId: string) {
           pages: old.pages.map((page) => ({
             ...page,
             items: page.items.map((application) =>
-              application.id === resumeId
+              application.resume_id === resumeId
                 ? { ...application, has_unread_activity: false, unread_activity_count: 0 }
                 : application,
             ),
@@ -137,7 +137,7 @@ export function useMarkCandidateActivityRead(screeningId: string) {
           pages: old.pages.map((page) => ({
             ...page,
             items: page.items.map((application) =>
-              application.id === resumeId
+              application.resume_id === resumeId
                 ? { ...application, has_unread_activity: false, unread_activity_count: 0 }
                 : application,
             ),

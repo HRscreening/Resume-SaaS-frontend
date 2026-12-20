@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery, type QueryClient, type InfiniteData } from "@tanstack/react-query";
 import { getScoredResumes } from "@/modules/screening/apis/screenings.api"
 import type { CandidateQueryState, Screening, RankedCandidate } from "@/modules/screening/types/screening.type";
-import { ScreeningResultsQueryKeys, ScreeningQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys"
+import { ApplicationQueryKeys, ScreeningResultsQueryKeys, ScreeningQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys"
 import { getScreeningById } from "@/modules/screening/apis/screenings.api"
 import type { ScreeningsSearchParams, ScreeningSearchParams as ScoredResumeSearchFilterSchema } from "@/modules/screening/types/searchSchema";
 import type { ScreeningResultsPage } from "@/modules/screening/types/screening.type";
@@ -41,9 +41,9 @@ export function useScreeningResultsQuery(
       params
     ),
 
-    queryFn: ({ pageParam }) =>
+    queryFn: ({ pageParam, signal }) =>
 
-      getScoredResumes(screeningId, params, pageParam, limit),
+      getScoredResumes(screeningId, params, pageParam, limit, signal),
 
     initialPageParam: "",
 
@@ -79,7 +79,7 @@ function removeScreeningFromListCache(
         pages: oldData.pages.map((page) => ({
           ...page,
           items: page.items.filter(
-            (resume) => resume.resume_id !== resumeId
+            (resume) => resume.application_id !== resumeId
           ),
         })),
       };
@@ -107,9 +107,8 @@ export function useScoredResumeUtility(
         resumeId
       );
 
-      queryClient.invalidateQueries({
-        queryKey: ScreeningResultsQueryKeys.screening(screeningId),
-      });
+      queryClient.resetQueries({ queryKey: ScreeningResultsQueryKeys.screening(screeningId) });
+      queryClient.resetQueries({ queryKey: ApplicationQueryKeys.screening(screeningId) });
     },
   });
 }
@@ -126,6 +125,7 @@ type BaseMultiResumeVariables = {
 export type MultiMutationOptions = {
   successMessage?: string;
   errorMessage?: string;
+  refresh?: boolean;
 };
 
 export function useMultiScoredResumeUtility<
@@ -141,9 +141,10 @@ export function useMultiScoredResumeUtility<
     mutationFn,
 
     onSuccess: (_, { screeningId }) => {
-      queryClient.invalidateQueries({
-        queryKey: ScreeningResultsQueryKeys.screening(screeningId),
-      });
+      if (options?.refresh !== false) {
+        queryClient.resetQueries({ queryKey: ScreeningResultsQueryKeys.screening(screeningId) });
+        queryClient.resetQueries({ queryKey: ApplicationQueryKeys.screening(screeningId) });
+      }
 
       if (options?.successMessage) {
         toast.success(options.successMessage)

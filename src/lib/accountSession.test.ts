@@ -12,6 +12,8 @@ describe("assertWritable", () => {
     expect(() => assertWritable("/api/v1/screenings/x/results?limit=10", "POST")).not.toThrow();
     expect(() => assertWritable("/api/v1/screenings/x/results-new?limit=10", "POST")).not.toThrow();
     expect(() => assertWritable("/api/v1/screenings/x/get-applications", "POST")).not.toThrow();
+    expect(() => assertWritable("/api/v1/application/parsed?limit=30", "POST")).not.toThrow();
+    expect(() => assertWritable("/api/v1/application/scored?limit=30", "POST")).not.toThrow();
     expect(() => assertWritable("/api/v1/screenings/x/file-url", "POST")).not.toThrow();
   });
   it("throws ReadOnlyError for writes", () => {

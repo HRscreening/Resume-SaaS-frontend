@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, Loader2, Search } from "lucide-react";
-import type { MatchTierId, StagesMap } from "@/types";
+import type { MatchTierId, StagesMap, RubricCategory } from "@/types";
 import type { CandidateQuery } from "@/modules/screening/hooks/screening/custom/useCandidateQuery";
 import ExperienceRangeSelector from "@/modules/screening/components/shared/filters/ExperienceRangeSelector";
 import { MultiSelectPopover } from "@/modules/screening/components/shared/filters/MultiSelectPopover";
@@ -8,6 +8,7 @@ import { FilterDialog } from "@/modules/screening/components/Screening/filters/F
 import { TIER_OPTIONS } from "./matchTiers";
 import { sortedStages } from "@/lib/stages";
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
+import { TimeRangeFilter } from '@/modules/screening/components/shared/filters/TimeRangeFilter';
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -15,6 +16,7 @@ interface ScreeningToolbarProps {
   screeningId: string;
   candidateQuery: CandidateQuery;
   stages: StagesMap;
+  categories: RubricCategory[];
 }
 
 const matchOptions = TIER_OPTIONS.map((tier) => ({ value: tier.id, label: tier.label, dot: tier.dot }));
@@ -24,10 +26,12 @@ function chipValue(value: unknown): string {
   try { return JSON.stringify(value); } catch { return String(value); }
 }
 
-export function ScreeningToolbar({ screeningId, candidateQuery, stages }: ScreeningToolbarProps) {
+export function ScreeningToolbar({ screeningId, candidateQuery, stages, categories }: ScreeningToolbarProps) {
   const state = candidateQuery.state;
   const [draftQuery, setDraftQuery] = useState(state.screenQuery ?? "");
   const analytics = useAnalytics();
+  const [scope, setScope] = useState<NonNullable<typeof state.screenScope> | "">(state.screenScope ?? "");
+  useEffect(() => setScope(state.screenScope ?? ""), [state.screenScope]);
 
   useEffect(() => setDraftQuery(state.screenQuery ?? ""), [state.screenQuery]);
 
@@ -41,7 +45,7 @@ export function ScreeningToolbar({ screeningId, candidateQuery, stages }: Screen
   const hasScore = state.screenOverallScore !== undefined;
   const hasExperience = (state.sExp?.min ?? 0) > 0 || (state.sExp?.max ?? 50) < 50;
   const hasActiveMustHaveFilter = state.screenMustHavePassed !== undefined;
-  const hasActiveFilters = Boolean(state.screenQuery) || hasStage || hasMatch || hasScore || hasExperience || hasActiveMustHaveFilter;
+  const hasActiveFilters = Boolean(state.screenSort.length || state.sName || state.sCurrentRole || state.sCurrentCompany || state.screenQuery || state.screenActivityTime || Object.keys(state.screenCategoryScores ?? {}).length) || hasStage || hasMatch || hasScore || hasExperience || hasActiveMustHaveFilter;
 
   useEffect(() => {
     const filterCount = (state.screenQuery ? 1 : 0) + Number(hasStage) + Number(hasMatch) + Number(hasScore) + Number(hasExperience) + Number(hasActiveMustHaveFilter);
@@ -64,7 +68,7 @@ export function ScreeningToolbar({ screeningId, candidateQuery, stages }: Screen
         className="flex w-full max-w-2xl items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          candidateQuery.setQuery(draftQuery);
+          candidateQuery.setSearch(draftQuery, scope || undefined);
         }}
       >
         <div className="relative min-w-0 flex-1">
@@ -78,6 +82,13 @@ export function ScreeningToolbar({ screeningId, candidateQuery, stages }: Screen
             className="h-10 pl-9 pr-3"
           />
         </div>
+        <select className="h-10 rounded-lg border px-2 text-sm" aria-label="Search scope" value={scope} onChange={event => setScope(event.target.value as typeof scope)}>
+          <option value="">Automatic</option>
+          <option value="parsed">Resume</option>
+          <option value="scored">Resume Evaluation</option>
+          <option value="voice">Voice Screening</option>
+          <option value="interview">AI Interview</option>
+        </select>
         <button
           type="submit"
           disabled={searchIsLoading}
@@ -89,10 +100,24 @@ export function ScreeningToolbar({ screeningId, candidateQuery, stages }: Screen
       </form>
 
       <div className="flex flex-wrap items-center gap-1.5">
+        <select aria-label="Sort results" className="h-9 rounded-lg border px-2 text-sm" value={state.screenSort[0] ? state.screenSort[0].field + ":" + state.screenSort[0].direction : ""} onChange={event => {
+          const [field, direction] = event.target.value.split(":");
+          candidateQuery.setSort(field ? [{ field, direction: direction as "asc" | "desc" }] : []);
+        }}>
+          <option value="">Default order</option>
+          <option value="overall_score:desc">Highest score</option><option value="overall_score:asc">Lowest score</option>
+          <option value="candidate_name:asc">Name A–Z</option><option value="candidate_name:desc">Name Z–A</option>
+          <option value="experience:desc">Most experience</option><option value="experience:asc">Least experience</option>
+          <option value="stage:asc">Stage A–Z</option><option value="applied_at:desc">Newest applications</option>
+        </select>
+        <TimeRangeFilter value={state.screenActivityTime} onChange={candidateQuery.setActivityTime} activityTypes={['parsed', 'scored', 'voice', 'interview']} defaultActivityType="scored" />
+        {([["sName", "Name"], ["sCurrentRole", "Current role"], ["sCurrentCompany", "Current company"]] as const).map(([key, label]) => (
+          <input key={key + (state[key] ?? "")} aria-label={label} placeholder={label} defaultValue={state[key] ?? ""} className="h-9 w-32 rounded-lg border px-2 text-sm" onBlur={event => { if (event.target.value !== (state[key] ?? "")) candidateQuery.setFilter(key, event.target.value || undefined); }} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />
+        ))}
         <ExperienceRangeSelector setExperienceRange={candidateQuery.setExperience} initialRange={state.sExp} />
         <MultiSelectPopover label="Stage" options={stageOptions} value={state.screenStage} onChange={(value) => candidateQuery.setStage(value as string[])} emptyHint="No stages configured" />
         <MultiSelectPopover label="Match" options={matchOptions} value={state.screenMatch as MatchTierId[]} onChange={(value) => candidateQuery.setMatch(value as MatchTierId[])} />
-        <FilterDialog categories={[]} onCategoryChange={() => undefined} onOverallChange={candidateQuery.setOverallRange} state={state} />
+        <FilterDialog categories={categories} onCategoryChange={candidateQuery.setCategoryRange} onOverallChange={candidateQuery.setOverallRange} state={state} />
         <DropdownMenu>
           <DropdownMenuTrigger
             className={`h-9 px-3 rounded-lg cursor-pointer text-sm font-medium flex items-center gap-2 whitespace-nowrap outline-none ${hasActiveMustHaveFilter

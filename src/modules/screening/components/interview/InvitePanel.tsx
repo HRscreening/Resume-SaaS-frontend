@@ -31,16 +31,20 @@ export function InvitePanel({
 
   const { data: candidatesPage, isLoading, isError } = useQuery({
     queryKey: ["interview-invite-candidates", screeningId, entryStage],
-    queryFn: () =>
-      getScoredResumes(
-        screeningId,
-        screeningSearchSchema.parse({ screenStage: [entryStage] }),
-        null,
-        MAX_INVITE_CANDIDATES,
-      ),
+    queryFn: async () => {
+      const params = screeningSearchSchema.parse({ screenStage: [entryStage] });
+      const items: RankedCandidate[] = [];
+      let cursor: string | null = null;
+      do {
+        const page = await getScoredResumes(screeningId, params, cursor, Math.min(30, MAX_INVITE_CANDIDATES - items.length));
+        items.push(...page.items.filter(item => Boolean(item.resume_id)));
+        cursor = page.has_more ? page.next_cursor : null;
+      } while (cursor && items.length < MAX_INVITE_CANDIDATES);
+      return { items };
+    },
     enabled: ready,
   });
-  const candidates: RankedCandidate[] = candidatesPage?.items ?? [];
+  const candidates = (candidatesPage?.items ?? []).filter((candidate): candidate is RankedCandidate & { resume_id: string } => Boolean(candidate.resume_id));
 
   const inviteMutation = useMutation({
     mutationFn: (resumeIds: string[]) => createInterviewInvites(screeningId, resumeIds),

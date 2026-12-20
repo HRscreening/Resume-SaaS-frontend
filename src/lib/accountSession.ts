@@ -17,6 +17,7 @@ export function accountRole(): AccountRole { return role; }
 // reaches the permission check. It stays in this client allow-list only so
 // clearSessionHint() never throws for a viewer. Server decides on drift.
 const READ_ONLY_POST = [
+  /^\/api\/v1\/application\/(parsed|scored)(\?|$)/,
   /\/results(?:-new)?(\?|$)/, /\/get-applications(\?|$)/, /\/file-url(\?|$)/,
   /\/export(\?|$)/, /\/export-selected(\?|$)/, /\/export\/applications\/selected(\?|$)/,
   /\/resumes\/download(\?|$)/, /\/session-hint\/(set|clear)(\?|$)/,

@@ -81,6 +81,7 @@ export default function CandidateRow({
         archive: "Archiving",
         unarchive: "Unarchiving",
         delete: "Deleting",
+        undelete: "Restoring",
     };
 
     // total number of visible <td>s in this row, needed for the overlay's colSpan
@@ -139,7 +140,7 @@ export default function CandidateRow({
 
                         <div className="min-w-0 flex-1">
                             <p className="text-sm font-semibold text-[#0F0F0F] truncate">
-                                {formatName(candidate.candidate_name)}
+                                {formatName(candidate.candidate_name ?? 'Unnamed candidate')}
                             </p>
 
                             {candidate.candidate_email && (

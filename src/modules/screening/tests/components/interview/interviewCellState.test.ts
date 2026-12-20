@@ -2,7 +2,7 @@
 // invite keeps its link after a reload, and a candidate the screening round
 // has not cleared is told why before any setup action is offered.
 import { describe, expect, it } from "vitest";
-import { interviewCellState, interviewScoreClass } from "./interviewCellState";
+import { interviewCellState, interviewScoreClass } from "@/modules/screening/components/interview/interviewCellState";
 import type { CandidateInterviewSummary } from "@/modules/screening/types/screening.type";
 
 const interview = (over: Partial<CandidateInterviewSummary> = {}): CandidateInterviewSummary => ({

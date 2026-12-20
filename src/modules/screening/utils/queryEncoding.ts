@@ -1,7 +1,7 @@
 import { ScreeningSearchParams as ScoredResumeSearchFilterSchema, ApplicationsSearchParams } from "@/modules/screening/types/searchSchema";
 import { Application } from "../types/application.type";
 import { DEFAULT_MIN, DEFAULT_MAX } from "@/modules/screening/types/searchSchema";
-import type { RangeFilter } from "@/modules/screening/types/searchSchema";
+import type { RangeFilter, ApplicationSearchRequest } from "@/modules/screening/types/searchSchema";
 import { normalizeActivityTimeForApi } from "@/modules/screening/utils/activityTime";
 
 /**
@@ -33,7 +33,7 @@ export function buildScreeningQuery(
 
   const qs = new URLSearchParams();
 
-  qs.set("limit", String(limit));
+  qs.set("limit", String(Math.min(30, Math.max(1, limit))));
 
   if (cursor) {
     qs.set("cursor", cursor);
@@ -208,7 +208,7 @@ export function buildAdvancedSearchFiltersBody(
 // ): URLSearchParams {
 //   const qs = new URLSearchParams();
 
-//   qs.set("limit", String(limit));
+//   qs.set("limit", String(Math.min(30, Math.max(1, limit))));
 
 //   if (cursor) {
 //     qs.set("cursor", cursor);
@@ -224,7 +224,7 @@ export function buildApplicationQuery(
 ): URLSearchParams {
   const qs = new URLSearchParams();
 
-  qs.set("limit", String(limit));
+  qs.set("limit", String(Math.min(30, Math.max(1, limit))));
 
   if (cursor) {
     qs.set("cursor", cursor);
@@ -318,5 +318,47 @@ export function buildApplicationFiltersBody(params: ApplicationsSearchParams) {
     pors: params.pors || undefined,
     skills: params.skills || undefined,
     lang: params.lang || undefined,
+  };
+}
+
+/** Translate the existing table state into the unified search contract. */
+export function buildApplicationSearchBody(
+  params: ApplicationsSearchParams | ScoredResumeSearchFilterSchema,
+  screeningId?: string,
+): ApplicationSearchRequest {
+  const boundary = screeningId !== undefined
+    ? { boundary: "job" as const, screening_id: screeningId }
+    : { boundary: "account" as const };
+  const parsed = "appType" in params;
+  const legacy = parsed ? buildApplicationFiltersBody(params) : buildScreeningFiltersBody(params);
+  const activity = legacy.activity_time;
+  const activity_time = activity && (activity.time_min || activity.time_max)
+    ? { activity_type: activity.activity_type, time_min: activity.time_min ?? undefined, time_max: activity.time_max ?? undefined }
+    : undefined;
+  const user_query = (parsed ? params.appQuery : params.screenQuery)?.trim() || undefined;
+  type SearchSort = NonNullable<ApplicationSearchRequest['sort']>[number];
+  const fields: SearchSort['field'][] = ['overall_score', 'experience', 'name', 'candidate_name', 'stage', 'applied_at'];
+  const rawSort: { field: string; direction: 'asc' | 'desc' }[] | undefined = legacy.sort;
+  const sort = rawSort?.filter((rule): rule is SearchSort => fields.includes(rule.field as SearchSort['field']));
+  const common = {
+    ...boundary,
+    type: legacy.type,
+    user_query,
+    user_defined_scope: user_query ? (parsed ? params.appScope : params.screenScope) : undefined,
+    name: legacy.name,
+    experience: legacy.exp,
+    current_role: legacy.current_role,
+    current_company: legacy.current_company,
+    activity_time,
+    sort: sort?.length ? sort : undefined,
+  };
+  if (parsed) return { ...common, stages: params.appStages?.length ? params.appStages : undefined };
+  return {
+    ...common,
+    stages: params.screenStage?.length ? params.screenStage : undefined,
+    match: params.screenMatch?.length ? params.screenMatch : undefined,
+    must_have_passed: params.screenMustHavePassed,
+    overall_score: params.screenOverallScore,
+    category_scores: params.screenCategoryScores && Object.keys(params.screenCategoryScores).length ? params.screenCategoryScores : undefined,
   };
 }

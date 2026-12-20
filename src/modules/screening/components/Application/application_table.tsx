@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useInView } from "react-intersection-observer";
 import type { Application } from "@/modules/screening/types/application.type";
 import CandidateRow from "@/modules/screening/components/Application/application_row";
@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { type ApplicationsSearchParams, applicationSearchSchema } from "@/modules/screening/types/searchSchema"
 import { useApplicationActions } from "@/modules/screening/hooks/application/custom/useApplicationActions";
 import { useAccount } from "@/hooks/useAccount";
+import { useQueryClient } from '@tanstack/react-query';
+import { ApplicationQueryKeys } from '@/modules/shared/queryKeys/screeningQueryKeys';
 import { getApplicationIds } from "@/modules/screening/apis/getApplicationIds";
 
 interface ApplicationTableProps {
@@ -43,7 +45,7 @@ export function ApplicationTable({
     // Per-row "..." menu mixes read items (Resume download) with write items
     // wired to live mutations (Archive/Unarchive/Delete). A viewer only gets
     // the read items.
-    const WRITE_MENU_LABELS = new Set(["Archive", "Unarchive", "Delete"]);
+    const WRITE_MENU_LABELS = new Set(["Archive", "Unarchive", "Delete", "Restore"]);
     const MenuOptions = canWrite ? menuOptions : menuOptions.filter((o) => !WRITE_MENU_LABELS.has(o.label));
 
     
@@ -76,6 +78,10 @@ export function ApplicationTable({
         !allVisibleSelected;
 
     const [selectingAll, setSelectingAll] = useState(false);
+    const queryClient = useQueryClient();
+    const requestSignature = JSON.stringify([screeningId, applicationSearchParams]);
+    const currentSignature = useRef(requestSignature);
+    currentSignature.current = requestSignature;
 
     // Rows load 30 at a time as you scroll, so the header checkbox asks the
     // server for every matching id instead of selecting only the loaded rows.
@@ -87,7 +93,12 @@ export function ApplicationTable({
         }
         setSelectingAll(true);
         try {
-            const { ids, truncated } = await getApplicationIds(screeningId, applicationSearchParams);
+            const { ids, truncated, pages, pageParams } = await getApplicationIds(screeningId, applicationSearchParams);
+            if (currentSignature.current !== requestSignature) return;
+            const queryKey = ApplicationQueryKeys.getApplications(screeningId, applicationSearchParams);
+            await queryClient.cancelQueries({ queryKey, exact: true });
+            if (currentSignature.current !== requestSignature) return;
+            queryClient.setQueryData(queryKey, { pages, pageParams });
             togglePageSelection([...ids, ...visibleIds], select);
             if (select && truncated) {
                 toast.info(`Selected the first ${ids.length.toLocaleString()} applications.`);

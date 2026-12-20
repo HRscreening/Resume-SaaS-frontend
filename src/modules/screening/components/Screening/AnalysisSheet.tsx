@@ -36,7 +36,7 @@ type AnalysisSheetProps = {
   resume_id: string;
   candidate: Pick<
     RankedCandidate,
-    "candidate_name" | "candidate_email" | "filename" | "has_unread_activity" | "unread_activity_count"
+    "application_id" | "candidate_name" | "candidate_email" | "filename" | "has_unread_activity" | "unread_activity_count"
   >;
 };
 
@@ -90,7 +90,7 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
   const { search, navigate, setScreenId, setAnalysisTab } = useScreeningDetailsNavigation();
 
   const tab = search.analysisTab ?? "scorecard";
-  const open = search.screenId === resume_id;
+  const open = search.screenId === candidate.application_id;
   const needsFullResult = tab === "resume" || tab === "profile" || tab === "scorecard";
   const analytics = useAnalytics();
   const trackedOpen = useRef(false);   
@@ -109,7 +109,7 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
       navigate({
         search: (prev) => ({
           ...prev,
-          screenId: resume_id,
+          screenId: candidate.application_id,
           analysisTab: "scorecard",
         }),
         replace: true,
@@ -133,7 +133,7 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
     isError,
     error,
   } = useCandidateScreeningDetail(screening_id, resume_id, {
-    enabled: open && needsFullResult,
+    enabled: open && needsFullResult && Boolean(resume_id),
   });
 
 
@@ -621,7 +621,7 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
           {
             tab === "note" && (
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-2">
-                <NotesTab screeningId={screening_id} resumeId={resume_id}/>
+                <NotesTab screeningId={screening_id} resumeId={candidate.application_id}/>
               </div>
             )
           }

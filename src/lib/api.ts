@@ -189,7 +189,7 @@ export async function createJob_v1(
 export async function createJobNew(
   data: FormData,
 ): Promise<{ screening_id: string; rubric: Rubric }> {
-  return requestFormData("/api/v1/screenings/create-job-new", data);
+  return requestFormData("/api/v2/screenings/create-job-new", data);
 }
 
 function buildUploadHeaders(
@@ -426,11 +426,11 @@ export async function downloadJDPdf(
 }
 
 export async function listScreenings(): Promise<Screening[]> {
-  return request<Screening[]>("/api/v1/screenings");
+  return request<Screening[]>("/api/v2/screenings");
 }
 
 export async function getScreening(id: string): Promise<Screening> {
-  return request<Screening>(`/api/screenings/${id}`);
+  return request<Screening>(`/api/v2/screenings/${id}`);
 }
 
 // New paginated results endpoint. Backend no longer returns per-criterion
@@ -624,7 +624,7 @@ export async function downloadVoiceScorecard(
 }
 
 export async function deleteScreening(id: string): Promise<void> {
-  return request<void>(`/api/screenings/${id}`, { method: "DELETE" });
+  return request<void>(`/api/v2/screenings/${id}`, { method: "DELETE" });
 }
 
 // Update a screening's rubric. Backend endpoint TBD — assumes PATCH /rubric
@@ -658,7 +658,7 @@ export async function rescoreScreening(
 }
 
 // Persist the full stages configuration for a screening. Backend contract:
-// POST /api/screenings/:id/save-stages with the StagesMap as the raw body
+// POST /api/v2/screenings/:id/save-stages with the StagesMap as the raw body
 // (not wrapped). Always send the complete current map — the endpoint
 // replaces, not merges.
 

@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { createPendingRescore, readPendingRescore, markPendingRescoreReady, consumePendingRescore, discardPendingRescore } from "./pendingRescore";
+import { createPendingRescore, readPendingRescore, markPendingRescoreReady, consumePendingRescore, discardPendingRescore } from "@/modules/screening/utils/pendingRescore";
 
 beforeEach(() => {
   const store = new Map<string, string>();

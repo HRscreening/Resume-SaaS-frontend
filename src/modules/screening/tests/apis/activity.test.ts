@@ -5,7 +5,7 @@ import {
   getScreeningActivity,
   markApplicationCandidateActivityRead,
   markCandidateActivityRead,
-} from "./activity";
+} from "@/modules/screening/apis/activity";
 import { uiSearchSchema } from "@/modules/screening/types/searchSchema";
 
 const requestMock = vi.hoisted(() => vi.fn());

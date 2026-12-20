@@ -21,7 +21,7 @@ import { useScreeningDetailsNavigation } from "@/modules/screening/hooks/shared/
 import { ScreeningToolbar } from "@/modules/screening/components/Screening/filters/ScreeningToolbar";
 import { CustomMenuButton } from "@/modules/screening/components/shared/MenuButton"
 import { type ScreeningDetailsSearchParams } from "@/modules/screening/types/searchSchema"
-import { CircleCheck, Archive, RefreshCw } from "lucide-react";
+import { CircleCheck, Archive, RefreshCw, Trash2 } from "lucide-react";
 import AnalysisSheetSkeleton from "@/modules/screening/components/Screening/AnalysisSheetSkeleton";
 import CandidateMultiSelectToolBar from "@/modules/screening/components/Screening/CandidateMultiSelectToolBar";
 import { useAccount } from "@/hooks/useAccount";
@@ -36,7 +36,7 @@ type TableOptions = typeof tableOptions[number];
 const options = [
     { icon: <CircleCheck size={12} />, label: tableOptions[1] },
     { icon: <Archive size={12} />, label: tableOptions[2] },
-    // { icon: <Trash2 size={12} />, label: tableOptions[3] }
+    { icon: <Trash2 size={12} />, label: tableOptions[3] }
 ]
 
 type Sections = "Applications" | "Screening";
@@ -86,15 +86,7 @@ function ScreeningDetailContent({
     const candidates = data?.pages.flatMap((page) => page.items) ?? []
     const interviewRound = data?.pages[0]?.interview_round ?? { id: null, state: "none" as const };
     const analysisOpen = search.tab === "Screening" && search.screenId != undefined;
-    const requestSignature = useMemo(() => JSON.stringify({
-        query: candidateQuery.state.screenQuery,
-        type: candidateQuery.state.screenType,
-        stages: candidateQuery.state.screenStage,
-        match: candidateQuery.state.screenMatch,
-        mustHavePassed: candidateQuery.state.screenMustHavePassed,
-        overall: candidateQuery.state.screenOverallScore,
-        experience: candidateQuery.state.sExp,
-    }), [candidateQuery.state]);
+    const requestSignature = useMemo(() => JSON.stringify([id, candidateQuery.state]), [candidateQuery.state]);
     const previousRequestSignature = useRef(requestSignature);
     const recoveringCursor = useRef(false);
 
@@ -102,7 +94,8 @@ function ScreeningDetailContent({
         if (previousRequestSignature.current === requestSignature) return;
         previousRequestSignature.current = requestSignature;
         clearSelection();
-    }, [clearSelection, requestSignature]);
+        if ((data?.pages.length ?? 0) > 1) void queryClient.resetQueries({ queryKey: ScreeningResultsQueryKeys.getScreenings(id, candidateQuery.state), exact: true });
+    }, [clearSelection, requestSignature, data?.pages.length, queryClient, id, candidateQuery.state]);
 
     useEffect(() => {
         if (!(resultsError instanceof ApiError) || resultsError.status !== 400 || !data?.pages.length) {
@@ -210,7 +203,7 @@ function ScreeningDetailContent({
 
     const tableControls = (
         <div className="my-3 flex items-center justify-between gap-2">
-            <ScreeningToolbar screeningId={id} candidateQuery={candidateQuery} stages={stagesMap} />
+            <ScreeningToolbar screeningId={id} candidateQuery={candidateQuery} stages={stagesMap} categories={rubricCategories} />
             <div className="shrink-0 flex h-9 items-center rounded-lg border border-[#D4D4D4]">
                 <CustomMenuButton selectedOption={search.screenType} options={options} triggerClassName="h-full rounded-r-none border-0 hover:bg-[#E8E5DF]" handleOptionClick={(option: TableOptions) => {
                     setScreenType(option as ScreeningDetailsSearchParams["screenType"]);
@@ -266,17 +259,18 @@ function ScreeningDetailContent({
 
     // ! to be fixed: this is a hack to avoid TS error, but it should be fixed in the future
     async function handleCandidateStageChange(
-        resume_id: string,
-        scoreId: string,
+        applicationId: string,
+        scoreId: string | null,
         next: HiringStage
     ) {
         await changeStageMutation.mutateAsync({
+            applicationId,
             scoreId,
             stage: next,
         });
     }
 
-    const totalCandidates = screening.screened_cnt ?? 0;
+    const totalCandidates = data?.pages[0]?.total_count ?? screening.screened_cnt ?? 0;
 
     return (
         <div>
@@ -298,14 +292,14 @@ function ScreeningDetailContent({
                 )}
 
 
+                <p className="text-sm text-[#737373]">{totalCandidates.toLocaleString()} matching applications</p>
                 <div className="overflow-x-auto">
                     {(candidates.length > 0 ||
                         (totalCandidates > 0) ||
                         (!showSelectedOnly)) &&
                         (() => {
                             const selectedList = candidates
-                                .filter(candidate => selectedCandidates.has(candidate.resume_id))
-                                .sort((a, b) => a.rank - b.rank);
+                                .filter(candidate => selectedCandidates.has(candidate.application_id));
                             const tableCandidates = showSelectedOnly ? selectedList : candidates;
                             return (
                                 <CandidatesTable
@@ -314,7 +308,7 @@ function ScreeningDetailContent({
                                     interviewRound={interviewRound}
 
                                     loading={isLoading}
-                                    hasMore={hasNextPage}
+                                    hasMore={hasNextPage && !resultsError}
                                     loadingMore={isFetchingNextPage}
                                     onLoadMore={fetchNextPage}
                                     backgGroundFetching={isFetching}
@@ -352,6 +346,7 @@ function ScreeningDetailContent({
             
             { candidates.length > 0 && !isLoading && search.tab === "Screening" &&
                 <CandidateMultiSelectToolBar
+                candidates={candidates}
                 startingRescore={startingRescore}
                 analysisOpen={analysisOpen}
                 stages={screening.stages}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { finishedBatchIds, mergeProgress } from "./batchLifecycle";
+import { finishedBatchIds, mergeProgress } from "@/modules/screening/hooks/shared/batchLifecycle";
 
 describe("finishedBatchIds", () => {
     it("reports batches that were active and no longer are", () => {

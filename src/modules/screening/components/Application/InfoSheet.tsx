@@ -125,7 +125,7 @@ const InfoSheet = ({ candidate, open, disabled = false }: { candidate: Applicati
 
   useAutoReadCandidateActivity({
     screeningId,
-    resumeId: candidate.id,
+    resumeId: candidate.resume_id ?? '',
     open,
     hasUnreadActivity: candidate.has_unread_activity,
     source: "application",
@@ -221,7 +221,7 @@ const InfoSheet = ({ candidate, open, disabled = false }: { candidate: Applicati
             <div className="min-h-0 flex-1 overflow-y-auto">
               <CandidateActivityTimeline
                 screeningId={screeningId}
-                resumeId={candidate.id}
+                resumeId={candidate.resume_id ?? ''}
                 enabled={open}
                 source="application"
               />

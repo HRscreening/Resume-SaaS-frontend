@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { saveScreeningStages, updateCandidateStage } from "@/modules/screening/apis/stages";
 import type { StagesMap, Screening, HiringStage } from "@/modules/screening/types/screening.type";
-import { ScreeningResultsQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
+import { ApplicationQueryKeys, ScreeningResultsQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
 import  {ScreeningQueryKeys} from "@/modules/shared/queryKeys/screeningQueryKeys"
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
 
@@ -11,22 +11,23 @@ export function useChangeCandidateStageMutation(screeningId: string) {
     const analytics = useAnalytics();
 
     return useMutation({
-        mutationFn: ({ scoreId, stage }: {
-            scoreId: string;
+        mutationFn: ({ applicationId, scoreId, stage }: {
+            applicationId: string;
+            scoreId: string | null;
             stage: HiringStage;
         }) => {
             // console.log("mutationFn", scoreId, stage);
-            return updateCandidateStage(scoreId, stage)
+            return updateCandidateStage(screeningId, applicationId, stage)
         },
         onSuccess: (_data, variables) => {
-            analytics.track(AnalyticsEvent.FUNNEL_STAGE_CHANGED, {
+            if (variables.scoreId) analytics.track(AnalyticsEvent.FUNNEL_STAGE_CHANGED, {
                 screeningId,
                 scoreId: variables.scoreId,
                 stage: variables.stage,
             });
         },
 
-        onMutate: async ({ scoreId, stage }) => {
+        onMutate: async ({ applicationId, stage }) => {
 
             await queryClient.cancelQueries({
                 queryKey: ScreeningResultsQueryKeys.screening(screeningId),
@@ -45,7 +46,7 @@ export function useChangeCandidateStageMutation(screeningId: string) {
                         pages: old.pages.map((page: any) => ({
                             ...page,
                             items: page.items.map((candidate: any) =>
-                                candidate.score_id === scoreId
+                                candidate.application_id === applicationId
                                     ? {
                                         ...candidate,
                                         stage,
@@ -67,9 +68,8 @@ export function useChangeCandidateStageMutation(screeningId: string) {
         },
 
         onSettled: () => {
-            queryClient.invalidateQueries({
-                queryKey: ScreeningResultsQueryKeys.screening(screeningId),
-            });
+            queryClient.resetQueries({ queryKey: ScreeningResultsQueryKeys.screening(screeningId) });
+            queryClient.resetQueries({ queryKey: ApplicationQueryKeys.screening(screeningId) });
         },
     });
 }

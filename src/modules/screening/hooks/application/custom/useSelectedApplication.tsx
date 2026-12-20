@@ -35,7 +35,7 @@ export function SelectedApplicationsProvider({
 }) {
 
     const [showSelectedOnly, setShowSelectedOnly] = useState(false);
-    const storageKey = `job:selected-applications:${screening_id}`;
+    const storageKey = `job:selected-application-ids:${screening_id}`;
 
     const [selectedApplications, setSelectedApplications] = useState<Set<string>>((
         () => {

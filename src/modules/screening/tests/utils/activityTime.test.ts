@@ -7,7 +7,7 @@ import {
   resolveActivityPreset,
   resolveRelativeActivityTime,
   resolveTimestampWindow,
-} from "./activityTime";
+} from "@/modules/screening/utils/activityTime";
 
 describe("activity time ranges", () => {
   it("uses an exclusive next-day boundary for today", () => {

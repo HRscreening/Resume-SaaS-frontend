@@ -325,6 +325,13 @@ export function useApplicationQuery(
     return {
         state: applicationSearchParams,
 
+        setStages: (stages: string[]) => pushState({ ...applicationSearchParams, appStages: stages.length ? stages : undefined }),
+        setSearch: (query: string, scope?: 'parsed') => navigate({
+            to: "/screenings/$id",
+            params: { id: screeningId },
+            search: prev => ({ ...prev, appQuery: query.trim() || undefined, appScope: scope }) as never,
+            replace: true,
+        }),
         setType,
         setName,
         setExperience,

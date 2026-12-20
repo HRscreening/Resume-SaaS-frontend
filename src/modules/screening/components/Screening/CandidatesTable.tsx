@@ -28,7 +28,7 @@ interface CandidatesTableProps {
 
   // Stage configuration for the screening and per-candidate updates.
   stages: StagesMap;
-  onCandidateStageChange: (resumeId: string, scoreId: string, next: HiringStage) => void;
+  onCandidateStageChange: (applicationId: string, scoreId: string | null, next: HiringStage) => void;
   onManageStages?: () => void;
   // Filter / sort / search state. When provided, the toolbar + chips render
   // and column headers become sortable. Optional so callers in selection
@@ -69,7 +69,7 @@ export function CandidatesTable({
   // Per-row "..." menu mixes read items (ScoreCard/Profile/Voice/Resume/Expand)
   // with write items wired to live mutations or dialogs (Rescore/Share/Archive/
   // Unarchive/Delete). A viewer only gets the read items.
-  const WRITE_MENU_LABELS = new Set(["Rescore", "Share", "Archive", "Unarchive", "Delete"]);
+  const WRITE_MENU_LABELS = new Set(["Rescore", "Share", "Archive", "Unarchive", "Delete", "Restore"]);
   const visibleMenuOptions = canWrite ? menuOptions : menuOptions.filter((o) => !WRITE_MENU_LABELS.has(o.label));
   // Derive compact from URL params alone so the table layout is stable on
   // page reload — even before candidate data has loaded.
@@ -116,7 +116,7 @@ export function CandidatesTable({
 
   const candidatesSelected = selectedCandidates.size > 0;
   // Header checkbox tri-state — reflects the current page's visible rows.
-  const visibleIds = candidates.map((c) => c.resume_id);
+  const visibleIds = candidates.map((c) => c.application_id);
 
   const visibleSelectedCount = visibleIds.filter((id) =>
     selectedCandidates.has(id)
@@ -306,22 +306,22 @@ export function CandidatesTable({
                     screening_id={screening_id}
                     interviewRound={interviewRound}
                     index={index}
-                    key={c.resume_id}
+                    key={c.application_id}
                     candidate={c}
                     compact={compact}
                     stage={c.stage ?? defaultStage}
                     stages={stages}
-                    onStageChange={(s) => onCandidateStageChange(c.resume_id, c.score_id, s)}
+                    onStageChange={(s) => onCandidateStageChange(c.application_id, c.score_id, s)}
                     onManageStages={canWrite ? onManageStages : undefined}
                     disableStageChange={!canWrite}
                     selectable={selectable}
-                    selected={selectedCandidates.has(c.resume_id)}
+                    selected={selectedCandidates.has(c.application_id)}
                     onToggle={toggleSelection}
-                    isOpen={search.screenId === c.resume_id}
+                    isOpen={search.screenId === (c.application_id)}
                     setScreenId={setScreenId}
 
                     MenuOptions={visibleMenuOptions}
-                    processingStatus={getRowStatus(c.resume_id)}
+                    processingStatus={getRowStatus(c.application_id)}
                     onViwAllNotes={handleViewAllNotes}
                     onVoiceIconClick={onVoiceIconClick}
                     onInterviewIconClick={onInterviewIconClick}
@@ -345,7 +345,7 @@ export function CandidatesTable({
 
 
       </div>
-      {canWrite && isShareDialogOpen && shareCandidate && (
+      {canWrite && isShareDialogOpen && shareCandidate?.resume_id && (
         <ShareReportDialog
           screeningId={screening_id}
           candidateName={shareCandidate.candidate_name}

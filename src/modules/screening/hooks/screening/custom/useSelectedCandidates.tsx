@@ -40,7 +40,7 @@ export function SelectedCandidatesProvider({
     children: ReactNode;
 }) {
 
-    const storageKey = `job:selected-candidates:${screening_id}`;
+    const storageKey = `job:selected-candidate-applications:${screening_id}`;
 
      const [showSelectedOnly, setShowSelectedOnly] = useState<boolean>(false);
     const [selectedCandidates, setSelectedCandidates] = useState<Set<string>>(

@@ -18,6 +18,7 @@ const DEFAULT_LABELS: Record<string, string> = {
     archive: "Archiving",
     unarchive: "Unarchiving",
     delete: "Deleting",
+    undelete: "Restoring",
     download: "Downloading",
 };
 

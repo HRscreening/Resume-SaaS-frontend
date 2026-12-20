@@ -5,16 +5,16 @@ export type GroupedNotes = Record<string, Note[]>;
 
 export const getNotes = async (screening_id: string, resume_id: string): Promise<GroupedNotes | null> => {
     return request<GroupedNotes | null>(
-        `/api/v1/screenings/${screening_id}/get-notes/${resume_id}`,
+        `/api/v1/application/${screening_id}/${resume_id}/notes`,
     );
 }
 
-export const addNote = async (screening_id: string, resume_id: string, note: string): Promise<Note | null> => {
+export const addNote = async (screening_id: string, resume_id: string, note: string): Promise<string> => {
     const formData = new FormData();
     formData.append("note", note);
 
-    return requestFormData<Note | null>(
-        `/api/v1/screenings/${screening_id}/add-note/${resume_id}`,
+    return requestFormData<string>(
+        `/api/v1/application/${screening_id}/${resume_id}/notes`,
         formData,
     );
 }
