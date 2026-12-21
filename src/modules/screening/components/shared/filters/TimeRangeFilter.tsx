@@ -1,13 +1,7 @@
 import { useEffect, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, Clock3, Minus, Plus } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Popover } from "radix-ui";
+import { FilterDropdown } from "@/modules/screening/components/shared/filters/FilterDropdown";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/input";
 import type { ActivityTimeFilter, ActivityType } from "@/modules/screening/types/searchSchema";
@@ -135,11 +129,11 @@ export function TimeRangeFilter({
 
   return (
     <div className="flex items-center gap-1.5">
-      <DropdownMenu open={open} onOpenChange={(next) => {
+      <Popover.Root open={open} onOpenChange={(next) => {
         setOpen(next);
         if (!next) setCustomMode(null);
       }}>
-        <DropdownMenuTrigger
+        <Popover.Trigger
           aria-label="Filter by activity time"
           className={`flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium outline-none transition-colors ${
             value
@@ -150,227 +144,194 @@ export function TimeRangeFilter({
           <CalendarDays size={14} className={value ? "text-[#C17A3D]" : "text-[#737373]"} />
           <span className="max-w-40 truncate">{timeLabel ?? "Time"}</span>
           <ChevronDown size={14} className={`text-[#A3A3A3] transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
-        </DropdownMenuTrigger>
+        </Popover.Trigger>
 
-        <DropdownMenuContent
-          align="start"
-          sideOffset={6}
-          className="max-h-[calc(100vh-5rem)] w-[calc(100vw-1rem)] max-w-lg overflow-y-auto rounded-xl border border-[#E5E5E5] bg-white p-2 shadow-lg sm:w-[32rem]"
-          onCloseAutoFocus={(event) => event.preventDefault()}
-        >
-          {activityTypes.length > 1 && (
-            <>
-              <div
-                className="p-2"
-                onPointerDown={(event) => event.stopPropagation()}
-              >
-                <label className="block text-[10px] font-semibold uppercase tracking-wide text-[#A3A3A3]">
-                  Activity type
-                  <select
-                    aria-label="Activity type"
-                    value={activityType}
-                    onChange={(event) => changeActivity(event.target.value as ActivityType)}
-                    className="mt-1.5 h-9 w-full rounded-md border border-[#D4D4D4] bg-white px-2.5 text-sm font-medium normal-case tracking-normal text-[#262626] outline-none focus:border-[#A3A3A3]"
+        <Popover.Portal>
+          <Popover.Content
+            align="start"
+            sideOffset={6}
+            className="z-50 max-h-[calc(100vh-5rem)] w-[calc(100vw-1rem)] max-w-[320px] overflow-y-auto rounded-lg border border-[#E5E5E5] bg-white p-2.5 shadow-md"
+            onOpenAutoFocus={(event) => event.preventDefault()}
+          >
+            {activityTypes.length > 1 && (
+              <div className="mb-2.5 space-y-1 border-b border-[#E5E5E5] pb-2.5">
+                <p className="text-[11px] font-medium text-[#737373]">Activity type</p>
+                <FilterDropdown
+                  label="Activity type"
+                  value={activityType}
+                  groups={[{ options: activityTypes.map((type) => ({ value: type, label: ACTIVITY_LABELS[type] })) }]}
+                  onChange={changeActivity}
+                />
+              </div>
+            )}
+
+            {customMode ? (
+              <div className="space-y-2">
+                <div className="mb-2 flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Back to time presets"
+                    onClick={() => setCustomMode(null)}
+                    className="-ml-1 text-[#737373]"
                   >
-                    {activityTypes.map((type) => (
-                      <option key={type} value={type}>
-                        {ACTIVITY_LABELS[type]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <DropdownMenuSeparator className="my-1 bg-[#E5E5E5]" />
-            </>
-          )}
-
-          {customMode ? (
-            <div className="p-2" onPointerDown={(event) => event.stopPropagation()}>
-              <div className="mb-4 flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Back to time presets"
-                  onClick={() => setCustomMode(null)}
-                  className="-ml-1 text-[#737373]"
-                >
-                  <ChevronLeft />
-                </Button>
-                <div>
-                  <p className="text-sm font-semibold text-[#262626]">
-                    {customMode === "from-date" && "From custom date until now"}
-                    {customMode === "fixed-range" && "Custom fixed date range"}
-                    {customMode === "timestamp" && "Jump to timestamp"}
-                  </p>
-                  <p className="text-xs text-[#737373]">Times use your local timezone</p>
+                    <ChevronLeft />
+                  </Button>
+                  <div>
+                    <p className="text-xs font-medium text-[#262626]">
+                      {customMode === "from-date" && "From custom date until now"}
+                      {customMode === "fixed-range" && "Custom fixed date range"}
+                      {customMode === "timestamp" && "Jump to timestamp"}
+                    </p>
+                    <p className="text-[11px] text-[#737373]">Times use your local timezone</p>
+                  </div>
                 </div>
-              </div>
-              {customMode === "timestamp" ? (
-                <>
-                  <div className="relative">
-                    <Clock3 className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-[#A3A3A3]" />
-                    <Input
-                      type="text"
-                      aria-label="ISO or Unix timestamp"
-                      placeholder="e.g. 2026-12-02T18:24:34Z, 1796235874"
-                      value={timestampInput}
-                      onChange={(event) => setTimestampInput(event.target.value)}
-                      className="h-9 pl-9 text-sm"
-                    />
-                  </div>
-                  <div className="mt-3 flex items-center gap-2 text-xs text-[#262626]">
-                    <span className="font-medium">Window:</span>
-                    <select
-                      aria-label="Timestamp window"
-                      value={timestampWindow}
-                      onChange={(event) => setTimestampWindow(Number(event.target.value))}
-                      className="h-8 rounded-md border border-[#D4D4D4] bg-white px-2 outline-none focus:border-[#A3A3A3]"
-                    >
-                      <option value={5}>5 min</option>
-                      <option value={10}>10 min</option>
-                      <option value={60}>1 hour</option>
-                    </select>
-                    <select
-                      aria-label="Timestamp window position"
-                      value={timestampPosition}
-                      onChange={(event) => setTimestampPosition(event.target.value as TimestampWindowPosition)}
-                      className="h-8 rounded-md border border-[#D4D4D4] bg-white px-2 outline-none focus:border-[#A3A3A3]"
-                    >
-                      <option value="before">before</option>
-                      <option value="around">around</option>
-                      <option value="after">after</option>
-                    </select>
-                  </div>
-                </>
-              ) : (
-                <div className={customMode === "fixed-range" ? "grid gap-3 sm:grid-cols-2" : ""}>
-                  <label className="block text-xs font-medium text-[#737373]">
-                    {customMode === "fixed-range" ? "Start (inclusive)" : "Local date and time"}
-                    <Input
-                      type="datetime-local"
-                      value={customStart}
-                      onChange={(event) => setCustomStart(event.target.value)}
-                      className="mt-1.5 h-9 text-sm"
-                    />
-                  </label>
-                  {customMode === "fixed-range" && (
-                    <label className="block text-xs font-medium text-[#737373]">
-                      End (exclusive)
+                {customMode === "timestamp" ? (
+                  <>
+                    <div className="relative">
+                      <Clock3 className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-[#A3A3A3]" />
+                      <Input
+                        type="text"
+                        aria-label="ISO or Unix timestamp"
+                        placeholder="e.g. 2026-12-02T18:24:34Z, 1796235874"
+                        value={timestampInput}
+                        onChange={(event) => setTimestampInput(event.target.value)}
+                        className="h-7 rounded pl-7 text-[11px] md:text-[11px]"
+                      />
+                    </div>
+                    <div className="mt-2 grid grid-cols-[auto_1fr_1fr] items-center gap-1.5 text-[11px] text-[#404040]">
+                      <span className="font-medium">Window</span>
+                      <FilterDropdown
+                        label="Timestamp window"
+                        value={String(timestampWindow)}
+                        groups={[{ options: [{ value: "5", label: "5 min" }, { value: "10", label: "10 min" }, { value: "60", label: "1 hour" }] }]}
+                        onChange={(next) => setTimestampWindow(Number(next))}
+                      />
+                      <FilterDropdown
+                        label="Timestamp window position"
+                        value={timestampPosition}
+                        groups={[{ options: ["before", "around", "after"].map((position) => ({ value: position as TimestampWindowPosition, label: position })) }]}
+                        onChange={setTimestampPosition}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div className={customMode === "fixed-range" ? "grid gap-2" : ""}>
+                    <label className="block text-[11px] font-medium text-[#737373]">
+                      {customMode === "fixed-range" ? "Start (inclusive)" : "Local date and time"}
                       <Input
                         type="datetime-local"
-                        value={customEnd}
-                        onChange={(event) => setCustomEnd(event.target.value)}
-                        className="mt-1.5 h-9 text-sm"
+                        value={customStart}
+                        onChange={(event) => setCustomStart(event.target.value)}
+                        className="mt-1 h-7 rounded text-[11px] md:text-[11px]"
                       />
                     </label>
-                  )}
+                    {customMode === "fixed-range" && (
+                      <label className="block text-[11px] font-medium text-[#737373]">
+                        End (exclusive)
+                        <Input
+                          type="datetime-local"
+                          value={customEnd}
+                          onChange={(event) => setCustomEnd(event.target.value)}
+                          className="mt-1 h-7 rounded text-[11px] md:text-[11px]"
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+                <div className="mt-2 flex justify-end">
+                  <Button
+                    type="button"
+                    disabled={!customIsValid}
+                    onClick={applyCustomRange}
+                    size="xs"
+                    className="min-w-14 rounded bg-[#171717] text-[11px] text-white hover:bg-[#262626]"
+                  >
+                    Apply
+                  </Button>
                 </div>
-              )}
-              <div className="mt-4 flex justify-end">
-                <Button
-                  type="button"
-                  disabled={!customIsValid}
-                  onClick={applyCustomRange}
-                  className="min-w-24 bg-[#171717] text-white hover:bg-[#262626]"
-                >
-                  Apply
-                </Button>
               </div>
-            </div>
-          ) : (
-            <>
-              <div
-                className="p-2"
-                onPointerDown={(event) => event.stopPropagation()}
-              >
-                <label className="block text-[10px] font-semibold uppercase tracking-wide text-[#A3A3A3]">
-                  Quick ranges
-                  <select
-                    aria-label="Quick ranges"
+            ) : (
+              <>
+                <div className="mb-2 space-y-1">
+                  <p className="text-[11px] font-medium text-[#737373]">Quick ranges</p>
+                  <FilterDropdown
+                    label="Quick ranges"
                     value={ACTIVITY_PRESETS.find((preset) => ACTIVITY_PRESET_LABELS[preset] === timeLabel) ?? ""}
-                    onChange={(event) => selectPreset(event.target.value as ActivityPreset)}
-                    className="mt-1.5 h-9 w-full rounded-md border border-[#D4D4D4] bg-white px-2.5 text-sm font-medium normal-case tracking-normal text-[#262626] outline-none focus:border-[#A3A3A3]"
-                  >
-                    <option value="" disabled>
-                      Select a quick range
-                    </option>
-                    {ACTIVITY_PRESETS.map((preset) => (
-                      <option key={preset} value={preset}>
-                        {ACTIVITY_PRESET_LABELS[preset]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <DropdownMenuSeparator className="my-1.5 bg-[#E5E5E5]" />
-              <div className="flex items-center gap-2 rounded-lg bg-[#FAFAFA] px-2.5 py-2 text-sm text-[#262626]" onPointerDown={(event) => event.stopPropagation()}>
-                <span className="shrink-0">In the last</span>
-                <div className="flex h-8 items-center rounded-md border border-[#D4D4D4] bg-white">
-                  <button
-                    type="button"
-                    aria-label="Decrease time amount"
-                    onClick={() => updateRelativeRange(Math.max(1, amount - 1), unit)}
-                    className="flex h-full w-7 items-center justify-center text-[#737373] hover:bg-[#F5F5F5]"
-                  >
-                    <Minus size={12} />
-                  </button>
-                  <span className="w-7 text-center tabular-nums">{amount}</span>
-                  <button
-                    type="button"
-                    aria-label="Increase time amount"
-                    onClick={() => updateRelativeRange(Math.min(999, amount + 1), unit)}
-                    className="flex h-full w-7 items-center justify-center text-[#737373] hover:bg-[#F5F5F5]"
-                  >
-                    <Plus size={12} />
-                  </button>
+                    placeholder="Select a quick range"
+                    groups={[{ options: ACTIVITY_PRESETS.map((preset) => ({ value: preset, label: ACTIVITY_PRESET_LABELS[preset] })) }]}
+                    onChange={(preset) => selectPreset(preset as ActivityPreset)}
+                  />
                 </div>
-                <select
-                  aria-label="Time unit"
-                  value={unit}
-                  onChange={(event) => updateRelativeRange(amount, event.target.value as TimeUnit)}
-                  className="h-8 min-w-0 flex-1 rounded-md border border-[#D4D4D4] bg-white px-2 text-sm outline-none focus:border-[#A3A3A3]"
-                >
-                  {UNITS.map((option) => <option key={option}>{option}</option>)}
-                </select>
-              </div>
 
-              <DropdownMenuGroup className="mt-1 grid grid-cols-2 gap-0.5">
-                <DropdownMenuItem
-                  onSelect={(event) => { event.preventDefault(); setCustomMode("from-date"); }}
-                  className="min-h-9 cursor-pointer rounded-md px-2.5 text-sm text-[#262626]"
-                >
-                  <CalendarDays className="text-[#737373]" /> From date
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={(event) => { event.preventDefault(); setCustomMode("fixed-range"); }}
-                  className="min-h-9 cursor-pointer rounded-md px-2.5 text-sm text-[#262626]"
-                >
-                  <CalendarDays className="text-[#737373]" /> Date range
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-              <DropdownMenuItem
-                onSelect={(event) => { event.preventDefault(); setCustomMode("timestamp"); }}
-                className="min-h-9 cursor-pointer rounded-md px-2.5 text-sm text-[#262626]"
-              >
-                <Clock3 className="text-[#737373]" /> Jump to timestamp
-              </DropdownMenuItem>
-              {value && (
-                <>
-                  <DropdownMenuSeparator className="my-1 bg-[#E5E5E5]" />
-                  <DropdownMenuItem
-                    onSelect={() => { onChange(null); setTimeLabel(null); closeMenu(); }}
-                    className="min-h-9 cursor-pointer rounded-md px-2.5 text-sm text-[#B42318] focus:bg-[#FEF3F2] focus:text-[#B42318]"
+                <div className="flex items-center gap-1.5 rounded bg-[#FAFAFA] p-1.5 text-[11px] text-[#404040]">
+                  <span className="shrink-0">In the last</span>
+                  <div className="flex h-7 items-center rounded border border-[#E5E5E5] bg-white">
+                    <button
+                      type="button"
+                      aria-label="Decrease time amount"
+                      onClick={() => updateRelativeRange(Math.max(1, amount - 1), unit)}
+                      className="flex h-full w-6 items-center justify-center text-[#737373] hover:bg-[#F5F5F5]"
+                    >
+                      <Minus size={12} />
+                    </button>
+                    <span className="w-6 text-center tabular-nums">{amount}</span>
+                    <button
+                      type="button"
+                      aria-label="Increase time amount"
+                      onClick={() => updateRelativeRange(Math.min(999, amount + 1), unit)}
+                      className="flex h-full w-6 items-center justify-center text-[#737373] hover:bg-[#F5F5F5]"
+                    >
+                      <Plus size={12} />
+                    </button>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <FilterDropdown
+                      label="Time unit"
+                      value={unit}
+                      groups={[{ options: UNITS.map((option) => ({ value: option, label: option })) }]}
+                      onChange={(next) => updateRelativeRange(amount, next)}
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-1.5 grid grid-cols-2 gap-1">
+                  <Button type="button" variant="ghost" size="xs"
+                    onClick={() => setCustomMode("from-date")}
+                    className="h-7 w-full cursor-pointer justify-start rounded px-1.5 text-[11px] text-[#404040]"
                   >
-                    Clear time filter
-                  </DropdownMenuItem>
-                </>
-              )}
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+                    <CalendarDays className="size-3 text-[#737373]" /> From date
+                  </Button>
+                  <Button type="button" variant="ghost" size="xs"
+                    onClick={() => setCustomMode("fixed-range")}
+                    className="h-7 w-full cursor-pointer justify-start rounded px-1.5 text-[11px] text-[#404040]"
+                  >
+                    <CalendarDays className="size-3 text-[#737373]" /> Date range
+                  </Button>
+                </div>
+                <Button type="button" variant="ghost" size="xs"
+                  onClick={() => setCustomMode("timestamp")}
+                  className="h-7 w-full cursor-pointer justify-start rounded px-1.5 text-[11px] text-[#404040]"
+                >
+                  <Clock3 className="size-3 text-[#737373]" /> Jump to timestamp
+                </Button>
+                {value && (
+                  <>
+                    <div className="my-1.5 border-t border-[#E5E5E5]" />
+                    <Button type="button" variant="ghost" size="xs"
+                      onClick={() => { onChange(null); setTimeLabel(null); closeMenu(); }}
+                      className="h-7 w-full cursor-pointer justify-start rounded px-1.5 text-[11px] text-[#B42318] hover:bg-[#FEF3F2] hover:text-[#B42318]"
+                    >
+                      Clear time filter
+                    </Button>
+                  </>
+                )}
+              </>
+            )}
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
     </div>
   );
 }

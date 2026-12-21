@@ -2,8 +2,10 @@
 
 
 import { useCallback } from "react";
+import { hashKey, useQueryClient } from "@tanstack/react-query";
+import { ScreeningResultsQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
 import { useScreeningDetailsNavigation } from "@/modules/screening/hooks/shared/useScreeningDetailNavigation"
-import type { ScreeningSearchParams, ScreeningDetailsSearchParams, RangeFilter, ScreeningSortRule, MatchTierId } from "@/modules/screening/types/searchSchema";
+import type { ScreeningSearchParams, RangeFilter, ScreeningSortRule, CriterionFilter, OverallScoreFilter } from "@/modules/screening/types/searchSchema";
 import { screeningSearchSchema, uiSearchSchema, applicationSearchSchema } from "@/modules/screening/types/searchSchema";
 import { useScreeningResultsQuery } from "@/modules/screening/hooks/screening/queries/screening.query"
 import type { ScreeningFilterKey } from "@/modules/screening/types/searchSchema"
@@ -24,16 +26,9 @@ function cleanScreeningSearch(params: ScreeningSearchParams) {
                 ? undefined
                 : params.screenStage,
 
-        screenMatch:
-            params.screenMatch?.length === 0
-                ? undefined
-                : params.screenMatch,
-
-        screenCategoryScores:
-            params.screenCategoryScores &&
-                Object.keys(params.screenCategoryScores).length === 0
-                ? undefined
-                : params.screenCategoryScores,
+        screenCriterionFilters: params.screenCriterionFilters?.length
+            ? params.screenCriterionFilters
+            : undefined,
 
         screenSort: params.screenSort.length ? params.screenSort : undefined,
 
@@ -111,6 +106,7 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
     const { limit = 30 } = options;
 
     const { search: searchParams, navigate } = useScreeningDetailsNavigation();
+    const queryClient = useQueryClient();
 
     const screenSearchParams = screeningSearchSchema.parse(searchParams);
 
@@ -119,10 +115,17 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
 
     const query = useScreeningResultsQuery(screeningId, screenSearchParams, limit, true);
 
-
+    function resetPagination(next: ScreeningSearchParams) {
+        const currentKey = ScreeningResultsQueryKeys.getScreenings(screeningId, screenSearchParams);
+        const nextKey = ScreeningResultsQueryKeys.getScreenings(screeningId, next);
+        if (hashKey(currentKey) !== hashKey(nextKey)) {
+            queryClient.removeQueries({ queryKey: nextKey, exact: true, type: "inactive" });
+        }
+    }
 
     function pushState(next: ScreeningSearchParams) {
         const cleaned = cleanScreeningSearch(next);
+        resetPagination(screeningSearchSchema.parse(cleaned));
 
         navigate({
             to: "/screenings/$id",
@@ -169,30 +172,21 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
     // Setters — each one resets to page 1 when filter criteria change so the
 
     const setStage = useCallback((stage: string[]) => pushState({ ...screenSearchParams, screenStage: stage }), [screenSearchParams]);
-    const setMatch = useCallback((match: MatchTierId[]) => pushState({ ...screenSearchParams, screenMatch: match }), [screenSearchParams]);
     const setMustHavePassed = useCallback(
         (passed: boolean | undefined) => pushState({ ...screenSearchParams, screenMustHavePassed: passed }),
         [screenSearchParams],
     );
-    
-    
-    const setOverallRange = useCallback(
-        (range: RangeFilter | undefined) => pushState({ ...screenSearchParams, screenOverallScore: range }),
+
+
+    const setScoreFilters = useCallback(
+        (overallScore: OverallScoreFilter | undefined, criteria: CriterionFilter[]) => pushState({
+            ...screenSearchParams,
+            screenOverallScore: overallScore,
+            screenCriterionFilters: criteria,
+        }),
         [screenSearchParams],
     );
-    
-    const setCategoryRange = useCallback(
-        (name: string, range: RangeFilter | undefined) => {
-            const next = { ...screenSearchParams.screenCategoryScores };
-            if (range === undefined || (range.min === undefined && range.max === undefined)) {
-                delete next[name];
-            } else {
-                next[name] = range;
-            }
-            pushState({ ...screenSearchParams, screenCategoryScores: next });
-        },
-        [screenSearchParams],
-    );
+
     const setSort = useCallback((sort: ScreeningSortRule[]) => pushState({ ...screenSearchParams, screenSort: sort }), [screenSearchParams]);
 
     const setActivityTime = useCallback(
@@ -218,6 +212,7 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
     );
 
     const clearAll = useCallback(() => {
+        resetPagination(screeningSearchSchema.parse({ screenType: screenSearchParams.screenType }));
 
         navigate({
             to: "/screenings/$id",
@@ -225,25 +220,22 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
             search: (prev) => clearScreeningSearch(prev) as never,
             replace: true,
         });
-    }, [navigate, screeningId]);
+    }, [navigate, screeningId, screenSearchParams, queryClient]);
 
 
     return {
         state: screenSearchParams,
-        setSearch: (query: string, scope?: ScreeningSearchParams['screenScope']) => navigate({
-            to: "/screenings/$id",
-            params: { id: screeningId },
-            search: prev => ({ ...prev, screenQuery: query.trim() || undefined, screenScope: scope }) as never,
-            replace: true,
+        setSearch: (query: string, scope?: ScreeningSearchParams['screenScope']) => pushState({
+            ...screenSearchParams,
+            screenQuery: query.trim() || undefined,
+            screenScope: query.trim() ? scope : undefined,
         }),
         setQuery,
         setStage,
         setScreenType,
-        setMatch,
         setMustHavePassed,
         setExperience,
-        setOverallRange,
-        setCategoryRange,
+        setScoreFilters,
         setSort,
         setActivityTime,
         setFilter,

@@ -251,7 +251,6 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
 
             {renderTableControls()}
             {applicationsError && <div role="alert" className="my-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">Unable to load applications. <button className="underline" onClick={() => void refetch()}>Retry</button></div>}
-            {data && <p className="text-sm text-[#737373]">{(data.pages[0]?.total_count ?? applications.length).toLocaleString()} matching applications</p>}
             {
                 (applications.length > 0 ||
                     (!showSelectedOnly)) &&
@@ -290,6 +289,7 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
             {applications.length > 0 && !isLoading && (search.tab ?? "Applications") === "Applications" &&
                 <ApplicationMultiSelectToolBar
                     applications={applications}
+                    totalMatchingCount={data?.pages[0]?.total_count ?? applications.length}
                     onTabChange={onTabChange}
                     analysisOpen={search.appId !== undefined}
                     type={search.appType}

@@ -140,63 +140,28 @@ export function CandidatesTable({
       <div className="space-y-4 mb-7">
 
 
-        {/* Table.
-          Width strategy: use `table-fixed` with percentage-style flexible
-          columns so the table always fills the container, no matter how many
-          rubric categories there are. Candidate column is sticky-left so the
-          name stays visible if the user does end up scrolling horizontally
-          on a narrow viewport. Rank lives as a tiny badge on the avatar
-          instead of its own column. */}
-        {/* <div className="rounded-2xl border border-[#E8E5DF] bg-white overflow-hidden">
-        <div className="overflow-x-auto"> */}
-        <div className="rounded-2xl border border-[#E8E5DF] bg-white overflow-hidden">
+        {/* Give the candidate details the remaining space while keeping status columns bounded. */}
+        <div className="w-full rounded-2xl border border-[#E8E5DF] bg-white overflow-hidden">
           <div className="max-h-[65vh] overflow-y-auto overflow-x-auto">
-            <table className="min-w-full w-full text-sm table-fixed">
-
-
-
+            <table className={`w-full table-fixed text-sm ${compact ? "min-w-[856px]" : "min-w-[1004px]"}`}>
               <colgroup>
                 <col className="w-8" />
-
-                {/* Candidate */}
-                <col className={compact ? "w-55" : "w-65"} />
-
-                {/* Role */}
-                {/* {!compact && */}
-                {/* <col className="w-44" /> */}
-                {/* } */}
-
-                {/* Experience */}
-                <col className="w-24" />
-
-                {/* Score */}
-                <col className="w-28" />
-
-                {/* Voice */}
-                {/* {!compact && */}
-                <col className="w-24" />
-                {/* } */}
-
-                {/* Interview */}
-                <col className="w-36" />
-
-                {/* Stage */}
-                <col className="w-36" />
-
-                {/* Match */}
-                <col className="w-32" />
-
-                {/* Action */}
-                {!compact && <col className="w-20" />}
+                <col /> {/* Candidate */}
+                <col className="w-[clamp(5rem,8%,7rem)]" /> {/* Experience */}
+                <col className="w-[clamp(5rem,7.5%,6.5rem)]" /> {/* Score */}
+                <col className="w-[clamp(4.5rem,6%,5.5rem)]" /> {/* Voice */}
+                <col className="w-[clamp(7rem,9%,8.5rem)]" /> {/* Interview */}
+                <col className="w-[clamp(10.5rem,13%,11.5rem)]" /> {/* Stage */}
+                <col className="w-[clamp(5.25rem,7.5%,6.5rem)]" /> {/* Must Have */}
+                {!compact && <col className="w-[clamp(6.75rem,9%,8.5rem)]" />} {/* Action */}
               </colgroup>
-
 
               <thead className="sticky top-0 z-20 bg-[#F5F3EE]">
 
 
                 <tr className="w-10 border-b border-[#E8E5DF] bg-[#F5F3EE]">
 
-                    <th className="px-3 py-2.5 bg-[#F5F3EE]">
+                    <th className="px-2 py-2.5 bg-[#F5F3EE]">
                       <input
                         type="checkbox"
                         aria-label={allVisibleSelected ? "Deselect all on this page" : "Select all on this page"}
@@ -275,10 +240,10 @@ export function CandidatesTable({
                   </SortableHeader>
                 ) : (
                 )} */}
-                  <th className="px-2 py-2.5 text-left text-[11px] font-semibold text-[#737373] uppercase tracking-wide">Stage</th>
-                  <th className="px-2 py-2.5 text-left text-[11px] font-semibold text-[#737373] uppercase tracking-wide">Match</th>
+                  <th className="px-2 py-2.5 text-center text-[11px] font-semibold text-[#737373] uppercase tracking-wide">Stage</th>
+                  <th className="px-2 py-2.5 text-center text-[11px] font-semibold text-[#737373] uppercase tracking-wide">Must Have</th>
                   {!compact &&
-                    <th className="pl-2 pr-5 py-2.5 text-center text-[11px] font-semibold text-[#737373] uppercase tracking-wide">Action</th>
+                    <th className="px-2 py-2.5 text-center text-[11px] font-semibold text-[#737373] uppercase tracking-wide">Action</th>
                   }
                 </tr>
               </thead>

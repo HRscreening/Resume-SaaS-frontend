@@ -200,11 +200,12 @@ function ScreeningDetailContent({
 
     const rubricCategories: RubricCategory[] = (screening.rubric as any)?.categories ?? [];
     const stagesMap: StagesMap = screening.stages ?? DEFAULT_STAGES;
+    const totalCandidates = data?.pages[0]?.total_count ?? screening.screened_cnt ?? 0;
 
     const tableControls = (
         <div className="my-3 flex items-center justify-between gap-2">
             <ScreeningToolbar screeningId={id} candidateQuery={candidateQuery} stages={stagesMap} categories={rubricCategories} />
-            <div className="shrink-0 flex h-9 items-center rounded-lg border border-[#D4D4D4]">
+            <div className="flex h-9 shrink-0 items-center rounded-lg border border-[#D4D4D4]">
                 <CustomMenuButton selectedOption={search.screenType} options={options} triggerClassName="h-full rounded-r-none border-0 hover:bg-[#E8E5DF]" handleOptionClick={(option: TableOptions) => {
                     setScreenType(option as ScreeningDetailsSearchParams["screenType"]);
                     clearSelection();
@@ -270,8 +271,6 @@ function ScreeningDetailContent({
         });
     }
 
-    const totalCandidates = data?.pages[0]?.total_count ?? screening.screened_cnt ?? 0;
-
     return (
         <div>
             {startingRescore && <p role="status" className="my-3 text-sm text-[#737373]">Starting rescoring for the selected candidates...</p>}
@@ -292,7 +291,6 @@ function ScreeningDetailContent({
                 )}
 
 
-                <p className="text-sm text-[#737373]">{totalCandidates.toLocaleString()} matching applications</p>
                 <div className="overflow-x-auto">
                     {(candidates.length > 0 ||
                         (totalCandidates > 0) ||
@@ -346,11 +344,12 @@ function ScreeningDetailContent({
             
             { candidates.length > 0 && !isLoading && search.tab === "Screening" &&
                 <CandidateMultiSelectToolBar
-                candidates={candidates}
-                startingRescore={startingRescore}
-                analysisOpen={analysisOpen}
-                stages={screening.stages}
-                type={search.screenType}
+                    candidates={candidates}
+                    totalMatchingCount={totalCandidates}
+                    startingRescore={startingRescore}
+                    analysisOpen={analysisOpen}
+                    stages={screening.stages}
+                    type={search.screenType}
                 />
             }
         </div>

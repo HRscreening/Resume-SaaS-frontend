@@ -10,6 +10,7 @@ import { MultiSelectPopover } from '@/modules/screening/components/shared/filter
 import { sortedStages } from '@/lib/stages';
 import type { StagesMap } from '@/types';
 import { TimeRangeFilter } from "@/modules/screening/components/shared/filters/TimeRangeFilter";
+import { SortOrderFilter } from "@/modules/screening/components/shared/filters/SortOrderFilter";
 
 interface CandidatesToolbarProps {
   applicationQuery: ApplicationQuery;
@@ -59,15 +60,22 @@ export function ApplicationsToolbar({
 
         <div className="flex flex-wrap items-center gap-1.5">
 
-          <select aria-label="Sort applications" className="h-9 rounded-lg border px-2 text-sm" value={state.appSort?.[0] ? state.appSort[0].field + ":" + state.appSort[0].direction : ""} onChange={event => {
-            const [field, direction] = event.target.value.split(":");
-            applicationQuery.setSort(field ? [{ field: field as NonNullable<typeof state.appSort>[number]["field"], direction: direction as "asc" | "desc" }] : undefined);
-          }}>
-            <option value="">Default order</option>
-            <option value="name:asc">Name A–Z</option><option value="name:desc">Name Z–A</option>
-            <option value="experience:desc">Most experience</option><option value="experience:asc">Least experience</option>
-            <option value="applied_at:desc">Newest applications</option><option value="applied_at:asc">Oldest applications</option>
-          </select>
+          <SortOrderFilter
+            label="Sort applications"
+            value={state.appSort?.[0] ? `${state.appSort[0].field}:${state.appSort[0].direction}` : ""}
+            onChange={(value) => {
+              const [field, direction] = value.split(":");
+              applicationQuery.setSort(field ? [{ field: field as NonNullable<typeof state.appSort>[number]["field"], direction: direction as "asc" | "desc" }] : undefined);
+            }}
+            options={[
+              { value: "name:asc", label: "Name A–Z" },
+              { value: "name:desc", label: "Name Z–A" },
+              { value: "experience:desc", label: "Most experience" },
+              { value: "experience:asc", label: "Least experience" },
+              { value: "applied_at:desc", label: "Newest applications" },
+              { value: "applied_at:asc", label: "Oldest applications" },
+            ]}
+          />
           <MultiSelectPopover label="Stage" options={sortedStages(stages).map(stage => ({ value: stage.name, label: stage.name, dot: stage.color }))} value={state.appStages} onChange={values => applicationQuery.setStages(values as string[])} />
           <AddNewFilterDropDown handleFilterSelect={setNewFilter} AlreadyAppliedFilters={filtersToRender} />
           <TimeRangeFilter
