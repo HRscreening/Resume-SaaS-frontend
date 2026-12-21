@@ -46,42 +46,6 @@ export function buildScreeningQuery(
   //   qs.set("stage", params.screenStage.join(","));
   // }
 
-  // if (params.screenMatch && params.screenMatch.length > 0) {
-  //   qs.set("match", params.screenMatch.join(","));
-  // }
-
-  // if (params.screenOverallScore?.min !== undefined) {
-  //   qs.set("overall_min", String(params.screenOverallScore.min),);
-  // }
-
-  // if (params.screenOverallScore?.max !== undefined) {
-  //   qs.set(
-  //     "overall_max",
-  //     String(params.screenOverallScore.max),
-  //   );
-  // }
-
-  // if (params.screenCategoryScores) {
-
-  //   for (const [name, range] of Object.entries(
-  //     params.screenCategoryScores,
-  //   )) {
-  //     if (range.min !== undefined) {
-  //       qs.set(
-  //         `cat_min[${name}]`,
-  //         String(range.min),
-  //       );
-  //     }
-
-  //     if (range.max !== undefined) {
-  //       qs.set(
-  //         `cat_max[${name}]`,
-  //         String(range.max),
-  //       );
-  //     }
-  //   }
-  // }
-
   // if (params.screenSort.length > 0) {
   //   qs.set(
   //     "sort",
@@ -113,24 +77,11 @@ export function buildScreeningFiltersBody(
         ? params.screenStage
         : undefined,
 
-    match:
-      params.screenMatch?.length
-        ? params.screenMatch
-        : undefined,
+    overall_score: params.screenOverallScore,
 
-    overall_score:
-      params.screenOverallScore
-        ? {
-            min: params.screenOverallScore.min,
-            max: params.screenOverallScore.max,
-          }
-        : undefined,
-
-    category_scores:
-      params.screenCategoryScores &&
-      Object.keys(params.screenCategoryScores).length > 0
-        ? params.screenCategoryScores
-        : undefined,
+    criterion_filters: params.screenCriterionFilters?.length
+      ? params.screenCriterionFilters
+      : undefined,
 
     sort:
       params.screenSort?.length

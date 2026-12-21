@@ -1,446 +1,180 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { ChevronDown, ListFilter, Plus, X } from "lucide-react";
+import { Popover } from "radix-ui";
 import type { RubricCategory } from "@/types";
-import type {
-  ScreeningSearchParams,
-  RangeFilter,
-} from "@/modules/screening/types/searchSchema";
-
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/Button";
+import { FilterDropdown } from "@/modules/screening/components/shared/filters/FilterDropdown";
 import {
-  Dialog,
-  DialogContent,
-  DialogTrigger,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-
-import { ChevronDown } from "lucide-react";
-import { Slider } from "@/components/ui/slider";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+  CRITERION_CATEGORIES,
+  criterionFilterSchema,
+  type CriterionFilter,
+  overallScoreFilterSchema,
+  type OverallScoreFilter,
+  type ScreeningSearchParams,
+} from "@/modules/screening/types/searchSchema";
 
 interface FilterDialogProps {
   state: ScreeningSearchParams;
   categories: RubricCategory[];
-  onOverallChange: (range: RangeFilter | undefined) => void;
-  onCategoryChange: (
-    name: string,
-    range: RangeFilter | undefined
-  ) => void;
+  onChange: (overallScore: OverallScoreFilter | undefined, criteria: CriterionFilter[]) => void;
 }
 
-interface DebouncedRangeSliderProps {
-  min: number;
-  max: number;
-  step?: number;
-  value: [number, number];
-  onChange: (value: [number, number]) => void;
+const OPERATORS: { value: CriterionFilter["operator"]; label: string }[] = [
+  { value: "=", label: "Equals" },
+  { value: "<>", label: "Not equal" },
+  { value: ">", label: "Greater than" },
+  { value: "<", label: "Less than" },
+  { value: ">=", label: "Greater or equal" },
+  { value: "<=", label: "Less or equal" },
+];
+
+type CriterionDraft = {
+  selection: string;
+  operator: CriterionFilter["operator"];
+  value: string;
+};
+
+const OPERATOR_GROUPS = [{ options: OPERATORS }];
+const SCORE_GROUPS = [{
+  options: Array.from({ length: 11 }, (_, index) => {
+    const value = String(10 - index);
+    return { value, label: value };
+  }),
+}];
+
+function criterionKey(category: string, criterion: string) {
+  return JSON.stringify([category, criterion]);
 }
 
-const DEBOUNCE_MS = 750;
-
-// function DebouncedRangeSlider({
-//   min,
-//   max,
-//   step = 1,
-//   value,
-//   onChange,
-// }: DebouncedRangeSliderProps) {
-//   const [localValue, setLocalValue] =
-//     useState<[number, number]>(value);
-
-//   const debouncedValue = useDebouncedValue(
-//     localValue,
-//     DEBOUNCE_MS
-//   );
-
-//   const isFirstRender = useRef(true);
-
-//   /*
-//    * Keep local slider state synchronized with
-//    * the URL/search state.
-//    */
-//   useEffect(() => {
-//     setLocalValue(value);
-//   }, [value[0], value[1]]);
-
-//   /*
-//    * Only update URL/search state after the user
-//    * has stopped dragging for DEBOUNCE_MS.
-//    */
-//   useEffect(() => {
-//     if (isFirstRender.current) {
-//       isFirstRender.current = false;
-//       return;
-//     }
-
-//     if (
-//       debouncedValue[0] === value[0] &&
-//       debouncedValue[1] === value[1]
-//     ) {
-//       return;
-//     }
-
-//     onChange(debouncedValue);
-//   }, [
-//     debouncedValue,
-//     value,
-//     onChange,
-//   ]);
-
-//   return (
-//     <Slider
-//       min={min}
-//       max={max}
-//       step={step}
-//       value={localValue}
-//       onValueChange={(next) => {
-//         setLocalValue([
-//           next[0],
-//           next[1],
-//         ]);
-//       }}
-//     />
-//   );
-// }
-
-
-function DebouncedRangeSlider({
-  min,
-  max,
-  step = 1,
-  value,
-  onChange,
-}: DebouncedRangeSliderProps) {
-  const [localValue, setLocalValue] =
-    useState<[number, number]>(value);
-
-  const debouncedValue = useDebouncedValue(
-    localValue,
-    DEBOUNCE_MS
-  );
-
-  const isFirstRender = useRef(true);
-  const isDragging = useRef(false);
-
-  /*
-   * Sync local state when the parent value changes
-   * externally, but don't fight the slider while
-   * the user is interacting with it.
-   */
-  useEffect(() => {
-    if (isDragging.current) {
-      return;
-    }
-
-    setLocalValue(value);
-  }, [value[0], value[1]]);
-
-  /*
-   * Debounced update to the parent/search state.
-   */
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-
-    if (
-      debouncedValue[0] === value[0] &&
-      debouncedValue[1] === value[1]
-    ) {
-      return;
-    }
-
-    onChange(debouncedValue);
-  }, [debouncedValue, value, onChange]);
-
-  return (
-    <Slider
-      min={min}
-      max={max}
-      step={step}
-      value={localValue}
-      onPointerDown={() => {
-        isDragging.current = true;
-      }}
-      onPointerUp={() => {
-        isDragging.current = false;
-      }}
-      onValueChange={(next) => {
-        setLocalValue([next[0], next[1]]);
-      }}
-    />
-  );
-}
-
-export function FilterDialog({
-  state,
-  categories,
-  onOverallChange,
-  onCategoryChange,
-}: FilterDialogProps) {
+export function FilterDialog({ state, categories, onChange }: FilterDialogProps) {
   const [open, setOpen] = useState(false);
+  const [overallOperator, setOverallOperator] = useState<OverallScoreFilter["operator"]>(">=");
+  const [overallValue, setOverallValue] = useState("");
+  const [rows, setRows] = useState<CriterionDraft[]>([]);
 
-  const activeCount =
-    (
-      state.screenOverallScore?.min !== undefined ||
-      state.screenOverallScore?.max !== undefined
-        ? 1
-        : 0
-    ) +
-    Object.keys(
-      state.screenCategoryScores ?? {}
-    ).length;
+  const groups = CRITERION_CATEGORIES.map((name) => ({
+    name,
+    criteria: categories.find((category) => category.name === name)?.subcategories ?? [],
+  })).filter((group) => group.criteria.length > 0);
+  const criterionGroups = groups.map((group) => ({
+    label: group.name,
+    options: group.criteria.map((criterion) => ({
+      value: criterionKey(group.name, criterion.name),
+      label: criterion.name,
+    })),
+  }));
+  const options = groups.flatMap((group) => group.criteria.map((criterion) => ({
+    category: group.name,
+    criterion: criterion.name,
+    key: criterionKey(group.name, criterion.name),
+  })));
 
-  const isActive = activeCount > 0;
+  const activeCount = (state.screenOverallScore ? 1 : 0) + (state.screenCriterionFilters?.length ?? 0);
+
+  function changeOpen(next: boolean) {
+    if (next) {
+      setOverallOperator(state.screenOverallScore?.operator ?? ">=");
+      setOverallValue(String(state.screenOverallScore?.value ?? ""));
+      setRows((state.screenCriterionFilters ?? []).map((filter) => ({
+        selection: criterionKey(filter.category, filter.criterion),
+        operator: filter.operator,
+        value: String(filter.value),
+      })));
+    }
+    setOpen(next);
+  }
+
+  function updateRow(index: number, changes: Partial<CriterionDraft>) {
+    setRows((current) => current.map((row, i) => i === index ? { ...row, ...changes } : row));
+  }
+
+  const parsedRows = rows.map((row) => {
+    const option = options.find((item) => item.key === row.selection);
+    return criterionFilterSchema.safeParse({
+      category: option?.category,
+      criterion: option?.criterion,
+      operator: row.operator,
+      value: row.value === "" ? undefined : Number(row.value),
+    });
+  });
+  const parsedOverall = overallScoreFilterSchema.safeParse({
+    operator: overallOperator,
+    value: overallValue === "" ? undefined : Number(overallValue),
+  });
+  const validOverall = overallValue === "" || parsedOverall.success;
+  const canApply = validOverall && parsedRows.every((row) => row.success);
+
+  function apply() {
+    if (!canApply) return;
+    onChange(parsedOverall.success ? parsedOverall.data : undefined, parsedRows.flatMap((row) => row.success ? [row.data] : []));
+    setOpen(false);
+  }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={setOpen}
-    >
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          className={`
-            h-9 px-3
-            rounded-lg
-            cursor-pointer
-            text-sm font-medium
-            flex items-center gap-2
-            whitespace-nowrap
-            outline-none
-            ${
-              isActive
-                ? "text-[#8A6D46] bg-[#FBF1E4] border border-[#F0D9B5]"
-                : "text-[#404040]"
-            }
-          `}
-        >
-          <span
-            className={
-              isActive
-                ? "text-[#C17A3D]"
-                : "text-[#737373]"
-            }
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 14 14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M2 3h10M3.5 7h7M5 11h4" />
-            </svg>
-          </span>
-
-          <span>Score</span>
-
-          {activeCount > 0 && (
-            <span
-              className="
-                flex items-center justify-center
-                h-4 min-w-4 px-1
-                rounded-full
-                text-[10px] font-semibold
-                bg-[#8A6D46] text-white
-              "
-            >
-              {activeCount}
-            </span>
-          )}
-
-          <ChevronDown
-            size={14}
-            className={`
-              transition-transform duration-200 ease-out
-              ${
-                isActive
-                  ? "text-[#8A6D46]"
-                  : "text-[#A3A3A3]"
-              }
-              ${open ? "rotate-180" : "rotate-0"}
-            `}
-          />
+    <Popover.Root open={open} onOpenChange={changeOpen}>
+      <Popover.Trigger asChild>
+        <button type="button" aria-label="Filter by score" className={`flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium outline-none ${activeCount ? "border border-[#F0D9B5] bg-[#FBF1E4] text-[#8A6D46]" : "text-[#404040] hover:bg-[#F5F5F5]"}`}>
+          <ListFilter size={14} className={activeCount ? "text-[#C17A3D]" : "text-[#737373]"} />
+          Score{activeCount > 0 && ` (${activeCount})`}
+          <ChevronDown size={14} className={`text-[#A3A3A3] transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
-      </DialogTrigger>
-
-      <DialogContent
-        className="
-          w-120
-          max-w-[calc(100vw-2rem)]
-          p-0
-          gap-0
-          overflow-hidden
-          rounded-2xl
-          border-[#E8E5DF]
-        "
-      >
-        <DialogHeader
-          className="
-            flex-row
-            items-center
-            gap-2
-            px-4
-            py-3
-            border-b
-            border-[#E8E5DF]
-            bg-[#F5F3EE]
-            space-y-0
-          "
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 14 14"
-            fill="none"
-            stroke="#404040"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M2 3h10M3.5 7h7M5 11h4" />
-          </svg>
-
-          <DialogTitle className="text-sm font-semibold text-[#0F0F0F]">
-            Score filters
-          </DialogTitle>
-
-          {activeCount > 0 && (
-            <span
-              className="
-                text-[10px]
-                font-semibold
-                rounded-full
-                px-1.5
-                py-0.5
-                bg-[#0F0F0F]
-                text-white
-              "
-            >
-              {activeCount}
-            </span>
-          )}
-        </DialogHeader>
-
-        <div className="px-4 py-4 space-y-4">
-
-          {/* Overall */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p
-                className="
-                  text-[10px]
-                  font-semibold
-                  uppercase
-                  tracking-wide
-                  text-[#A0A0A0]
-                "
-              >
-                Overall (0–100)
-              </p>
-
-              <span className="text-[11px] text-[#737373]">
-                {state.screenOverallScore?.min ?? 0}
-                {" – "}
-                {state.screenOverallScore?.max ?? 100}
-              </span>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content align="start" sideOffset={6} className="z-50 max-h-[calc(100vh-5rem)] w-[calc(100vw-1rem)] max-w-[420px] overflow-y-auto rounded-lg border border-[#E5E5E5] bg-white p-2.5 shadow-md" onOpenAutoFocus={(event) => event.preventDefault()}>
+          <form onSubmit={(event) => { event.preventDefault(); apply(); }}>
+            <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_3.5rem_1.5rem] items-center gap-1.5">
+              <span className="flex h-7 items-center px-1.5 text-[11px] font-medium text-[#404040]">Overall Score</span>
+              <FilterDropdown label="Overall score operator" value={overallOperator} groups={OPERATOR_GROUPS} onChange={setOverallOperator} />
+              <Input aria-label="Overall score" type="number" min={0} max={100} step="any" placeholder="0-100" value={overallValue} onChange={(event) => setOverallValue(event.target.value)} className="h-7 min-w-0 rounded border-[#E5E5E5] px-1.5 text-[11px] md:text-[11px] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
+              <button type="button" aria-label="Clear overall score" onClick={() => setOverallValue("")} className="flex size-6 cursor-pointer items-center justify-center rounded text-[#A3A3A3] hover:bg-[#F5F5F5] hover:text-[#404040] disabled:cursor-default disabled:opacity-40" disabled={overallValue === ""}>
+                <X size={12} />
+              </button>
             </div>
-
-            <DebouncedRangeSlider
-              min={0}
-              max={100}
-              step={1}
-              value={[
-                state.screenOverallScore?.min ?? 0,
-                state.screenOverallScore?.max ?? 100,
-              ]}
-              onChange={(value) => {
-                onOverallChange({
-                  min: value[0],
-                  max: value[1],
-                });
-              }}
-            />
-          </div>
-
-          {/* Categories */}
-          {categories.length > 0 && (
-            <div className="space-y-3">
-              <p
-                className="
-                  text-[10px]
-                  font-semibold
-                  uppercase
-                  tracking-wide
-                  text-[#A0A0A0]
-                "
-              >
-                Rubric categories (0–10)
-              </p>
-
-              <div className="space-y-3">
-                {categories.map((cat) => {
-                  const range =
-                    state.screenCategoryScores?.[cat.name];
-
-                  return (
-                    <div
-                      key={cat.name}
-                      className="space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <span
-                          className="
-                            text-xs
-                            font-medium
-                            text-[#404040]
-                            truncate
-                          "
-                          title={cat.name}
-                        >
-                          {cat.name}
-                        </span>
-
-                        <span
-                          className="
-                            text-[11px]
-                            text-[#A3A3A3]
-                            shrink-0
-                          "
-                        >
-                          {range?.min ?? 0}
-                          {" – "}
-                          {range?.max ?? 10}
-                        </span>
-                      </div>
-
-                      <DebouncedRangeSlider
-                        min={0}
-                        max={10}
-                        step={0.1}
-                        value={[
-                          range?.min ?? 0,
-                          range?.max ?? 10,
-                        ]}
-                        onChange={(value) => {
-                          onCategoryChange(cat.name, {
-                            min: value[0],
-                            max: value[1],
-                          });
-                        }}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
+            {!validOverall && <p className="mt-1 text-[11px] text-red-600">Enter a score between 0 and 100.</p>}
+            <div className="my-2.5 border-t border-[#E5E5E5]" />
+            <h3 className="mb-1.5 text-xs font-medium text-[#737373]">Rubric criterion</h3>
+            <div className="space-y-1.5">
+              {rows.map((row, index) => (
+                <div key={index} className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_3.5rem_1.5rem] items-center gap-1.5">
+                  <FilterDropdown
+                    label={`Criterion ${index + 1}`}
+                    value={row.selection}
+                    placeholder={row.selection ? "Unavailable criterion" : "Select criterion"}
+                    groups={criterionGroups}
+                    onChange={(selection) => updateRow(index, { selection })}
+                  />
+                  <FilterDropdown
+                    label={`Operator ${index + 1}`}
+                    value={row.operator}
+                    groups={OPERATOR_GROUPS}
+                    onChange={(operator) => updateRow(index, { operator })}
+                  />
+                  <FilterDropdown
+                    label={`Criterion score ${index + 1}`}
+                    value={row.value}
+                    placeholder="Score"
+                    groups={SCORE_GROUPS}
+                    onChange={(value) => updateRow(index, { value })}
+                  />
+                  <button type="button" aria-label={`Remove criterion filter ${index + 1}`} onClick={() => setRows((current) => current.filter((_, i) => i !== index))} className="flex size-6 cursor-pointer items-center justify-center rounded text-[#A3A3A3] hover:bg-[#F5F5F5] hover:text-[#404040] disabled:cursor-default disabled:opacity-40">
+                    <X size={12} />
+                  </button>
+                </div>
+              ))}
+              <button type="button" disabled={!options.length} onClick={() => setRows((current) => [...current, { selection: "", operator: ">=", value: "" }])} className="flex cursor-pointer items-center gap-1 rounded px-1 py-1 text-[11px] font-medium text-[#404040] hover:text-black disabled:cursor-not-allowed disabled:text-[#A3A3A3]">
+                Add criterion filter <Plus size={12} />
+              </button>
+              {!options.length && <p className="text-[11px] text-[#737373]">No rubric criteria available.</p>}
+              {rows.length > 1 && <p className="text-[11px] text-[#737373]">All criterion filters must match.</p>}
             </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+            <div className="mt-2.5 flex items-center justify-between border-t border-[#E5E5E5] pt-2">
+              <button type="button" onClick={() => { setOverallValue(""); setOverallOperator(">="); setRows([]); }} className="cursor-pointer text-[11px] font-medium text-[#737373] hover:text-[#404040]">Clear score filters</button>
+              <Button type="submit" size="xs" disabled={!canApply} className="min-w-14 rounded bg-[#171717] text-[11px] text-white hover:bg-[#262626]">Apply</Button>
+            </div>
+          </form>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

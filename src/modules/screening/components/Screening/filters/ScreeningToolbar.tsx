@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
-import type { MatchTierId, StagesMap, RubricCategory } from "@/types"
+import type { StagesMap, RubricCategory } from "@/types"
 import { FilterAddOnButton as AddNewFilterDropDown } from "@/modules/screening/components/Screening/filters/ScreeningFilterAddOnButton";
 import { Screening_FILTER_KEYS, type ScreeningFilterKey } from "@/modules/screening/types/searchSchema"
 import type { CandidateQuery } from "@/modules/screening/hooks/screening/custom/useCandidateQuery";
 import { getFilterLabel } from "@/modules/screening/components/Screening/filters/ScreeningFilterUtils";
 import { FilterButton } from "@/modules/screening/components/shared/filters/FilterButton";
 import ExperienceRangeSelector from "@/modules/screening/components/shared/filters/ExperienceRangeSelector";
-import { DEFAULT_RANGE } from "@/modules/screening/types/searchSchema";
 import { MultiSelectPopover } from "@/modules/screening/components/shared/filters/MultiSelectPopover";
-import { TIER_OPTIONS } from "./matchTiers";
 import { sortedStages } from "@/lib/stages";
 
 import { FilterDialog } from "@/modules/screening/components/Screening/filters/FilterDialog";
@@ -33,12 +31,6 @@ interface ScreeningToolbarProps {
 
 
 
-
-const matchOptions = TIER_OPTIONS.map((t) => ({
-  value: t.id,
-  label: t.label,
-  dot: t.dot,
-}));
 
 export function ScreeningToolbar({
   screeningId,
@@ -66,20 +58,16 @@ export function ScreeningToolbar({
   const hasActiveStageFilter =
     (state.screenStage?.length ?? 0) > 0;
 
-  const hasActiveMatchFilter =
-    (state.screenMatch?.length ?? 0) > 0;
-
   const hasActiveScoreFilter =
     state.screenOverallScore !== undefined ||
-    Object.keys(state.screenCategoryScores ?? {}).length > 0;
+    (state.screenCriterionFilters?.length ?? 0) > 0;
 
   const hasActiveActivityFilter = Boolean(state.screenActivityTime);
-  const hasActiveMustHaveFilter = state.screenMustHavePassed !== undefined;
+  const hasActiveMustHaveFilter = typeof state.screenMustHavePassed === "boolean";
 
   const hasActiveFilters =
     activeFilters.length > 0 ||
     hasActiveStageFilter ||
-    hasActiveMatchFilter ||
     hasActiveScoreFilter ||
     hasActiveActivityFilter ||
     hasActiveMustHaveFilter;
@@ -93,7 +81,6 @@ export function ScreeningToolbar({
     const filterCount =
       activeFilters.length +
       (hasActiveStageFilter ? 1 : 0) +
-      (hasActiveMatchFilter ? 1 : 0) +
       (hasActiveScoreFilter ? 1 : 0) +
       (hasActiveActivityFilter ? 1 : 0) +
       (hasActiveMustHaveFilter ? 1 : 0);
@@ -103,7 +90,7 @@ export function ScreeningToolbar({
         filterCount,
       });
     }
-  }, [activeFilters.length, analytics, hasActiveActivityFilter, hasActiveMatchFilter, hasActiveScoreFilter, hasActiveStageFilter, hasActiveMustHaveFilter, screeningId]);
+  }, [activeFilters.length, analytics, hasActiveActivityFilter, hasActiveScoreFilter, hasActiveStageFilter, hasActiveMustHaveFilter, screeningId]);
 
 
 
@@ -132,37 +119,29 @@ export function ScreeningToolbar({
             emptyHint="No stages configured"
           />
 
-          <MultiSelectPopover
-            label="Match"
-            options={matchOptions}
-            value={state.screenMatch as MatchTierId[]}
-            onChange={(v) => candidateQuery.setMatch(v as MatchTierId[])}
-          />
-
           <FilterDialog
             categories={categories}
-            onCategoryChange={candidateQuery.setCategoryRange}
-            onOverallChange={candidateQuery.setOverallRange}
+            onChange={candidateQuery.setScoreFilters}
             state={candidateQuery.state}
           />
 
           <DropdownMenu>
             <DropdownMenuTrigger
-              className={`h-9 px-3 rounded-lg cursor-pointer text-sm font-medium flex items-center gap-2 whitespace-nowrap outline-none ${hasActiveMustHaveFilter
+              className={`group flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium outline-none ${hasActiveMustHaveFilter
                 ? "text-[#8A6D46] bg-[#FBF1E4] border border-[#F0D9B5]"
-                : "text-[#404040]"}`}
+                : "text-[#404040] hover:bg-[#F5F5F5]"}`}
             >
               Must Have{hasActiveMustHaveFilter ? (state.screenMustHavePassed ? ": Passed" : ": Failed") : ""}
-              <ChevronDown size={14} className={hasActiveMustHaveFilter ? "text-[#8A6D46]" : "text-[#A3A3A3]"} />
+              <ChevronDown size={14} className="text-[#A3A3A3] transition-transform group-data-[state=open]:rotate-180" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" sideOffset={6} className="w-44 p-1.5 rounded-lg border border-[#E5E5E5] bg-white shadow-lg">
+            <DropdownMenuContent align="start" sideOffset={6} className="w-32 rounded-lg border border-[#E5E5E5] bg-white p-1 shadow-md">
               <DropdownMenuRadioGroup
                 value={hasActiveMustHaveFilter ? String(state.screenMustHavePassed) : "all"}
                 onValueChange={(value) => candidateQuery.setMustHavePassed(value === "all" ? undefined : value === "true")}
               >
-                <DropdownMenuRadioItem value="all" className="cursor-pointer">All</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="true" className="cursor-pointer">Passed</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="false" className="cursor-pointer">Failed</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="all" className="min-h-7 cursor-pointer rounded px-2 py-1 pr-6 text-[11px] text-[#404040] [&_svg]:size-3">All</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="true" className="min-h-7 cursor-pointer rounded px-2 py-1 pr-6 text-[11px] text-[#404040] [&_svg]:size-3">Passed</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="false" className="min-h-7 cursor-pointer rounded px-2 py-1 pr-6 text-[11px] text-[#404040] [&_svg]:size-3">Failed</DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>

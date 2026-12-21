@@ -1,8 +1,7 @@
 import { useCallback } from "react";
-import type { HiringStage, MatchTierId, RangeFilter, RubricCategory, StagesMap } from "@/types";
+import type { HiringStage, RubricCategory, StagesMap } from "@/types";
 import { InterviewInviteCell } from "@/modules/screening/components/interview/InterviewInviteCell";
 import type { InterviewRoundSummary, RankedCandidate, ScreeningActionStatus } from "@/modules/screening/types/screening.type";
-import { getTier } from "@/lib/tier";
 import ProcessingOverlay from "@/modules/screening/components/shared/RowProcessingOverlay"
 import AnalysisSheet from "@/modules/screening/components/Screening/AnalysisSheet";
 import { StageSelect } from "@/components/screening/StageSelect";
@@ -10,7 +9,7 @@ import { MenuButton, type Option } from "@/modules/screening/components/shared/M
 import ScoreProgressBar from "@/modules/screening/components/shared/ProgressBars/ScoreProgressBar";
 import { generateCategoryProgressBarsInput } from "@/modules/screening/utils/Screeening.utils";
 import AddNote from "@/modules/screening/components/Dialogs/AddNoteDialog"
-import { CheckCircle2, PhoneOutgoing, XCircle } from "lucide-react"
+import { PhoneOutgoing } from "lucide-react"
 
 interface CandidateRowProps {
     MenuOptions: Option[];
@@ -69,17 +68,9 @@ export function CandidateRow({
 
 
 
-    const tier: { label: string; dot: string } = getTier(candidate.overall_score);
-
     const progressBarsInput = generateCategoryProgressBarsInput(candidate.category_scores);
 
-    const totalColumns =
-        1 /* checkbox */ +
-        1 /* candidate */ +
-        1 /* current role */ +
-        1 /* experience */ +
-        1 /* score */ +
-        (!compact ? 5 : 0); /* education + skills + actions */
+    const totalColumns = compact ? 8 : 9;
 
     return (
         <tr
@@ -90,7 +81,7 @@ export function CandidateRow({
 
             <ProcessingOverlay colSpan={totalColumns} action={action} isProcessing={isProcessing}  >
 
-                <td className={`w-20 px-3 py-3 align-middle ${stickyBg}`} onClick={(e) => e.stopPropagation()}>
+                <td className={`px-2 py-3 align-middle ${stickyBg}`} onClick={(e) => e.stopPropagation()}>
                     <input
                         type="checkbox"
                         aria-label={`Select ${candidate.candidate_name ?? candidate.filename}`}
@@ -129,11 +120,11 @@ export function CandidateRow({
                             </p>
                             <div className="flex gap-1">
                                 <p className="text-[11px] text-[#737373] truncate" title={candidate.candidate_current_job ?? undefined}>
-                                    {candidate.candidate_current_job ?? <span className="text-[#D4D4D4]">—</span>},
+                                    {candidate.candidate_current_job ?? <span className="text-[#D4D4D4]">—</span>}
                                 </p>
                                 {
                                     candidate.candidate_current_company && (
-                                        <p className="text-[11px] text-[#737373] truncate" title={candidate.candidate_current_company}> {candidate.candidate_current_company}
+                                        <p className="text-[11px] text-[#737373] truncate" title={candidate.candidate_current_company}>, {candidate.candidate_current_company}
                                         </p>)
 
                                 }
@@ -176,39 +167,27 @@ export function CandidateRow({
                 </td>
 
                 <td
-                    className="px-2 py-3 align-middle"
+                    className="px-2 py-3 text-center align-middle"
                     onClick={(e) => e.stopPropagation()}
                 >
                     <StageSelect value={stage} stages={stages} onChange={onStageChange} onManage={onManageStages} disabled={disableStageChange} />
                 </td>
-                <td className="px-2 py-3 align-middle">
-                    <div className="flex flex-col items-start gap-1">
-                        <span
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0F0F0F] whitespace-nowrap"
-                            title={tier.label}
-                        >
-                            <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: tier.dot }} />
-                            <span className="truncate">{tier.label}</span>
-                        </span>
-                        {typeof candidate.must_have_passed === "boolean" && (
-                            <span
-                                aria-label={`Must-have criteria ${candidate.must_have_passed ? "passed" : "failed"}`}
-                                title={`Must-have criteria ${candidate.must_have_passed ? "passed" : "failed"}`}
-                                className={`inline-flex items-center gap-1 text-[10px] font-semibold ${candidate.must_have_passed ? "text-green-700" : "text-red-700"}`}
-                            >
-                                {candidate.must_have_passed
-                                    ? <CheckCircle2 size={12} aria-hidden="true" />
-                                    : <XCircle size={12} aria-hidden="true" />}
-                                Must Have {candidate.must_have_passed ? "Passed" : "Failed"}
-                            </span>
-                        )}
-                    </div>
+                <td className="px-2 py-3 align-middle text-center">
+                    {candidate.must_have_passed === true ? (
+                        <span className="text-xs font-medium text-green-700">Passed</span>
+                    ) : candidate.must_have_passed === false ? (
+                        <span className="text-xs font-medium text-red-600">Failed</span>
+                    ) : (
+                        <span className="text-[#A3A3A3]" aria-label="Unavailable" title="Must-have status unavailable">-</span>
+                    )}
                 </td>
                 {!compact && (
-                    <td className="gap-1 py-3 text-center flex justify-start align-middle" onClick={(e) => e.stopPropagation()}>
-                        <AnalysisSheet resume_id={candidate.resume_id} candidate={candidate} />
-                        <AddNote resumeId={candidate.resume_id} screeningId={screening_id} onViwAllNotes={onViwAllNotes} />
-                        <MenuButton key={candidate.resume_id} options={MenuOptions} data={candidate} />
+                    <td className="py-3 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-center gap-4">
+                            <AnalysisSheet resume_id={candidate.resume_id} candidate={candidate} />
+                            <AddNote resumeId={candidate.resume_id} screeningId={screening_id} onViwAllNotes={onViwAllNotes} />
+                            <MenuButton key={candidate.resume_id} options={MenuOptions} data={candidate} />
+                        </div>
 
                     </td>
                 )}
@@ -233,7 +212,7 @@ export function SkeletonRow({
     return (
         <tr className="animate-pulse">
             {selectable && (
-                <td className="px-3 py-3 align-middle bg-white">
+                <td className="px-2 py-3 align-middle bg-white">
                     <div className="h-4 w-4 rounded bg-[#E8E5DF]" />
                 </td>
             )}
@@ -246,9 +225,6 @@ export function SkeletonRow({
                     </div>
                 </div>
             </td>
-            <td className="px-2 py-3 align-middle">
-                <div className="h-3 w-20 rounded bg-[#E8E5DF]" />
-            </td>
             <td className="px-2 py-3 align-middle text-center">
                 <div className="h-3 w-8 rounded bg-[#E8E5DF] mx-auto" />
             </td>
@@ -259,16 +235,16 @@ export function SkeletonRow({
                 </div>
             </td>
             <td className="px-2 py-3 align-middle text-center">
-                <div className="h-3 w-10 rounded bg-[#E8E5DF] mx-auto" />
+                <div className="mx-auto size-4 rounded bg-[#E8E5DF]" />
+            </td>
+            <td className="px-2 py-3 align-middle text-center">
+                <div className="mx-auto size-4 rounded bg-[#E8E5DF]" />
             </td>
             <td className="px-2 py-3 align-middle">
-                <div className="h-7 w-20 rounded-full bg-[#F0EDE8]" />
+                <div className="mx-auto h-7 w-20 rounded-full bg-[#F0EDE8]" />
             </td>
-            <td className="px-2 py-3 align-middle">
-                <div className="flex items-center gap-1.5">
-                    <div className="h-2 w-2 rounded-full bg-[#E8E5DF]" />
-                    <div className="h-3 w-12 rounded bg-[#E8E5DF]" />
-                </div>
+            <td className="px-2 py-3 align-middle text-center">
+                <div className="mx-auto size-4 rounded bg-[#E8E5DF]" />
             </td>
             {!compact && (
                 <td className="px-2 py-3 align-middle">
