@@ -3,10 +3,47 @@ import { buildApplicationFiltersBody, buildScreeningFiltersBody } from "./queryE
 import { DEFAULT_MIN, DEFAULT_MAX, screeningSearchSchema } from "@/modules/screening/types/searchSchema";
 
 describe("must-have screening filter", () => {
-  it.each([true, false, undefined])("preserves the filter value %s in the request", (passed) => {
+  it.each([true, false, null, undefined])("preserves the filter value %s in the request", (passed) => {
     const params = screeningSearchSchema.parse({ screenMustHavePassed: passed });
     const body = JSON.parse(JSON.stringify(buildScreeningFiltersBody(params)));
     expect(body.must_have_passed).toBe(passed);
+  });
+});
+
+describe("overall score filter", () => {
+  it.each(["=", "<>", ">", "<", ">=", "<="])("preserves operator %s and a zero score", (operator) => {
+    const params = screeningSearchSchema.parse({ screenOverallScore: { operator, value: 0 } });
+    expect(buildScreeningFiltersBody(params).overall_score).toEqual({ operator, value: 0 });
+  });
+
+  it.each([-1, 101])("omits an out-of-range score of %s", (value) => {
+    const params = screeningSearchSchema.parse({ screenOverallScore: { operator: ">=", value } });
+    expect(buildScreeningFiltersBody(params).overall_score).toBeUndefined();
+  });
+});
+
+describe("criterion score filters", () => {
+  it("serializes multiple rubric comparisons without legacy score filters", () => {
+    const filters = [
+      { category: "Technical Skills & Expertise", criterion: "Python", operator: ">=", value: 7 },
+      { category: "Experience & Impact", criterion: "Impact", operator: "<>", value: 0 },
+    ];
+    const params = screeningSearchSchema.parse({
+      screenCriterionFilters: filters,
+      screenOverallScore: { operator: ">=", value: 70 },
+      screenMatch: ["strong"],
+      screenCategoryScores: { "Experience & Impact": { min: 7 } },
+    });
+    const body = buildScreeningFiltersBody(params);
+    expect(body.criterion_filters).toEqual(filters);
+    expect(body.overall_score).toEqual({ operator: ">=", value: 70 });
+    expect(body).not.toHaveProperty("match");
+    expect(body).not.toHaveProperty("category_scores");
+  });
+
+  it("omits empty criterion filters", () => {
+    const params = screeningSearchSchema.parse({ screenCriterionFilters: [] });
+    expect(buildScreeningFiltersBody(params).criterion_filters).toBeUndefined();
   });
 });
 
