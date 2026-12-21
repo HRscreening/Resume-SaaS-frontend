@@ -3,10 +3,46 @@ import { buildApplicationSearchBody, buildAdvancedSearchFiltersBody, buildApplic
 import { DEFAULT_MIN, DEFAULT_MAX, screeningSearchSchema, applicationSearchSchema } from "@/modules/screening/types/searchSchema";
 
 describe("must-have screening filter", () => {
-  it.each([true, false, undefined])("preserves the filter value %s in the request", (passed) => {
+  it.each([true, false, null, undefined])("preserves the filter value %s in the request", (passed) => {
     const params = screeningSearchSchema.parse({ screenMustHavePassed: passed });
     const body = JSON.parse(JSON.stringify(buildScreeningFiltersBody(params)));
     expect(body.must_have_passed).toBe(passed);
+  });
+});
+
+describe("overall score filter", () => {
+  it.each(["=", "<>", ">", "<", ">=", "<="])("preserves operator %s and a zero score", (operator) => {
+    const params = screeningSearchSchema.parse({ screenOverallScore: { operator, value: 0 } });
+    expect(buildScreeningFiltersBody(params).overall_score).toEqual({ operator, value: 0 });
+  });
+
+  it.each([-1, 101])("omits an out-of-range score of %s", (value) => {
+    const params = screeningSearchSchema.parse({ screenOverallScore: { operator: ">=", value } });
+    expect(buildScreeningFiltersBody(params).overall_score).toBeUndefined();
+  });
+});
+
+describe("criterion score filters", () => {
+  it("serializes multiple rubric comparisons without legacy score filters", () => {
+    const filters = [
+      { category: "Technical Skills & Expertise", criterion: "Python", operator: ">=", value: 7 },
+      { category: "Experience & Impact", criterion: "Impact", operator: "<>", value: 0 },
+    ];
+    const params = screeningSearchSchema.parse({
+      screenCriterionFilters: filters,
+      screenOverallScore: { operator: ">=", value: 70 },
+      screenCategoryScores: { "Experience & Impact": { min: 7 } },
+    });
+    const body = buildScreeningFiltersBody(params);
+    expect(body.criterion_filters).toEqual(filters);
+    expect(body.overall_score).toEqual({ operator: ">=", value: 70 });
+    expect(body).not.toHaveProperty("match");
+    expect(body).not.toHaveProperty("category_scores");
+  });
+
+  it("omits empty criterion filters", () => {
+    const params = screeningSearchSchema.parse({ screenCriterionFilters: [] });
+    expect(buildScreeningFiltersBody(params).criterion_filters).toBeUndefined();
   });
 });
 
@@ -127,8 +163,7 @@ describe("advanced screening search request bodies", () => {
       screenQuery: "  senior Python engineer  ",
       screenType: "Archived",
       screenStage: ["Round 1"],
-      screenMatch: ["strong", "potential"],
-      screenOverallScore: { min: 70 },
+      screenOverallScore: { operator: ">=", value: 70 },
       sExp: { min: 5, max: DEFAULT_MAX },
       sSkills: "Python",
       sCurrentCompany: "Acme",
@@ -140,8 +175,8 @@ describe("advanced screening search request bodies", () => {
       query: "senior Python engineer",
       type: "Archived",
       stages: ["Round 1"],
-      match: ["strong", "potential"],
-      overall_score: { min: 70, max: undefined },
+      overall_score: { operator: ">=", value: 70 },
+      criterion_filters: undefined,
       experience: { min: 5, max: DEFAULT_MAX },
     });
     expect(body).not.toHaveProperty("skills");
@@ -160,9 +195,8 @@ describe("advanced screening search request bodies", () => {
       query: undefined,
       type: "Active",
       stages: undefined,
-      match: undefined,
       overall_score: undefined,
-      experience: undefined,
+      criterion_filters: undefined,      experience: undefined,
     });
   });
 });
@@ -193,8 +227,11 @@ describe("unified application search", () => {
       screenMustHavePassed: false,
       sExp: { min: 2 },
       sCurrentCompany: "Acme",
-      screenCategoryScores: { "Legal drafting": { min: 8 } },
-      screenOverallScore: { min: 70, max: 100 },
+      screenCriterionFilters: [
+        { category: "Technical Skills & Expertise", criterion: "Legal drafting", operator: ">=", value: 8 },
+        { category: "Experience & Impact", criterion: "Impact", operator: "<>", value: 0 },
+      ],
+      screenOverallScore: { operator: ">=", value: 70 },
       screenActivityTime: { activity_type: "interview", time_min: "2026-12-01T12:00:00+05:30" },
       screenSort: [{ field: "overall_score", direction: "asc" }],
     }), "job-1");
@@ -204,8 +241,12 @@ describe("unified application search", () => {
       experience: { min: 2 }, current_company: "Acme",
       activity_time: { activity_type: "interview", time_min: "2026-12-01T06:30:00.000Z" },
       sort: [{ field: "overall_score", direction: "asc" }],
-      stages: ["Shortlisted"], match: ["strong"], must_have_passed: false,
-      overall_score: { min: 70, max: 100 }, category_scores: { "Legal drafting": { min: 8 } },
+      stages: ["Shortlisted"], must_have_passed: false,
+      overall_score: { operator: ">=", value: 70 },
+      criterion_filters: [
+        { category: "Technical Skills & Expertise", criterion: "Legal drafting", operator: ">=", value: 8 },
+        { category: "Experience & Impact", criterion: "Impact", operator: "<>", value: 0 },
+      ],
     });
   });
 

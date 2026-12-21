@@ -28,9 +28,9 @@ describe("getScoredResumes", () => {
       screenQuery: "senior Python engineer",
       screenType: "Active",
       screenStage: ["Round 1"],
-      screenMatch: ["strong"],
       screenMustHavePassed: passed,
-      screenOverallScore: { min: 70 },
+      screenOverallScore: { operator: ">=", value: 70 },
+      screenCriterionFilters: [{ category: "Technical Skills & Expertise", criterion: "Python", operator: ">=", value: 7 }],
       sExp: { min: 5, max: 50 },
       screenSort: [{ field: "overall_score", direction: "desc" }],
     }, "cursor-2", 30);
@@ -47,9 +47,9 @@ describe("getScoredResumes", () => {
           experience: { min: 5, max: 50 },
           sort: [{ field: "overall_score", direction: "desc" }],
           stages: ["Round 1"],
-          match: ["strong"],
           must_have_passed: passed,
-          overall_score: { min: 70 },
+          overall_score: { operator: ">=", value: 70 },
+          criterion_filters: [{ category: "Technical Skills & Expertise", criterion: "Python", operator: ">=", value: 7 }],
         }),
       },
     );

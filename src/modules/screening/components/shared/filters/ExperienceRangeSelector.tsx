@@ -1,153 +1,89 @@
-import { useEffect, useState } from "react";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { BriefcaseBusiness } from "lucide-react"
-import { Slider } from "@/components/ui/slider"
-import {DEFAULT_MIN,DEFAULT_MAX,type  RangeFilter } from "@/modules/screening/types/searchSchema"
-
+import { useState } from "react";
+import { BriefcaseBusiness, ChevronDown } from "lucide-react";
+import { Popover } from "radix-ui";
+import { Button } from "@/components/ui/Button";
+import { Slider } from "@/components/ui/slider";
+import { DEFAULT_MIN, DEFAULT_MAX, type RangeFilter } from "@/modules/screening/types/searchSchema";
 
 interface ExperienceRangeSelectorProps {
-    setExperienceRange: (experience: RangeFilter ) => void;
-    min?: number;
-    max?: number;
-    initialRange?: RangeFilter;
+  setExperienceRange: (experience: RangeFilter) => void;
+  min?: number;
+  max?: number;
+  initialRange?: RangeFilter;
 }
 
-
 export default function ExperienceRangeSelector({
-    setExperienceRange,
-    min = DEFAULT_MIN,
-    max = DEFAULT_MAX,
-    initialRange,
+  setExperienceRange,
+  min = DEFAULT_MIN,
+  max = DEFAULT_MAX,
+  initialRange,
 }: ExperienceRangeSelectorProps) {
-    const [open, setOpen] = useState(false);
-    const [range, setRange] = useState<[number, number]>([
-        initialRange?.min ?? min,
-        initialRange?.max ?? max,
-    ]);
+  const [open, setOpen] = useState(false);
+  const [committedRange, setCommittedRange] = useState<[number, number]>([min, max]);
+  const appliedRange: [number, number] = initialRange
+    ? [initialRange.min ?? min, initialRange.max ?? max]
+    : committedRange;
+  const [range, setRange] = useState<[number, number]>(appliedRange);
+  const isActive = appliedRange[0] !== min || appliedRange[1] !== max;
 
-    useEffect(() => {
-        setRange([
-            initialRange?.min ?? min,
-            initialRange?.max ?? max,
-        ]);
-    }, [initialRange?.min, initialRange?.max, min, max]);
+  function changeOpen(next: boolean) {
+    if (next) setRange(appliedRange);
+    setOpen(next);
+  }
 
-    const isActive = range[0] !== min || range[1] !== max;
+  function applyRange(next: [number, number]) {
+    setCommittedRange(next);
+    setExperienceRange({ min: next[0], max: next[1] });
+    setOpen(false);
+  }
 
-    const handleApply = () => {
-        if (range[0] === min && range[1] === max) {
-            setExperienceRange({ min, max });
-        } else {
-            setExperienceRange({ min: range[0], max: range[1] });
-        }
-        setOpen(false);
-    };
-
-    const handleClear = () => {
-        setRange([min, max]);
-        setExperienceRange({ min, max });
-        setOpen(false);
-    };
-
-    return (
-        <DropdownMenu open={open} onOpenChange={setOpen}>
-            <DropdownMenuTrigger
-                className={`
-                    h-9 px-3
-                    rounded-lg
-                    cursor-pointer
-                    text-sm font-medium
-                    flex items-center gap-2
-                    whitespace-nowrap
-                    outline-none
-                    ${isActive
-                        ? "text-[#8A6D46] bg-[#FBF1E4] border border-[#F0D9B5]"
-                        : "text-[#404040]"
-                    }
-                `}
-            >
-                <BriefcaseBusiness
-                    size={14}
-                    className={isActive ? "text-[#C17A3D]" : "text-[#737373]"}
-                />
-                <span>
-                    {isActive
-                        ? `Experience: ${range[0]}–${range[1]} yrs`
-                        : "Experience"}
-                </span>
-            </DropdownMenuTrigger>
-
-            <DropdownMenuContent
-                className="
-                    w-72
-                    p-4
-                    rounded-lg
-                    border border-[#E5E5E5]
-                    bg-white
-                    shadow-lg
-                "
-                align="start"
-                sideOffset={6}
-                onCloseAutoFocus={(e) => e.preventDefault()}
-            >
-                <div className="flex items-center justify-between mb-3">
-                    <span className="text-sm font-medium text-[#262626]">
-                        Experience (yrs)
-                    </span>
-                    <span className="text-sm text-[#737373]">
-                        {range[0]} – {range[1]}
-                    </span>
-                </div>
-
-                <Slider
-                    min={min}
-                    max={max}
-                    step={1}
-                    value={range}
-                    onValueChange={(value) =>
-                        setRange([value[0], value[1]] as [number, number])
-                    }
-                    className="mb-2"
-                />
-
-                <div className="flex items-center justify-between text-xs text-[#A3A3A3] mb-4">
-                    <span>{min}</span>
-                    <span>{max}+</span>
-                </div>
-
-                <div className="flex items-center justify-between gap-2">
-                    <button
-                        type="button"
-                        onClick={handleClear}
-                        className="
-                            h-8 px-2
-                            rounded-md
-                            text-sm text-[#737373]
-                            hover:bg-[#F5F5F5]
-                        "
-                    >
-                        Clear
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleApply}
-                        className="
-                            h-8 px-3
-                            rounded-md
-                            bg-[#171717]
-                            text-sm font-medium text-white
-                            hover:bg-[#262626]
-                        "
-                    >
-                        Apply
-                    </button>
-                </div>
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
+  return (
+    <Popover.Root open={open} onOpenChange={changeOpen}>
+      <Popover.Trigger asChild>
+        <button
+          type="button"
+          className={`flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium outline-none ${isActive
+            ? "border border-[#F0D9B5] bg-[#FBF1E4] text-[#8A6D46]"
+            : "text-[#404040] hover:bg-[#F5F5F5]"}`}
+        >
+          <BriefcaseBusiness size={14} className={isActive ? "text-[#C17A3D]" : "text-[#737373]"} />
+          <span>{isActive ? `Experience: ${appliedRange[0]}–${appliedRange[1]} yrs` : "Experience"}</span>
+          <ChevronDown size={14} className={`text-[#A3A3A3] transition-transform ${open ? "rotate-180" : ""}`} />
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          sideOffset={6}
+          className="z-50 w-56 rounded-lg border border-[#E5E5E5] bg-white p-2.5 shadow-md"
+          onOpenAutoFocus={(event) => event.preventDefault()}
+        >
+          <div className="mb-2 flex items-center justify-between text-[11px]">
+            <span className="font-medium text-[#737373]">Experience (yrs)</span>
+            <span className="font-medium tabular-nums text-[#404040]">{range[0]}–{range[1]}</span>
+          </div>
+          <Slider
+            min={min}
+            max={max}
+            step={1}
+            value={range}
+            onValueChange={(value) => setRange([value[0], value[1]])}
+            className="my-2 [&_[data-slot=slider-thumb]]:size-2.5"
+          />
+          <div className="mb-2 flex items-center justify-between text-[10px] text-[#A3A3A3]">
+            <span>{min}</span>
+            <span>{max}+</span>
+          </div>
+          <div className="flex items-center justify-between border-t border-[#E5E5E5] pt-2">
+            <Button type="button" variant="ghost" size="xs" onClick={() => applyRange([min, max])} className="px-1 text-[11px] text-[#737373]">
+              Clear
+            </Button>
+            <Button type="button" size="xs" onClick={() => applyRange(range)} className="min-w-14 rounded bg-[#171717] text-[11px] text-white hover:bg-[#262626]">
+              Apply
+            </Button>
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
 }

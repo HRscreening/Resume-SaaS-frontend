@@ -38,6 +38,7 @@ const NO_APPLICATION_SELECTED_MESSAGE = "Select at least one application to use 
 interface CandidateMultiSelectToolBarProps {
   type: ResumeSections,
   applications: import('../../types/application.type').Application[];
+  totalMatchingCount: number;
   analysisOpen: boolean;
   onTabChange?: (tab: "Applications" | "Screening") => void;
 }
@@ -46,7 +47,8 @@ const CandidateMultiSelectToolBar = ({
   type,
   analysisOpen,
   onTabChange,
-  applications
+  applications,
+  totalMatchingCount
 }: CandidateMultiSelectToolBarProps) => {
 
   const { screening_id, selectedApplications, clearSelection, showSelectedOnly, setShowSelectedOnly } = useSelectedApplications()
@@ -194,8 +196,8 @@ const CandidateMultiSelectToolBar = ({
   `}
       >
         <div className="flex items-center gap-4 flex-wrap min-w-0">
-          <span className="text-sm font-semibold text-[#0F0F0F] whitespace-nowrap">
-            {totalSelected} selected
+          <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-[#0F0F0F]" role="status">
+            {totalSelected.toLocaleString()} selected <span className="font-normal text-[#737373]">of {totalMatchingCount.toLocaleString()}</span>
           </span>
 
           {limitBlock && (

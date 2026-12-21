@@ -68,6 +68,7 @@ const NO_RESUME_SELECTED_MESSAGE = "Select at least one resume to use this actio
 interface CandidateMultiSelectToolBarProps {
   type: ResumeSections,
   candidates: import('../../types/screening.type').RankedCandidate[];
+  totalMatchingCount: number;
   analysisOpen: boolean;
   startingRescore?: boolean;
   stages: StagesMap | undefined | null;
@@ -78,7 +79,8 @@ const CandidateMultiSelectToolBar = ({
   analysisOpen,
   startingRescore = false,
   stages,
-  candidates
+  candidates,
+  totalMatchingCount
 }: CandidateMultiSelectToolBarProps) => {
 
   const navigate = useNavigate()
@@ -330,8 +332,8 @@ const CandidateMultiSelectToolBar = ({
   `}
       >
         <div className="flex items-center gap-4 flex-wrap min-w-0">
-          <span className="text-sm font-semibold text-[#0F0F0F] whitespace-nowrap">
-            {totalSelected} selected
+          <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-[#0F0F0F]" role="status">
+            {totalSelected.toLocaleString()} selected <span className="font-normal text-[#737373]">of {totalMatchingCount.toLocaleString()}</span>
           </span>
 
           {limitBlock && (

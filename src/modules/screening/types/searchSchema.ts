@@ -80,10 +80,9 @@ export interface ApplicationSearchRequest {
   experience?: RangeFilter;
   current_role?: string;
   current_company?: string;
-  match?: MatchTierId[];
   must_have_passed?: boolean;
-  overall_score?: RangeFilter;
-  category_scores?: Record<string, RangeFilter>;
+  overall_score?: OverallScoreFilter;
+  criterion_filters?: CriterionFilter[];
   activity_time?: { activity_type: SearchScope; time_min?: string; time_max?: string };
   sort?: { field: 'overall_score' | 'experience' | 'name' | 'candidate_name' | 'stage' | 'applied_at'; direction: 'asc' | 'desc' }[];
 }
@@ -193,6 +192,30 @@ const ScreeningSortRuleSchema = z.object({
 export type ScreeningSortRule = z.infer<typeof ScreeningSortRuleSchema>;
 
 
+export const CRITERION_CATEGORIES = [
+  "Technical Skills & Expertise",
+  "Experience & Impact",
+  "Qualifications & Role Fit",
+] as const;
+
+const scoreOperatorSchema = z.enum(["=", "<>", ">", "<", ">=", "<="]);
+
+export const overallScoreFilterSchema = z.object({
+  operator: scoreOperatorSchema,
+  value: z.number().min(0).max(100),
+});
+
+export type OverallScoreFilter = z.infer<typeof overallScoreFilterSchema>;
+
+export const criterionFilterSchema = z.object({
+  category: z.enum(CRITERION_CATEGORIES),
+  criterion: z.string().min(1),
+  operator: scoreOperatorSchema,
+  value: z.number().int().min(0).max(10),
+});
+
+export type CriterionFilter = z.infer<typeof criterionFilterSchema>;
+
 // Screening Filters (only update if backend filters are updated)
 export const screeningSearchSchema = z.object({
   screenQuery: z.string().max(500).optional(),
@@ -201,10 +224,9 @@ export const screeningSearchSchema = z.object({
   screenStage: z.array(z.string()).optional(),
   screenType: z.enum(ResumeSections).default("Active"),
   screenActivityTime: activityTimeFilterSchema.nullable().optional(),
-  screenMatch: z.array(z.enum(["strong", "potential", "risky", "poor"])).optional(),
-  screenMustHavePassed: z.boolean().optional(),
-  screenOverallScore: rangeFilterSchema.optional(),
-  screenCategoryScores: z.record(z.string(), rangeFilterSchema).optional(),
+  screenMustHavePassed: z.boolean().nullable().optional(),
+  screenOverallScore: overallScoreFilterSchema.optional().catch(undefined),
+  screenCriterionFilters: z.array(criterionFilterSchema).optional(),
   screenSort: z.array(ScreeningSortRuleSchema).default([]),
 
 
