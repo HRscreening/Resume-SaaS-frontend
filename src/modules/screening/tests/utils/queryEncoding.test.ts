@@ -205,7 +205,7 @@ describe("unified application search", () => {
   it("loads the default active job table without AI or metadata filters", () => {
     for (const params of [applicationSearchSchema.parse({}), screeningSearchSchema.parse({})]) {
       expect(JSON.parse(JSON.stringify(buildApplicationSearchBody(params, "job-1")))).toEqual({
-        boundary: "job", screening_id: "job-1", type: "Active",
+        boundary: "job", screening_id: "job-1", application: { type: "Active" },
       });
     }
   });
@@ -214,7 +214,7 @@ describe("unified application search", () => {
     expect(JSON.parse(JSON.stringify(buildApplicationSearchBody(screeningSearchSchema.parse({
       screenQuery: " Experienced legal associates ",
     }))))).toEqual({
-      boundary: "account", type: "Active", user_query: "Experienced legal associates",
+      boundary: "account", application: { type: "Active" }, user_query: "Experienced legal associates",
     });
   });
 
@@ -236,17 +236,15 @@ describe("unified application search", () => {
       screenSort: [{ field: "overall_score", direction: "asc" }],
     }), "job-1");
     expect(JSON.parse(JSON.stringify(request))).toEqual({
-      boundary: "job", screening_id: "job-1", type: "Active",
+      boundary: "job", screening_id: "job-1", application: { type: "Active", stage: ["Shortlisted"] },
       user_query: "Negotiated MSAs", user_defined_scope: "interview",
-      experience: { min: 2 }, current_company: "Acme",
+      resume: { exp: { min: 2 }, company: "Acme" },
       activity_time: { activity_type: "interview", time_min: "2026-12-01T06:30:00.000Z" },
       sort: [{ field: "overall_score", direction: "asc" }],
-      stages: ["Shortlisted"], must_have_passed: false,
-      overall_score: { operator: ">=", value: 70 },
-      criterion_filters: [
+      score: { must_have: false, overall_score: { min: 70 }, criterion_filter: [
         { category: "Technical Skills & Expertise", criterion: "Legal drafting", operator: ">=", value: 8 },
         { category: "Experience & Impact", criterion: "Impact", operator: "<>", value: 0 },
-      ],
+      ] },
     });
   });
 
@@ -257,8 +255,28 @@ describe("unified application search", () => {
       appStages: ["Applied"],
     }), "job-1");
     expect(JSON.parse(JSON.stringify(request))).toEqual({
-      boundary: "job", screening_id: "job-1", type: "Active",
-      user_query: "LLB graduate", user_defined_scope: "parsed", stages: ["Applied"],
+      boundary: "job", screening_id: "job-1", application: { type: "Active", stage: ["Applied"] },
+      user_query: "LLB graduate drafting", user_defined_scope: "parsed",
     });
+  });
+
+  it("keeps scored, voice and interview filters in separate groups", () => {
+    const body = JSON.parse(JSON.stringify(buildApplicationSearchBody(screeningSearchSchema.parse({
+      screenQuery: "Python and Hindi",
+      sSkills: "Python", sLang: "Hindi",
+      screenVoiceOverallScore: { min: 65 },
+      screenVoiceRecommendation: "advance",
+      screenInterviewOverallScore: { min: 60 },
+      screenInterviewRecommendation: "hold",
+      screenCategoryScores: { "Experience & Impact": { min: 7 } },
+      screenVoiceQualificationFilters: [{ qualification: "Hindi" }],
+    }), "job-1")));
+    expect(body.user_query).toBe("Python and Hindi");
+    expect(body.score).toEqual({ category_score: { "Experience & Impact": { min: 7 } } });
+    expect(body.voice).toEqual({ overall_score: { min: 65 }, recommendation: "advance", qualification_filter: [{ qualification: "Hindi" }] });
+    expect(body.interview).toEqual({ overall_score: { min: 60 }, recommendation: "hold" });
+    expect(body).not.toHaveProperty("skills");
+    expect(body).not.toHaveProperty("languages");
+    expect(body).not.toHaveProperty("overall_score");
   });
 });

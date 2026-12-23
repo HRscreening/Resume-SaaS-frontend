@@ -236,6 +236,14 @@ export function useCandidateQuery(screeningId: string, options: UseCandidateQuer
         setMustHavePassed,
         setExperience,
         setScoreFilters,
+        setRoundScore: (round: "Voice" | "Interview", range: RangeFilter | undefined) => pushState({
+            ...screenSearchParams,
+            [round === "Voice" ? "screenVoiceOverallScore" : "screenInterviewOverallScore"]: range,
+        }),
+        setRoundRecommendation: (round: "Voice" | "Interview", recommendation: ScreeningSearchParams["screenVoiceRecommendation"]) => pushState({
+            ...screenSearchParams,
+            [round === "Voice" ? "screenVoiceRecommendation" : "screenInterviewRecommendation"]: recommendation,
+        }),
         setSort,
         setActivityTime,
         setFilter,

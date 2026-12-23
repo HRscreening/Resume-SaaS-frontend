@@ -74,15 +74,11 @@ export interface ApplicationSearchRequest {
   screening_id?: string;
   user_query?: string;
   user_defined_scope?: SearchScope;
-  type?: 'ALL' | 'Active' | 'Archived' | 'Deleted';
-  stages?: string[];
-  name?: string;
-  experience?: RangeFilter;
-  current_role?: string;
-  current_company?: string;
-  must_have_passed?: boolean;
-  overall_score?: OverallScoreFilter;
-  criterion_filters?: CriterionFilter[];
+  application?: { type?: 'ALL' | 'Active' | 'Archived' | 'Deleted'; stage?: string[] };
+  resume?: { name?: string; exp?: RangeFilter; role?: string; company?: string };
+  score?: { must_have?: boolean; overall_score?: RangeFilter; category_score?: Record<string, RangeFilter>; criterion_filter?: CriterionFilter[] };
+  voice?: { overall_score?: RangeFilter; recommendation?: RecommendationFilter; qualification_filter?: unknown[] };
+  interview?: { overall_score?: RangeFilter; recommendation?: RecommendationFilter };
   activity_time?: { activity_type: SearchScope; time_min?: string; time_max?: string };
   sort?: { field: 'overall_score' | 'experience' | 'name' | 'candidate_name' | 'stage' | 'applied_at'; direction: 'asc' | 'desc' }[];
 }
@@ -206,6 +202,8 @@ export const overallScoreFilterSchema = z.object({
 });
 
 export type OverallScoreFilter = z.infer<typeof overallScoreFilterSchema>;
+export const recommendationFilterSchema = z.enum(["advance", "hold", "reject"]);
+export type RecommendationFilter = z.infer<typeof recommendationFilterSchema>;
 
 export const criterionFilterSchema = z.object({
   category: z.enum(CRITERION_CATEGORIES),
@@ -226,6 +224,12 @@ export const screeningSearchSchema = z.object({
   screenActivityTime: activityTimeFilterSchema.nullable().optional(),
   screenMustHavePassed: z.boolean().nullable().optional(),
   screenOverallScore: overallScoreFilterSchema.optional().catch(undefined),
+  screenVoiceOverallScore: rangeFilterSchema.optional(),
+  screenVoiceRecommendation: recommendationFilterSchema.optional(),
+  screenInterviewOverallScore: rangeFilterSchema.optional(),
+  screenInterviewRecommendation: recommendationFilterSchema.optional(),
+  screenCategoryScores: z.record(z.string(), rangeFilterSchema).optional(),
+  screenVoiceQualificationFilters: z.array(z.unknown()).optional(),
   screenCriterionFilters: z.array(criterionFilterSchema).optional(),
   screenSort: z.array(ScreeningSortRuleSchema).default([]),
 

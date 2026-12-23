@@ -15,7 +15,7 @@ describe("getApplications", () => {
     })).toEqual(page);
     expect(requestMock).toHaveBeenCalledWith("/api/v1/application/parsed?limit=30", {
       method: "POST",
-      body: JSON.stringify({ boundary: "job", screening_id: "job-1", type: "Active" }),
+      body: JSON.stringify({ boundary: "job", screening_id: "job-1", application: { type: "Active" } }),
     });
   });
 
@@ -27,7 +27,7 @@ describe("getApplications", () => {
     expect(requestMock.mock.calls[0][1].body).toBe(requestMock.mock.calls[1][1].body);
     expect(requestMock.mock.calls[1][0]).toBe("/api/v1/application/parsed?limit=30&cursor=next+page");
     expect(JSON.parse(requestMock.mock.calls[0][1].body)).toEqual({
-      boundary: "account", type: "Active", user_query: "LLB degree", user_defined_scope: "parsed",
+      boundary: "account", application: { type: "Active" }, user_query: "LLB degree", user_defined_scope: "parsed",
     });
   });
 });
