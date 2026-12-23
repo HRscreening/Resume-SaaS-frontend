@@ -49,7 +49,7 @@ export function ScreeningToolbar({ screeningId, candidateQuery, stages, categori
     dot: stage.color,
   }));
   const hasStage = (state.screenStage?.length ?? 0) > 0;
-  const hasScore = state.screenOverallScore !== undefined || (state.screenCriterionFilters?.length ?? 0) > 0;
+  const hasScore = state.screenOverallScore !== undefined || (state.screenCriterionFilters?.length ?? 0) > 0 || !!state.screenVoiceOverallScore || !!state.screenInterviewOverallScore || !!state.screenVoiceRecommendation || !!state.screenInterviewRecommendation;
   const hasExperience = (state.sExp?.min ?? 0) > 0 || (state.sExp?.max ?? 50) < 50;
   const hasActiveMustHaveFilter = typeof state.screenMustHavePassed === "boolean";
   const hasActiveFilters = Boolean(state.screenSort.length || state.sName || state.sCurrentRole || state.sCurrentCompany || state.screenQuery || state.screenActivityTime) || hasStage || hasScore || hasExperience || hasActiveMustHaveFilter;
@@ -166,6 +166,29 @@ export function ScreeningToolbar({ screeningId, candidateQuery, stages, categori
         <ExperienceRangeSelector setExperienceRange={candidateQuery.setExperience} initialRange={state.sExp} />
         <MultiSelectPopover label="Stage" options={stageOptions} value={state.screenStage} onChange={(value) => candidateQuery.setStage(value as string[])} emptyHint="No stages configured" />
         <FilterDialog categories={categories} onChange={candidateQuery.setScoreFilters} state={state} />
+        {(["Voice", "Interview"] as const).map(round => {
+          const range = round === "Voice" ? state.screenVoiceOverallScore : state.screenInterviewOverallScore;
+          const recommendation = round === "Voice" ? state.screenVoiceRecommendation : state.screenInterviewRecommendation;
+          return <div key={round} className="flex items-center gap-1 rounded-lg border px-2" aria-label={`${round} filters`}>
+            <span className="text-xs font-medium">{round}</span>
+            <input key={`${round}-min-${range?.min ?? ""}`} type="number" min={0} max={100} step="any" aria-label={`${round} minimum score`} placeholder="Min score" defaultValue={range?.min ?? ""} className="h-8 w-20 text-xs outline-none" onBlur={event => {
+              const value = event.target.value === "" ? undefined : Number(event.target.value);
+              if (value !== undefined && (value < 0 || value > 100)) return;
+              if (value !== range?.min) candidateQuery.setRoundScore(round, value === undefined && range?.max === undefined ? undefined : { ...range, min: value });
+            }} />
+            <input key={`${round}-max-${range?.max ?? ""}`} type="number" min={0} max={100} step="any" aria-label={`${round} maximum score`} placeholder="Max score" defaultValue={range?.max ?? ""} className="h-8 w-20 text-xs outline-none" onBlur={event => {
+              const value = event.target.value === "" ? undefined : Number(event.target.value);
+              if (value !== undefined && (value < 0 || value > 100)) return;
+              if (value !== range?.max) candidateQuery.setRoundScore(round, value === undefined && range?.min === undefined ? undefined : { ...range, max: value });
+            }} />
+            <select aria-label={`${round} recommendation`} value={recommendation ?? ""} onChange={event => candidateQuery.setRoundRecommendation(round, event.target.value ? event.target.value as "advance" | "hold" | "reject" : undefined)} className="h-8 bg-white text-xs">
+              <option value="">Any recommendation</option>
+              <option value="advance">Advance</option>
+              <option value="hold">Hold</option>
+              <option value="reject">Reject</option>
+            </select>
+          </div>;
+        })}
         <DropdownMenu>
           <DropdownMenuTrigger
             className={`group flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-medium outline-none ${hasActiveMustHaveFilter

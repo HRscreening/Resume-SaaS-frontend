@@ -36,6 +36,7 @@ type CriterionDraft = {
 };
 
 const OPERATOR_GROUPS = [{ options: OPERATORS }];
+const OVERALL_OPERATOR_GROUPS = [{ options: OPERATORS.filter(option => option.value !== "<>") }];
 const SCORE_GROUPS = [{
   options: Array.from({ length: 11 }, (_, index) => {
     const value = String(10 - index);
@@ -125,7 +126,7 @@ export function FilterDialog({ state, categories, onChange }: FilterDialogProps)
           <form onSubmit={(event) => { event.preventDefault(); apply(); }}>
             <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_3.5rem_1.5rem] items-center gap-1.5">
               <span className="flex h-7 items-center px-1.5 text-[11px] font-medium text-[#404040]">Overall Score</span>
-              <FilterDropdown label="Overall score operator" value={overallOperator} groups={OPERATOR_GROUPS} onChange={setOverallOperator} />
+              <FilterDropdown label="Overall score operator" value={overallOperator} groups={OVERALL_OPERATOR_GROUPS} onChange={setOverallOperator} />
               <Input aria-label="Overall score" type="number" min={0} max={100} step="any" placeholder="0-100" value={overallValue} onChange={(event) => setOverallValue(event.target.value)} className="h-7 min-w-0 rounded border-[#E5E5E5] px-1.5 text-[11px] md:text-[11px] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
               <button type="button" aria-label="Clear overall score" onClick={() => setOverallValue("")} className="flex size-6 cursor-pointer items-center justify-center rounded text-[#A3A3A3] hover:bg-[#F5F5F5] hover:text-[#404040] disabled:cursor-default disabled:opacity-40" disabled={overallValue === ""}>
                 <X size={12} />
