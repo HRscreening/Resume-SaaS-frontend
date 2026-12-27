@@ -34,6 +34,7 @@ import { useApplicationQuery } from "@/modules/screening/hooks/application/custo
 
 import ScreeningSkeleton from "@/modules/screening/components/skeletons/ScreeningSkeleton"
 import ActivityDrawer from "@/modules/screening/components/Screening/ActivityDrawer";
+import JobListingSheet from "@/modules/screening/components/Screening/JobListingSheet";
 
 export const sectionTabs = ["Applications", "Screening"] as const;
 
@@ -52,14 +53,15 @@ export default function ScreeningDetail() {
     const { canWrite } = useAccount()
 
     const [showRubric, setShowRubric] = useState(false)
+    const [jobListingOpen, setJobListingOpen] = useState(false);
 
 
     const analysisOpen = (search.screenId != null && search.tab == "Screening") || (search.appId != null && search.tab === "Applications");
     const activityOpen = search.activityOpen === 1 || search.activityOpen === "1";
-    const sidePanelOpen = analysisOpen || activityOpen;
+    const sidePanelOpen = analysisOpen || activityOpen || jobListingOpen;
 
 
-    const { screening, isPending: isLoading, error, postJob, viewJD, exporting, handleExport } = useScreening(id);
+    const { screening, isPending: isLoading, error, viewJD, exporting, handleExport } = useScreening(id);
 
 
     // Live per-job counts: the header line and the numbers on the tabs.
@@ -169,7 +171,7 @@ export default function ScreeningDetail() {
                         {canWrite && <ActionButton title="Job Link"
                             icon={<Link2 size={12} />} compacted={sidePanelOpen} disabled={!screening} onClick={() => {
                                 analytics.track(AnalyticsEvent.JOB_POST_STARTED, { screeningId: id });
-                                postJob();
+                                setJobListingOpen(true);
                             }} />}
 
                         <ActionButton
@@ -281,6 +283,7 @@ export default function ScreeningDetail() {
             )}
 
             <ActivityDrawer screeningId={id} />
+            <JobListingSheet screeningId={id} open={jobListingOpen} onOpenChange={setJobListingOpen} />
 
         </div>
 
