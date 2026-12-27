@@ -42,14 +42,11 @@ describe("getScoredResumes", () => {
         body: JSON.stringify({
           boundary: "job",
           screening_id: "screening-1",
-          type: "Active",
           user_query: "senior Python engineer",
-          experience: { min: 5, max: 50 },
+          application: { type: "Active", stage: ["Round 1"] },
+          resume: { exp: { min: 5, max: 50 } },
           sort: [{ field: "overall_score", direction: "desc" }],
-          stages: ["Round 1"],
-          match: ["strong"],
-          must_have_passed: passed,
-          overall_score: { min: 70 },
+          score: { must_have: passed, overall_score: { min: 70 } },
         }),
       },
     );

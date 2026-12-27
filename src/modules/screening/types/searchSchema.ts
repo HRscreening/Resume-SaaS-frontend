@@ -74,16 +74,9 @@ export interface ApplicationSearchRequest {
   screening_id?: string;
   user_query?: string;
   user_defined_scope?: SearchScope;
-  type?: 'ALL' | 'Active' | 'Archived' | 'Deleted';
-  stages?: string[];
-  name?: string;
-  experience?: RangeFilter;
-  current_role?: string;
-  current_company?: string;
-  match?: MatchTierId[];
-  must_have_passed?: boolean;
-  overall_score?: RangeFilter;
-  category_scores?: Record<string, RangeFilter>;
+  application?: { type?: 'ALL' | 'Active' | 'Archived' | 'Deleted'; stage?: string[] };
+  resume?: { name?: string; role?: string; company?: string; exp?: RangeFilter };
+  score?: { must_have?: boolean; overall_score?: RangeFilter; category_score?: Record<string, RangeFilter> };
   activity_time?: { activity_type: SearchScope; time_min?: string; time_max?: string };
   sort?: { field: 'overall_score' | 'experience' | 'name' | 'candidate_name' | 'stage' | 'applied_at'; direction: 'asc' | 'desc' }[];
 }

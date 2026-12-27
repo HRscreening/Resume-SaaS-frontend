@@ -171,7 +171,8 @@ describe("unified application search", () => {
   it("loads the default active job table without AI or metadata filters", () => {
     for (const params of [applicationSearchSchema.parse({}), screeningSearchSchema.parse({})]) {
       expect(JSON.parse(JSON.stringify(buildApplicationSearchBody(params, "job-1")))).toEqual({
-        boundary: "job", screening_id: "job-1", type: "Active",
+        boundary: "job", screening_id: "job-1", application: { type: "Active" }, resume: {},
+        ...("screenType" in params ? { score: {} } : {}),
       });
     }
   });
@@ -180,7 +181,7 @@ describe("unified application search", () => {
     expect(JSON.parse(JSON.stringify(buildApplicationSearchBody(screeningSearchSchema.parse({
       screenQuery: " Experienced legal associates ",
     }))))).toEqual({
-      boundary: "account", type: "Active", user_query: "Experienced legal associates",
+      boundary: "account", application: { type: "Active" }, resume: {}, score: {}, user_query: "Experienced legal associates",
     });
   });
 
@@ -199,13 +200,12 @@ describe("unified application search", () => {
       screenSort: [{ field: "overall_score", direction: "asc" }],
     }), "job-1");
     expect(JSON.parse(JSON.stringify(request))).toEqual({
-      boundary: "job", screening_id: "job-1", type: "Active",
+      boundary: "job", screening_id: "job-1", application: { type: "Active", stage: ["Shortlisted"] },
       user_query: "Negotiated MSAs", user_defined_scope: "interview",
-      experience: { min: 2 }, current_company: "Acme",
+      resume: { exp: { min: 2 }, company: "Acme" },
       activity_time: { activity_type: "interview", time_min: "2026-12-01T06:30:00.000Z" },
       sort: [{ field: "overall_score", direction: "asc" }],
-      stages: ["Shortlisted"], match: ["strong"], must_have_passed: false,
-      overall_score: { min: 70, max: 100 }, category_scores: { "Legal drafting": { min: 8 } },
+      score: { must_have: false, overall_score: { min: 70, max: 100 }, category_score: { "Legal drafting": { min: 8 } } },
     });
   });
 
@@ -216,8 +216,8 @@ describe("unified application search", () => {
       appStages: ["Applied"],
     }), "job-1");
     expect(JSON.parse(JSON.stringify(request))).toEqual({
-      boundary: "job", screening_id: "job-1", type: "Active",
-      user_query: "LLB graduate", user_defined_scope: "parsed", stages: ["Applied"],
+      boundary: "job", screening_id: "job-1", application: { type: "Active", stage: ["Applied"] }, resume: {},
+      user_query: "LLB graduate", user_defined_scope: "parsed",
     });
   });
 });

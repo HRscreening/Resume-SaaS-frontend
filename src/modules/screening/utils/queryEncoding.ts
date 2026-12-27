@@ -342,23 +342,30 @@ export function buildApplicationSearchBody(
   const sort = rawSort?.filter((rule): rule is SearchSort => fields.includes(rule.field as SearchSort['field']));
   const common = {
     ...boundary,
-    type: legacy.type,
     user_query,
     user_defined_scope: user_query ? (parsed ? params.appScope : params.screenScope) : undefined,
-    name: legacy.name,
-    experience: legacy.exp,
-    current_role: legacy.current_role,
-    current_company: legacy.current_company,
+    application: {
+      type: legacy.type,
+      stage: parsed
+        ? (params.appStages?.length ? params.appStages : undefined)
+        : (params.screenStage?.length ? params.screenStage : undefined),
+    },
+    resume: {
+      name: legacy.name,
+      exp: legacy.exp,
+      role: legacy.current_role,
+      company: legacy.current_company,
+    },
     activity_time,
     sort: sort?.length ? sort : undefined,
   };
-  if (parsed) return { ...common, stages: params.appStages?.length ? params.appStages : undefined };
+  if (parsed) return common;
   return {
     ...common,
-    stages: params.screenStage?.length ? params.screenStage : undefined,
-    match: params.screenMatch?.length ? params.screenMatch : undefined,
-    must_have_passed: params.screenMustHavePassed,
-    overall_score: params.screenOverallScore,
-    category_scores: params.screenCategoryScores && Object.keys(params.screenCategoryScores).length ? params.screenCategoryScores : undefined,
+    score: {
+      must_have: params.screenMustHavePassed,
+      overall_score: params.screenOverallScore,
+      category_score: params.screenCategoryScores && Object.keys(params.screenCategoryScores).length ? params.screenCategoryScores : undefined,
+    },
   };
 }
