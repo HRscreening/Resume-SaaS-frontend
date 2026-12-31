@@ -1,10 +1,9 @@
 import { ApiError } from '@/lib/api';
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery, type QueryClient, type InfiniteData } from "@tanstack/react-query";
-import { ScreeningResultsQueryKeys, ApplicationQueryKeys, ResumeParsingQueryKeys, ResumeScoringQueryKeys, ScreeningUsageQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
-import { addActiveBatch, recheckActiveBatches } from "@/modules/screening/hooks/shared/batchLifecycle";
+import { ScreeningResultsQueryKeys, ApplicationQueryKeys, ResumeParsingQueryKeys, ScreeningUsageQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
+import { activeParsingOptions, rememberIntake } from "@/modules/screening/hooks/shared/parsing.hook";
 import { getApplications } from "@/modules/screening/apis/getApplications";
 import { addApplications } from "@/modules/screening/apis/addApplications";
-import { type GetActiveBatchesResponse } from "@/modules/screening/apis/activeBatches";
 import type { ApplicationsSearchParams } from "@/modules/screening/types/searchSchema";
 import type { Application } from "@/modules/screening/types/application.type";
 import type { PaginatedResults } from "@/modules/screening/types/screening.type";
@@ -37,18 +36,8 @@ export function useApplicationsInfiniteQuery({
         getNextPageParam: (lastPage) =>
             lastPage.has_more ? lastPage.next_cursor : undefined,
 
-        // Applications arrive on their own: a resume joins this list the moment
-        // the parse worker finishes it, with nothing in the UI to trigger a
-        // refetch. This was 6 hours, which froze the list at whatever had
-        // finished parsing when the page loaded. In production a job holding 44
-        // resumes rendered 3, because only 3 had parsed at load and the other 26
-        // landed a minute later. The header counts come from other queries with
-        // shorter stale times, so they moved on and disagreed with the list.
-        //
-        // ResumeParsingProgress invalidates this key when a batch completes, but
-        // only while it is mounted; parsing that finishes with no batch on screen
-        // reaches the list solely through this timeout. 30s matches the per-job
-        // usage counters on the same screen (screening.tsx).
+        // Keep legacy application rows fresh while ingestion progress reports
+        // completion independently. The timeout matches the per-job counters.
         staleTime: 30_000,
         retry: (failureCount, error) => !(error instanceof ApiError && [400, 401, 403, 422].includes(error.status)) && failureCount < 1,
     });
@@ -74,16 +63,16 @@ export function useAddApplicationsMutation() {
                 ),
             });
 
-            if (data?.batch_id) {
-                if (data.data?.length) {
-                    queryClient.setQueryData(
-                        ResumeParsingQueryKeys.getActiveParsings(variables.screening_id, data.batch_id),
-                        { total: data.data.length, resumes: data.data },
-                    );
-                }
-                addActiveBatch(queryClient, variables.screening_id, "parsing", data.batch_id);
-            }
-            recheckActiveBatches(queryClient, variables.screening_id);
+            rememberIntake(queryClient, variables.screening_id, data);
+            void queryClient.invalidateQueries({ queryKey: ResumeParsingQueryKeys.active(variables.screening_id) });
+        },
+
+        onError: async (error, { screening_id }) => {
+            if (!(error instanceof ApiError && error.status === 409)) return;
+            const options = activeParsingOptions(queryClient, screening_id);
+            await queryClient.cancelQueries({ queryKey: options.queryKey, exact: true });
+            // Keep the intake error available to the form if discovery also fails.
+            await queryClient.fetchQuery(options).catch(() => {});
         },
 
         gcTime: 6 * 60 * 60 * 1000,

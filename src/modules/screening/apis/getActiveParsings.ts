@@ -1,25 +1,14 @@
 import { request } from "@/lib/api";
-import { ResumeParsingBodyType } from "@/modules/screening/types/progress.type";
+import type { ParsingIngestion } from "@/modules/screening/types/progress.type";
 
-type GetActiveParsingRequestParams = {
-    screening_id: string;
-    batch_id: string;
-    page?: number;
-    limit?: number;
+export function getActiveParsingBatches(screeningId: string, signal?: AbortSignal) {
+    return request<{ parsing_batch_ids: string[] }>(
+        `/api/v1/application/${screeningId}/get-active-parsing-batches`, { signal },
+    );
 }
 
-
-export type GetParsingResponseType = {
-    resumes: ResumeParsingBodyType[];
-    total: number;
-}
-
-export const getActiveParsings = async ({screening_id,batch_id,page=1,limit=50}:GetActiveParsingRequestParams):Promise<GetParsingResponseType> => {
-    try {
-        const res = await request(`/api/v1/screenings/${screening_id}/get-applications-waiting-for-parsing/${batch_id}?limit=${limit}`);
-        // console.log("getApplications response:", res);
-        return res as GetParsingResponseType;
-    } catch (error) {
-        throw error;
-    }
+export function getActiveParsings(screeningId: string, batchId: string, signal?: AbortSignal) {
+    return request<{ resumes: ParsingIngestion[]; total: number }>(
+        `/api/v1/application/${screeningId}/get-applications-waiting-for-parsing/${batchId}?limit=75`, { signal },
+    );
 }

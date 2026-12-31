@@ -25,6 +25,7 @@ import {
 
 import Applications from "@/modules/screening/tabs/applications"
 import Screening from "@/modules/screening/tabs/screeningTab"
+import ResumeParsingProgress from "@/modules/screening/components/Application/resumeParsingProgress";
 
 import { useScreeningDetailsNavigation } from "@/modules/screening/hooks/shared/useScreeningDetailNavigation";
 import { useAccount } from "@/hooks/useAccount";
@@ -261,7 +262,8 @@ export default function ScreeningDetail() {
 
             {/* ----------------------- Tabs ------------------------ */}
             <div className="flex-1 min-h-0 flex flex-col px-4 sm:px-6 md:px-8 gap-4">
-                {currentTab === "Applications" && <Applications onTabChange={changeTab} />}
+                <ResumeParsingProgress key={id} screeningId={id} />
+                {currentTab === "Applications" && <Applications key={id} onTabChange={changeTab} />}
                 {currentTab === "Screening" && <Screening setCurrentTab={changeTab} />}
             </div>
 

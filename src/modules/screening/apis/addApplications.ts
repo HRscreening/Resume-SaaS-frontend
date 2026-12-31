@@ -1,5 +1,5 @@
 import { request, getAuthHeader, API_BASE } from "@/lib/api";
-import {ResumeParsingBodyType} from "@/modules/screening/types/progress.type"
+import type { RegisteredIngestion } from "@/modules/screening/types/progress.type";
 
 type Resume = {
     fileName: string;
@@ -9,28 +9,20 @@ type Resume = {
 type AddResumesArgs = {
     resumes: Resume[];
     screening_id: string;
-    screen_all?: boolean;
+    screen_all: boolean;
 }
 
 
-type AddApplicationsResponse = {
-    message:string,
-    unmatched_urls: string[],
-    data: ResumeParsingBodyType[] | [],
-    batch_id: string
-}
+export type AddApplicationsResponse = {
+    ingestions: RegisteredIngestion[];
+    batch_id: string | null;
+};
 
-export const addApplications = async ({ resumes, screening_id, screen_all = false }: AddResumesArgs):Promise<AddApplicationsResponse> => {
-    try {
-        const screenAllQuery = screen_all ? "?screen_all=true" : "";
-        const res = await request(`/api/v1/screenings/${screening_id}/add-applications${screenAllQuery}`, {
-            'method': 'POST',
-            'body': JSON.stringify(resumes)
-        });
-        return res as AddApplicationsResponse;
-    } catch (error) {
-        throw error;
-    }
+export function addApplications({ resumes, screening_id, screen_all }: AddResumesArgs) {
+    return request<AddApplicationsResponse>(`/api/v1/application/${screening_id}/add-applications`, {
+        method: "POST",
+        body: JSON.stringify({ resumes, screen_all }),
+    });
 }
 
 

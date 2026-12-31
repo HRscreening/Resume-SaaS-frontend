@@ -10,9 +10,9 @@ import UploadResumes from "@/modules/screening/components/uploadResumes"
 import { useAuth } from "@/hooks/useAuth";
 import { useAccount } from "@/hooks/useAccount";
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
-import ResumeParsingProgress from "@/modules/screening/components/Application/resumeParsingProgress";
 import ResumeScoringProgress from "@/modules/screening/components/Screening/resumeScoringProgress";
 import { useGetBatchesQuery } from "@/modules/screening/hooks/shared/batch.hook";
+import { useActiveParsingBatches } from "@/modules/screening/hooks/shared/parsing.hook";
 import { ApplicationsToolbar } from "@/modules/screening/components/Application/filters/ApplicationToolbar";
 import { APPLICATION_FILTER_KEYS, DEFAULT_MIN, DEFAULT_MAX, type ScreeningDetailsSearchParams } from "@/modules/screening/types/searchSchema";
 import { Archive, CircleCheck, RefreshCw, Trash2 } from 'lucide-react'
@@ -58,17 +58,18 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
     const { data, error: applicationsError, isLoading, isFetching, fetchNextPage, isFetchingNextPage, hasNextPage, refetch } = ApplicationResultsQuery;
 
     const { data: active_batches } = useGetBatchesQuery(screening_id);
+    const { data: parsingBatches, refetch: refetchParsingBatches } = useActiveParsingBatches(screening_id);
 
 
     const { selectedApplications, showSelectedOnly, clearSelection } = useSelectedApplications(); // Custom hook to manage selected applications state
-    const [showUploadMore, setShowUploadMore] = useState(false);
+    const [showUploadMore, setShowUploadMore] = useState<boolean | null>(null);
     const hasStartedEmptyApplicationsGuide = useRef(false);
     const hasStartedApplicationsTableGuide = useRef(false);
 
 
 
 
-    const hasActiveParsing = (active_batches?.parsing_batch_ids?.length ?? 0) > 0;
+    const hasActiveParsing = (parsingBatches?.length ?? 0) > 0;
     // Scoring is started from this tab, so its progress shows here too.
     const scoringPanels = (active_batches?.scoring_batch_ids?.length ?? 0) > 0 ? (
         <div className="my-4 space-y-3">
@@ -151,19 +152,23 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
         applications.length,
     ]);
 
-    const renderTableControls = (showAddResumesButton = true) => (
-        <div className="my-3 w-full flex justify-between items-center gap-4">
-            <ApplicationsToolbar applicationQuery={ApplicationQuery} stages={screening?.stages ?? {}} />
+    const emptyUploadView = applications.length === 0 && !isLoading &&
+        !applicationsError && !hasActiveParsing && isUnfilteredActiveView && canWrite;
+    const uploadPanelVisible = canWrite && (showUploadMore ?? emptyUploadView);
 
-            <div className="shrink-0 flex items-center gap-2">
-                {showAddResumesButton && (
+    const renderTableControls = () => (
+        <div className={`my-3 flex w-full flex-col gap-3 lg:flex-row lg:justify-between lg:gap-4 ${emptyUploadView ? "lg:items-center" : "lg:items-start"}`}>
+            <ApplicationsToolbar applicationQuery={ApplicationQuery} stages={screening?.stages ?? {}} compactEmpty={emptyUploadView} />
+
+            <div className="flex shrink-0 items-center gap-2 self-end lg:self-auto">
+                {(!emptyUploadView || !uploadPanelVisible) && (
                     <button
                         type="button"
-                        className="h-9 px-3 rounded-lg bg-[#0F0F0F] text-white text-sm font-medium cursor-pointer"
+                        className="h-10 px-3 rounded-lg bg-[#0F0F0F] text-white text-sm font-medium cursor-pointer"
                         disabled={!canWrite || search.appType !== "Active"}
                         onClick={() => {
                             setShowUploadMore((visible) => {
-                                const next = !visible;
+                                const next = !(visible ?? emptyUploadView);
                                 if (next) analytics.track(AnalyticsEvent.RESUME_UPLOAD_PANEL_OPENED, {
                                     screeningId: screening_id,
                                     uploadedCount: applications.length,
@@ -172,10 +177,10 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
                             });
                         }}
                     >
-                        {showUploadMore ? "Cancel" : "Add Resumes"}
+                        {uploadPanelVisible ? "Cancel" : "Add Resumes"}
                     </button>
                 )}
-                <div className="flex h-9 items-center rounded-lg border border-[#D4D4D4]">
+                <div className="flex h-10 items-center rounded-lg border border-[#D4D4D4]">
                     <CustomMenuButton selectedOption={search.appType} options={options} triggerClassName="h-full rounded-r-none border-0 hover:bg-[#E8E5DF]" handleOptionClick={(option: TableOptions) => {
                         setType(option as ScreeningDetailsSearchParams["appType"]);
                         clearSelection();
@@ -185,7 +190,7 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
                         aria-label="Refresh applications"
                         title="Refresh applications"
                         disabled={isFetching}
-                        onClick={() => void refetch()}
+                        onClick={() => { void refetch(); void refetchParsingBatches(); }}
                         className="h-full w-9 shrink-0 inline-flex items-center justify-center rounded-r-[7px] border-l border-[#D4D4D4] text-[#737373] hover:bg-[#E8E5DF] hover:text-[#0F0F0F] cursor-pointer disabled:cursor-default disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#737373]"
                     >
                         <RefreshCw size={15} className={isFetching ? "animate-spin" : undefined} />
@@ -195,64 +200,19 @@ export function ApplicationPage({ screening_id, onTabChange }: ApplicationPagePr
         </div>
     );
 
-    if (
-        applications.length === 0 &&
-        !isLoading &&
-        isUnfilteredActiveView &&
-        hasActiveParsing
-    ) {
-        return (
-            <div className="space-y-4">
-                {renderTableControls()}
-                <div className="my-4 space-y-3">
-                    {active_batches?.parsing_batch_ids?.map((batch_id) => (
-                        <ResumeParsingProgress
-                            key={`parsing-${batch_id}`}
-                            screening_id={screening_id}
-                            batch_id={batch_id}
-                        />
-                    ))}
-                </div>
-
-                <p className="text-sm text-[#737373] text-center">
-                    Applications are being processed and will appear here soon.
-                </p>
-            </div>
-        );
-    }
-
-    if (applications.length === 0 && !isLoading && !isFetching && !hasActiveParsing && isUnfilteredActiveView && canWrite) {
-        return (
-            <div>
-                {renderTableControls(false)}
-                {scoringPanels}
-                <div className="my-4 flex flex-col px-4 pb-6 sm:px-6 md:px-8 md:pb-8 gap-4">
-                    <UploadResumes screening_id={screening_id} user_id={user?.id ?? ""} setShowUploadMore={setShowUploadMore} />
-                </div>
-            </div>
-        );
-    }
-
-
     return (
         <div >
-            {(showUploadMore) &&
-                <div className="my-4 flex flex-col px-4 pb-6 sm:px-6 md:px-8 md:pb-8 gap-4">
-                    {canWrite && <UploadResumes screening_id={screening_id} user_id={user?.id ?? ""} setShowUploadMore={setShowUploadMore} />}
+            {renderTableControls()}
+            {uploadPanelVisible &&
+                <div className="mt-5 mb-4 lg:mx-8">
+                    <UploadResumes screening_id={screening_id} user_id={user?.id ?? ""} setShowUploadMore={setShowUploadMore} />
                 </div>
             }
-
-            <div className="my-4 space-y-3">
-                {active_batches?.parsing_batch_ids?.map((batch_id) => (
-                    <ResumeParsingProgress key={`parsing-${batch_id}`} screening_id={screening_id} batch_id={batch_id} />
-                ))}
-            </div>
             {scoringPanels}
 
-            {renderTableControls()}
             {applicationsError && <div role="alert" className="my-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">Unable to load applications. <button className="underline" onClick={() => void refetch()}>Retry</button></div>}
             {
-                (applications.length > 0 ||
+                !emptyUploadView && (applications.length > 0 ||
                     (!showSelectedOnly)) &&
                 (() => {
                     const selectedList = applications

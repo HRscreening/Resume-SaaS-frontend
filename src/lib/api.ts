@@ -125,6 +125,21 @@ export async function requestFormData<T>(
   return res.json() as Promise<T>;
 }
 
+export async function requestStream(path: string, options: RequestInit = {}) {
+  assertWritable(path, options.method);
+  const headers = new Headers(options.headers);
+  const { Authorization } = await getAuthHeader();
+  headers.set("Authorization", Authorization);
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+
+  if (!res.ok) {
+    if (res.status === 401) clearSessionHint();
+    throw toApiError(await res.json().catch(() => ({})), res.status);
+  }
+  if (!res.body) throw new Error("The server returned an empty stream.");
+  return { response: res, body: res.body };
+}
+
 // ─── User ─────────────────────────────────────────────────────────────────────
 
 export async function getProfile(): Promise<Profile> {
@@ -354,24 +369,16 @@ export async function generateJDStream(
   body: { jd_details: JdGenerateInput; user_input: string; current_Jd: string },
   onChunk: (fullText: string) => void,
 ): Promise<JdGenerateMeta> {
-  const authHeaders = await getAuthHeader();
-  assertWritable("/api/v1/screenings/generate-jd/stream", "POST");
-  const res = await fetch(`${API_BASE}/api/v1/screenings/generate-jd/stream`, {
+  const { response, body: stream } = await requestStream("/api/v1/screenings/generate-jd/stream", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeaders },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     credentials: "include",
   });
 
-  if (!res.ok || !res.body) {
-    if (res.status === 401) clearSessionHint();
-    const errBody = await res.json().catch(() => ({}));
-    throw new Error(parseErrorDetail(errBody, res.status));
-  }
+  const meta = parseJdGenerateMeta(response);
 
-  const meta = parseJdGenerateMeta(res);
-
-  const reader = res.body.getReader();
+  const reader = stream.getReader();
   const decoder = new TextDecoder();
   let text = "";
   for (;;) {

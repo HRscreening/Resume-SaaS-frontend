@@ -1,159 +1,207 @@
-import React, { useEffect, useRef } from 'react';
-import { useActiveParsingQuery } from '@/modules/screening/hooks/shared/progress.hook';
-import type { ResumeParsingBodyType, EventBodyType } from "@/modules/screening/types/progress.type";
-import { PendingResumeRow } from '@/modules/screening/components/shared/ProcessingResumeRow';
-import { queryClient } from '@/lib/queryClient';
-import { ResumeParsingQueryKeys } from '@/modules/shared/queryKeys/screeningQueryKeys';
-import { recheckActiveBatches, type MergedProgress } from '@/modules/screening/hooks/shared/batchLifecycle';
-import {
-    Accordion,
-    AccordionContent,
-    AccordionItem,
-    AccordionTrigger,
-} from "@/components/ui/accordion";
+import { useEffect, useState } from "react";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, CircleAlert } from "lucide-react";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { ApiError } from "@/lib/api";
+import { readEventStream } from "@/lib/eventStream";
+import { getActiveParsings } from "@/modules/screening/apis/getActiveParsings";
+import { PendingResumeRow } from "@/modules/screening/components/shared/ProcessingResumeRow";
+import { settleFinishedBatches } from "@/modules/screening/hooks/shared/batchLifecycle";
+import { useActiveParsingBatches, useParsingProgress } from "@/modules/screening/hooks/shared/parsing.hook";
+import type { ParsingEvent, ParsingIngestion } from "@/modules/screening/types/progress.type";
+import { applyParsingEvent, mergeParsingRows, type ParsingProgress } from "@/modules/screening/utils/parsingProgress";
+import { ResumeParsingQueryKeys } from "@/modules/shared/queryKeys/screeningQueryKeys";
 
+const COMPLETED_BATCH_DISPLAY_MS = 5000;
 
-const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-type Props = {
-    screening_id: string;
-    batch_id: string;
+function SubmittedRows({ rows }: { rows: ParsingIngestion[] }) {
+    return (
+        <ul className="max-h-72 divide-y divide-[#E8E5DF] overflow-y-auto border-t border-[#E8E5DF]">
+            {rows.map(row => (
+                <li key={row.id} className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
+                    <div className="min-w-0">
+                        <p className="truncate font-medium" title={row.filename}>{row.filename}</p>
+                        {row.error_msg && <p className="mt-1 text-xs text-[#737373]">{row.error_msg}</p>}
+                    </div>
+                    <span className="shrink-0 text-xs font-semibold text-[#525252]">Submitted</span>
+                </li>
+            ))}
+        </ul>
+    );
 }
 
-export function countByStage(files: ResumeParsingBodyType[]) {
-    const c = { queued: 0, parsing: 0, parsed: 0, scoring: 0, scored: 0, error: 0 } as Record<string, number>;
-    for (const f of files) {
-        const status = f.status.toLowerCase();
-        if (status === 'success' || status === 'parsed') c.parsed++;
-        else if (status === 'error' || status === 'failed') c.error++;
-        else if (status === 'queued') c.queued++;
-        else c.parsing++;
-    }
-    return c;
-}
-
-export function stageLine(counts: Record<string, number>): string {
-    const parts: string[] = [];
-    if (counts.parsing) parts.push(`${counts.parsing} parsing`);
-    if (counts.parsed) parts.push(`${counts.parsed} parsed`);
-    if (counts.queued) parts.push(`${counts.queued} queued`);
-    if (counts.error) parts.push(`${counts.error} failed`);
-    return parts.join(" · ");
-}
-
-const ResumeParsingProgress = React.memo(({ screening_id, batch_id }: Props) => {
-
-
-    const eventSourceRef = useRef<EventSource | null>(null);
-    const { data, isError } = useActiveParsingQuery({ screening_id, batch_id });
-
-
-    const resumes = data?.resumes || [];
-    const total = data?.total || 0;
-
-    // Nothing left in flight: ask the server whether the batch is done. The
-    // active-batches query settles it (refreshes lists, drops this panel).
-    const inFlight = data?.inFlight;
-    useEffect(() => {
-        if (inFlight === 0) recheckActiveBatches(queryClient, screening_id);
-    }, [inFlight, screening_id]);
+function ParsingBatch({ screeningId, batchId }: { screeningId: string; batchId: string }) {
+    const client = useQueryClient();
+    const { data: progress } = useParsingProgress(screeningId, batchId);
+    const complete = progress?.complete ?? false;
+    const waiting = useQuery({
+        queryKey: [...ResumeParsingQueryKeys.batch(screeningId, batchId), "waiting"],
+        queryFn: ({ signal }) => getActiveParsings(screeningId, batchId, signal),
+        enabled: !complete,
+        refetchOnWindowFocus: false,
+    });
+    const [connection, setConnection] = useState<"connecting" | "live" | "reconnecting" | "unavailable">("connecting");
+    const [retry, setRetry] = useState(0);
+    const [expandedItem, setExpandedItem] = useState("");
 
     useEffect(() => {
-        if (!screening_id || !batch_id) return;
-        if (eventSourceRef.current) return;
+        if (!complete) return;
+        const timer = setTimeout(() => {
+            client.setQueryData<string[]>(ResumeParsingQueryKeys.batches(screeningId),
+                batches => batches?.filter(id => id !== batchId),
+            );
+        }, COMPLETED_BATCH_DISPLAY_MS);
+        return () => clearTimeout(timer);
+    }, [batchId, client, complete, screeningId]);
 
-        const source = new EventSource(`${API_BASE}/api/v1/screenings/${screening_id}/subscribe-events/${batch_id}`);
-        eventSourceRef.current = source;
+    useEffect(() => {
+        if (complete) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+        const key = ResumeParsingQueryKeys.batch(screeningId, batchId);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let delay = 1000;
 
-        source.onmessage = (event) => {
-            const payload: EventBodyType = JSON.parse(event.data);
+        async function connect() {
+            try {
+                await readEventStream(`/api/v1/application/${screeningId}/subscribe-parsing-events/${batchId}`, signal, data => {
+                    if (signal.aborted) return false;
+                    let event: ParsingEvent;
+                    try {
+                        event = JSON.parse(data);
+                    } catch {
+                        return;
+                    }
+                    if (!event || typeof event !== "object") return;
+                    if (event.type === "Parsing_Batch_Snapshot") {
+                        if (event.batch_id !== batchId || !Array.isArray(event.ingestions)) return;
+                        delay = 1000;
+                        setConnection("live");
+                    } else if (event.type === "Parsing") {
+                        if (!Array.isArray(event.ingestion_ids)) return;
+                    } else if (event.type !== "Parsing_Batch_Complete" || event.batch_id !== batchId) {
+                        return;
+                    }
 
-            if (payload.type === "Parsing_Batch_Complete") {
-                recheckActiveBatches(queryClient, screening_id);
-                return;
+                    client.setQueryData<ParsingProgress>(key, old => applyParsingEvent(old ?? { rows: [] }, event));
+                    if (event.type === "Parsing_Batch_Complete") {
+                        setExpandedItem("");
+                        settleFinishedBatches(client, screeningId, { parsing: [batchId], scoring: [] });
+                        void client.invalidateQueries({ queryKey: ResumeParsingQueryKeys.active(screeningId), exact: true });
+                        return false;
+                    }
+                });
+            } catch (error) {
+                if (signal.aborted) return;
+                if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+                    setConnection("unavailable");
+                    return;
+                }
             }
 
-            queryClient.setQueryData(
-                ResumeParsingQueryKeys.getActiveParsings(screening_id, batch_id),
-                (old: MergedProgress<ResumeParsingBodyType> | undefined) => {
-                    if (!old) return old;
-                    return {
-                        ...old,
-                        resumes: old.resumes.map(r =>
-                            r.id === payload.resume_id ? { ...r, status: payload.status } : r
-                        ),
-                    };
-                }
-            );
-        };
+            if (signal.aborted || client.getQueryData<ParsingProgress>(key)?.complete) return;
+            setConnection("reconnecting");
+            timer = setTimeout(() => void connect(), delay);
+            delay = Math.min(delay * 2, 15_000);
+        }
 
-        source.onerror = (err) => {
-            console.error("Subscribed Event Error", err);
-        };
-
+        void connect();
         return () => {
-            source.close();
-            eventSourceRef.current = null;
+            controller.abort();
+            clearTimeout(timer);
         };
-    }, [screening_id, batch_id]);
+    }, [batchId, client, complete, retry, screeningId]);
 
-    if (!screening_id) {
-        return <div className="text-sm text-rose-500">No screening ID provided</div>;
-    }
-
-    if (!data || isError) {
-        return <div className="text-sm text-rose-500">Error fetching progress data</div>;
-    }
-
-    if (resumes.length === 0) {
-        return null;
-    }
-
-    const counts = countByStage(resumes);
-    const completedCount = resumes.filter(r =>
-        r.status.toLowerCase() === "success" ||
-        r.status.toLowerCase() === "parsed" ||
-        r.status.toLowerCase() === "error" ||
-        r.status.toLowerCase() === "failed"
-    ).length;
-
-    const pct = total > 0 ? Math.round((completedCount / total) * 100) : 0;
-    const sLine = stageLine(counts);
+    const snapshot = progress?.snapshot;
+    const rows = snapshot ? progress.rows : mergeParsingRows(progress?.rows ?? [], waiting.data?.resumes ?? []);
+    const total = snapshot?.total_files;
+    const parsed = complete && snapshot ? snapshot.parsed_count
+        : Math.max(snapshot?.parsed_count ?? 0, rows.filter(row => row.phase === "completed").length);
+    const failed = complete && snapshot ? snapshot.failed_count
+        : Math.max(snapshot?.failed_count ?? 0, rows.filter(row => row.phase === "failed").length);
+    const processed = total === undefined ? parsed + failed : Math.min(total, parsed + failed);
+    const percent = total ? Math.round((processed / total) * 100) : 0;
+    const parsing = rows.filter(row => ["parsing", "retrying", "finalizing"].includes(row.phase)).length;
+    const queued = rows.filter(row => row.phase === "waiting" || row.phase === "pending").length;
+    const summary = [
+        !complete && parsing > 0 ? `${parsing} parsing` : null,
+        complete || parsed > 0 ? `${parsed} parsed` : null,
+        !complete && queued > 0 ? `${queued} queued` : null,
+        complete || failed > 0 ? `${failed} failed` : null,
+    ].filter(Boolean).join(" · ");
 
     return (
-        <Accordion type="single" collapsible className="w-full bg-white rounded-2xl border border-[#E8E5DF] overflow-hidden">
-            <AccordionItem value={batch_id} className="border-0">
-                <AccordionTrigger className="w-full text-left p-4 hover:no-underline hover:bg-[#FAFAF8] transition-colors [&>svg]:mr-4 [&>svg]:size-5">
-                    <div className="flex items-center gap-4 w-full pr-2">
-                        <div className="h-8 w-8 rounded-full border-2 border-[#0F0F0F] border-t-transparent animate-spin shrink-0" />
-                        <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between mb-1.5">
-                                <p className="text-sm font-semibold text-neutral-800">
-                                    Parsing: {completedCount} of {total} processed
-                                </p>
-                                <span className="text-sm font-bold text-[#0F0F0F] shrink-0 ml-4">{pct}%</span>
-                            </div>
-                            <div className="h-1.5 w-full bg-[#E8E5DF] rounded-full overflow-hidden">
-                                <div className="h-full bg-[#0F0F0F] rounded-full transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
-                            </div>
-                            <div className="flex items-center justify-between mt-1.5 gap-3">
-                                <p className="text-xs text-[#A0A0A0] truncate">
-                                    {sLine || "Parsing Resumes..."}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+        <Accordion type="single" collapsible value={expandedItem} onValueChange={setExpandedItem}
+            className="w-full overflow-hidden rounded-2xl border border-[#E8E5DF] bg-white">
+            <AccordionItem value="progress" className="border-0">
+                <AccordionTrigger className="w-full p-4 text-left transition-colors hover:bg-[#FAFAF8] hover:no-underline [&>svg]:mr-4 [&>svg]:size-5">
+                    <span className="flex w-full min-w-0 items-center gap-4 pr-2">
+                        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center">
+                            {complete ? <Check className="size-5 text-[#0F0F0F]" /> : connection === "unavailable" ? (
+                                <CircleAlert className="size-5 text-[#737373]" />
+                            ) : <span className="size-8 rounded-full border-2 border-[#0F0F0F] border-t-transparent motion-safe:animate-spin" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="mb-1.5 flex items-center justify-between">
+                                <span className="text-sm font-semibold text-neutral-800">
+                                    {total === undefined ? "Resume parsing" : `${complete ? "Parsing complete" : "Parsing"}: ${processed} of ${total} processed`}
+                                </span>
+                                {total !== undefined && <span className="ml-4 shrink-0 text-sm font-bold text-[#0F0F0F]">{percent}%</span>}
+                            </span>
+                            <span aria-hidden="true" className="block h-1.5 w-full overflow-hidden rounded-full bg-[#E8E5DF]">
+                                <span className="block h-full rounded-full bg-[#0F0F0F] motion-safe:transition-[width] motion-safe:duration-700 motion-safe:ease-out" style={{ width: `${percent}%` }} />
+                            </span>
+                            <span className="mt-1.5 block truncate text-xs text-[#A0A0A0]">{summary || "Parsing Resumes..."}</span>
+                        </span>
+                    </span>
                 </AccordionTrigger>
-                <AccordionContent className="border-t border-[#E8E5DF] divide-y divide-[#E8E5DF] max-h-80 overflow-y-auto pt-0 pb-0">
-                    {resumes.map((f: ResumeParsingBodyType) => (
-                        <PendingResumeRow key={f.id} file={f} type="Parsing" />
-                    ))}
+                {!complete && connection !== "live" && (
+                    <p role="status" className="px-4 pb-3 text-sm text-[#525252]">
+                        {connection === "connecting" && "Connecting to parsing progress…"}
+                        {connection === "reconnecting" && "Reconnecting to parsing progress…"}
+                        {connection === "unavailable" && <>
+                            Parsing progress is unavailable. <button type="button" className="underline" onClick={() => {
+                                setConnection("connecting");
+                                setRetry(attempt => attempt + 1);
+                            }}>Reconnect</button>
+                        </>}
+                    </p>
+                )}
+                <AccordionContent className="border-t border-[#E8E5DF] [&>div]:pb-0">
+                    <ul className="max-h-80 divide-y divide-[#E8E5DF] overflow-y-auto">
+                        {rows.map(row => (
+                            <li key={row.id}>
+                                <PendingResumeRow file={{ filename: row.filename, status: row.phase }} type="Parsing" errorMessage={row.error_msg} />
+                            </li>
+                        ))}
+                    </ul>
+                    {complete && rows.some(row => row.phase === "failed") && (
+                        <p className="px-4 py-3 text-xs text-[#525252]">To retry a recoverable failure, add the same file again.</p>
+                    )}
                 </AccordionContent>
             </AccordionItem>
         </Accordion>
     );
-});
+}
 
-ResumeParsingProgress.displayName = "ResumeParsingProgress";
+export default function ResumeParsingProgress({ screeningId }: { screeningId: string }) {
+    const active = useActiveParsingBatches(screeningId);
+    const { data: batches = [] } = useQuery<string[]>({
+        queryKey: ResumeParsingQueryKeys.batches(screeningId), queryFn: skipToken,
+    });
+    const { data: submitted } = useParsingProgress(screeningId, null);
+    if (!batches.length && !submitted?.rows.length && !active.isError) return null;
 
-export default ResumeParsingProgress;
+    return (
+        <section aria-label="Resume uploads" className="my-3 space-y-3">
+            {active.isError && <p role="alert" className="text-sm text-[#525252]">
+                Unable to load active parsing batches. <button type="button" className="underline" onClick={() => void active.refetch()}>Retry</button>
+            </p>}
+            {submitted?.rows.length ? <div className="rounded-xl border border-[#E8E5DF] bg-white">
+                <h2 className="px-4 py-3 text-sm font-semibold">Submitted resumes</h2>
+                <SubmittedRows rows={submitted.rows} />
+            </div> : null}
+            {[...batches].reverse().map(batchId => <ParsingBatch key={batchId} screeningId={screeningId} batchId={batchId} />)}
+        </section>
+    );
+}

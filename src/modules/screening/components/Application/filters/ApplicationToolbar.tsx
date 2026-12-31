@@ -15,6 +15,7 @@ import { SortOrderFilter } from "@/modules/screening/components/shared/filters/S
 interface CandidatesToolbarProps {
   applicationQuery: ApplicationQuery;
   stages: StagesMap;
+  compactEmpty?: boolean;
 }
 
 
@@ -22,6 +23,7 @@ interface CandidatesToolbarProps {
 export function ApplicationsToolbar({
   applicationQuery,
   stages,
+  compactEmpty = false,
 }: CandidatesToolbarProps) {
 
   const state = applicationQuery.state;
@@ -45,7 +47,7 @@ export function ApplicationsToolbar({
   return (
     <>
       <div className="flex w-full flex-col items-start gap-2">
-        <form className="flex w-full max-w-2xl items-center gap-2" onSubmit={event => {
+        {!compactEmpty && <form className="flex w-full max-w-2xl items-center gap-2" onSubmit={event => {
           event.preventDefault();
           applicationQuery.setSearch(draft, scope || undefined);
         }}>
@@ -54,12 +56,13 @@ export function ApplicationsToolbar({
             <option value="">Automatic</option><option value="parsed">Resume</option>
           </select>
           <button type="submit" className="h-10 rounded-lg bg-[#0F0F0F] px-4 text-sm font-medium text-white">Search</button>
-        </form>
+        </form>}
      
 
 
         <div className="flex flex-wrap items-center gap-1.5">
 
+          {!compactEmpty && <>
           <SortOrderFilter
             label="Sort applications"
             value={state.appSort?.[0] ? `${state.appSort[0].field}:${state.appSort[0].direction}` : ""}
@@ -77,6 +80,7 @@ export function ApplicationsToolbar({
             ]}
           />
           <MultiSelectPopover label="Stage" options={sortedStages(stages).map(stage => ({ value: stage.name, label: stage.name, dot: stage.color }))} value={state.appStages} onChange={values => applicationQuery.setStages(values as string[])} />
+          </>}
           <AddNewFilterDropDown handleFilterSelect={setNewFilter} AlreadyAppliedFilters={filtersToRender} />
           <TimeRangeFilter
             value={state.appActivityTime}
@@ -108,7 +112,7 @@ export function ApplicationsToolbar({
 
 
         {/* Filter Chips */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        {filtersToRender.length > 0 && <div className="flex flex-wrap items-center gap-1.5">
           {filtersToRender.map((key) => (
             <FilterButton
               key={key}
@@ -128,7 +132,7 @@ export function ApplicationsToolbar({
             />
           ))}
 
-        </div>
+        </div>}
 
 
 

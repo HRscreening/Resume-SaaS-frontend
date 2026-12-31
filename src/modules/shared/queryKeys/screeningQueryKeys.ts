@@ -47,19 +47,22 @@ export const NoteQueryKeys = {
 // --------------------------------- Active Batches Query Keys ---------------------------------
 
 export const ResumeParsingQueryKeys = {
-    all: ["resumeParsing"] as const,
+    all: ["resumeIngestion"] as const,
 
     screening: (screeningId: string) =>
         [...ResumeParsingQueryKeys.all, screeningId] as const,
 
-    batch: (screeningId: string, batchId: string) =>
-        [...ResumeParsingQueryKeys.screening(screeningId), batchId] as const,
+    active: (screeningId: string) =>
+        [...ResumeParsingQueryKeys.screening(screeningId), "active"] as const,
 
-    getActiveParsings: (
-        screeningId: string,
-        batchId: string,
-    ) =>
-        [...ResumeParsingQueryKeys.screening(screeningId), batchId] as const,
+    batches: (screeningId: string) =>
+        [...ResumeParsingQueryKeys.screening(screeningId), "batches"] as const,
+
+    submitted: (screeningId: string) =>
+        [...ResumeParsingQueryKeys.screening(screeningId), "submitted"] as const,
+
+    batch: (screeningId: string, batchId: string) =>
+        [...ResumeParsingQueryKeys.batches(screeningId), batchId] as const,
 };
 
 export const ResumeScoringQueryKeys = {

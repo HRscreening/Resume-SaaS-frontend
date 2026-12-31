@@ -2,7 +2,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import {
     ActiveBatchesQueryKeys,
     ApplicationQueryKeys,
-    ResumeParsingQueryKeys,
     ResumeScoringQueryKeys,
     ScreeningQueryKeys,
     ScreeningResultsQueryKeys,
@@ -95,9 +94,6 @@ export function settleFinishedBatches(
 ): void {
     if (!finished.parsing.length && !finished.scoring.length) return;
 
-    for (const batchId of finished.parsing) {
-        queryClient.removeQueries({ queryKey: ResumeParsingQueryKeys.batch(screeningId, batchId), exact: true });
-    }
     for (const batchId of finished.scoring) {
         queryClient.removeQueries({ queryKey: ResumeScoringQueryKeys.batch(screeningId, batchId), exact: true });
     }
