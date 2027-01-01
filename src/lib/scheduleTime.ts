@@ -2,7 +2,7 @@
  * Time helpers shared by every voice-scheduling surface (candidate drawer,
  * bulk scheduler, upcoming list).
  *
- * All of them talk to the same API, which is UTC ISO throughout, while the
+ * The API expects an ISO timestamp with a timezone offset, while the
  * `datetime-local` input has no timezone at all and means local wall-clock
  * time. Converting in one place keeps that boundary from being re-derived —
  * and re-derived slightly differently — in three components.
@@ -30,6 +30,15 @@ export function defaultScheduleValue(): string {
 export function isFuture(inputValue: string): boolean {
   const t = new Date(inputValue).getTime();
   return Number.isFinite(t) && t > Date.now();
+}
+
+export function toScheduledAt(inputValue: string): string {
+  const date = new Date(inputValue);
+  const offset = -date.getTimezoneOffset();
+  const hours = String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0");
+  const minutes = String(Math.abs(offset) % 60).padStart(2, "0");
+  const wallTime = new Date(date.getTime() + offset * 60_000).toISOString().slice(0, -1);
+  return `${wallTime}${offset < 0 ? "-" : "+"}${hours}:${minutes}`;
 }
 
 /** The viewer's IANA zone, shown beside pickers. Scheduled calls are dialed

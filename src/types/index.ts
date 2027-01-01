@@ -573,7 +573,8 @@ export type RecordingStatus = "none" | "processing" | "ready" | "failed";
 
 export interface CallListItem {
   id: string;
-  resume_id: string;
+  application_id: string;
+  resume_id: string | null;
   candidate_name: string | null;
   phone_e164: string;
   status: CallStatus;
@@ -608,10 +609,8 @@ export interface CallListItem {
   updated_at: string | null;
 }
 
-export interface SkippedResume {
-  resume_id: string;
-  candidate_name: string | null;
-  candidate_phone: string | null;
+export interface SkippedApplication {
+  application_id: string;
   code: VoiceEligibilityCode;
   reason: string;
 }
@@ -620,22 +619,21 @@ export type VoiceEligibilityCode =
   | "callable"
   | "recall"
   | "voice_round_not_ready"
-  | "candidate_not_found"
-  | "candidate_not_in_screening"
+  | "application_not_found"
+  | "no_linked_resume"
   | "no_phone"
   | "invalid_phone"
   | "already_in_progress"
   | "scheduled_time_in_past"
   | "outside_calling_window"
-  | "quota_exceeded"
-  | "duplicate_resume_id"
-  | "phone_override_not_allowed";
+  | "duplicate_application_id";
 
 /** @deprecated Use VoiceEligibilityCode. */
 export type CandidateCallReason = VoiceEligibilityCode;
 
 export interface CallCandidate {
-  resume_id: string;
+  application_id: string;
+  resume_id: string | null;
   candidate_name: string | null;
   candidate_phone: string | null;
   phone_e164: string | null;
@@ -686,13 +684,14 @@ export interface CandidateLatestCall {
 
 export interface CallCandidateResponse {
   voice_ready: boolean;
+  application_id: string;
   candidate: VoiceCandidateSummary;
   latest_call: CandidateLatestCall | null;
 }
 
 export interface TriggerCallsResponse {
   created: CallListItem[];
-  skipped: SkippedResume[];
+  skipped: SkippedApplication[];
 }
 
 export interface TranscriptTurn {
@@ -758,7 +757,8 @@ export interface CallCategoryScore {
 
 export interface CallScorecardDetail {
   call_id: string;
-  resume_id: string;
+  application_id: string | null;
+  resume_id: string | null;
   candidate_name: string | null;
   status: CallStatus;
   score_id: string | null;

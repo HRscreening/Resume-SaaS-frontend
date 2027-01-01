@@ -1,9 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
-import { listCallCandidates } from "@/lib/api";
+import { useVoiceApplicationId, useVoiceCandidates } from "@/hooks/useVoiceCandidates";
 
 interface VoiceScorePillProps {
   screeningId: string;
-  resumeId: string;
+  applicationId?: string | null;
+  resumeId?: string;
 }
 
 function pillStyle(score: number): string {
@@ -17,15 +17,12 @@ function pillStyle(score: number): string {
  * view (PRD: "Call Scorecard beside the resume Score"). Shows the latest
  * scored call for this candidate; renders nothing when no call exists.
  */
-export function VoiceScorePill({ screeningId, resumeId }: VoiceScorePillProps) {
-  const { data } = useQuery({
-    queryKey: ["voice-candidates", screeningId],
-    queryFn: () => listCallCandidates(screeningId),
-    staleTime: 30_000,
-  });
+export function VoiceScorePill({ screeningId, applicationId, resumeId }: VoiceScorePillProps) {
+  const { applicationId: resolvedId } = useVoiceApplicationId(screeningId, resumeId ?? "", applicationId);
+  const { data } = useVoiceCandidates(screeningId, Boolean(resolvedId));
 
-  const candidate = data?.candidates.find(
-    (item) => item.resume_id === resumeId && item.voice_score != null,
+  const candidate = data?.find(
+    (item) => item.application_id === resolvedId && item.voice_score != null,
   );
   if (!candidate || candidate.voice_score == null) return null;
 

@@ -170,6 +170,7 @@ export default function CandidateAnalysisSheet({ candidate, isOpen, onClose }: C
             <div className="px-6 py-4">
               <CandidateVoicePanel
                 screeningId={selectedApplication.screening.id}
+                applicationId={selectedApplication.application_id ?? resume?.profile?.application_id}
                 resumeId={selectedApplication.resume_id}
                 candidateName={candidate?.candidate_name}
                 readOnly

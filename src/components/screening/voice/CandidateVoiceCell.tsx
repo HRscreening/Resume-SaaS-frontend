@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { getVoiceConfig, listCallCandidates } from "@/lib/api";
+import { getVoiceConfig } from "@/lib/api";
+import { useVoiceCandidates } from "@/hooks/useVoiceCandidates";
 import type { CallDisplayStatus } from "@/types";
 
 interface CandidateVoiceCellProps {
-  resumeId: string;
+  applicationId: string;
 }
 
 const ACTIVE: CallDisplayStatus[] = ["queued", "calling", "in_interview", "processing"];
@@ -31,7 +32,7 @@ const Mic = () => (
  * real phone calls from a dense table). Reuses the same cached queries as the
  * drawer panel, so it adds no extra network cost.
  */
-export function CandidateVoiceCell({ resumeId }: CandidateVoiceCellProps) {
+export function CandidateVoiceCell({ applicationId }: CandidateVoiceCellProps) {
   const { id: screeningId } = useParams({ strict: false }) as { id?: string };
   const { data: config } = useQuery({
     queryKey: ["voice-config", screeningId],
@@ -41,15 +42,10 @@ export function CandidateVoiceCell({ resumeId }: CandidateVoiceCellProps) {
   });
   const voiceReady = Boolean(config?.voice_config?.enabled && (config.voice_config.question_plan?.length ?? 0) > 0);
 
-  const { data: candidatesResp } = useQuery({
-    queryKey: ["voice-candidates", screeningId],
-    queryFn: () => listCallCandidates(screeningId as string),
-    staleTime: 15_000,
-    enabled: voiceReady && !!screeningId,
-  });
+  const { data: candidates } = useVoiceCandidates(screeningId ?? "", voiceReady && Boolean(applicationId));
   if (!screeningId || !voiceReady) return null;
 
-  const candidate = candidatesResp?.candidates.find((c) => c.resume_id === resumeId);
+  const candidate = candidates?.find((c) => c.application_id === applicationId);
 
   const base = "inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded-md border text-[10px] font-semibold";
 

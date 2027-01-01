@@ -1,4 +1,4 @@
-import { request, getAuthHeader, API_BASE, } from "@/lib/api"
+import { request, getAuthHeader, API_BASE, triggerVoiceCalls } from "@/lib/api"
 import type { CandidateQueryState, Screening, ScreeningResultsPage, AdvancedSearchResultsPage } from "@/modules/screening/types/screening.type";
 import { buildScreeningQuery, buildApplicationSearchBody } from "@/modules/screening/utils/queryEncoding";
 import type { ScreeningsSearchParams, ScreeningSearchParams as ScoredResumeSearchFilterSchema } from "@/modules/screening/types/searchSchema";
@@ -258,21 +258,10 @@ export async function changeScreeningsStage(
 
 
 // Call
-export async function callSelectedScreenings(
-  { screeningId, resumeIds }: BaseMultiResumeVariables
-): Promise<{
-  created: any[];
-  skipped: any[];
-}> {
-  // To be
-  return request(
-    `/api/v1/screenings/${screeningId}/voice/calls-multiple`,
-    {
-      method: "POST",
-      body: JSON.stringify(resumeIds),
-    },
-  );
-
+export function callSelectedScreenings(
+  { screeningId, applicationIds, scheduledAt }: { screeningId: string; applicationIds: string[]; scheduledAt?: string },
+) {
+  return triggerVoiceCalls(screeningId, applicationIds, scheduledAt);
 }
 
 

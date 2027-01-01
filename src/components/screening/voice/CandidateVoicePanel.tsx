@@ -3,6 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useErrorToast } from "@/lib/useErrorToast";
+import { useVoiceApplicationId } from "@/hooks/useVoiceCandidates";
+import { invalidateVoiceQueries, voiceQueryKeys } from "@/lib/voiceQueryKeys";
 import {
   getCallCandidate,
   triggerVoiceCalls,
@@ -17,7 +19,7 @@ import type {
 } from "@/types";
 import { VoiceScorecardDetails } from "./VoiceScorecardDetails";
 import { InterruptionNotice } from "./InterruptionNotice";
-import { toInputValue, defaultScheduleValue } from "@/lib/scheduleTime";
+import { toInputValue, defaultScheduleValue, isFuture, toScheduledAt } from "@/lib/scheduleTime";
 import { Download, ExternalLink, Loader2 } from "lucide-react";
 import { useAccount } from "@/hooks/useAccount";
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
@@ -30,9 +32,9 @@ import {
 
 interface CandidateVoicePanelProps {
   screeningId: string;
-  resumeId: string;
+  applicationId?: string | null;
+  resumeId?: string | null;
   candidateName?: string | null;
-  currentStage?: string | null;
   readOnly?: boolean;
 }
 
@@ -98,10 +100,23 @@ const PhoneIcon = ({ size = 13 }: { size?: number }) => (
  * Per-candidate voice-screening controls, shown inside the candidate detail
  * drawer. Surfaces the whole voice loop where the recruiter is already looking:
  * call now, schedule a call, cancel a scheduled call, and read the transcript +
- * score once the interview is done. All state comes from the same three queries
- * the /voice/calls page uses (shared cache keys → no duplicate fetches).
+ * score once the interview is done.
  */
-export function CandidateVoicePanel({ screeningId, resumeId, candidateName, currentStage, readOnly = false }: CandidateVoicePanelProps) {
+export function CandidateVoicePanel(props: CandidateVoicePanelProps) {
+  const { applicationId, isLoading, isError } = useVoiceApplicationId(
+    props.screeningId, props.resumeId ?? "", props.applicationId,
+  );
+  if (!applicationId) {
+    return (
+      <p className="py-10 text-center text-sm text-[#737373]" role="status">
+        {isLoading ? "Loading application…" : isError ? "Could not load the screening application." : "This resume has no matching screening application."}
+      </p>
+    );
+  }
+  return <ApplicationVoicePanel key={`${props.screeningId}:${applicationId}`} {...props} applicationId={applicationId} />;
+}
+
+function ApplicationVoicePanel({ screeningId, applicationId, resumeId, candidateName, readOnly = false }: CandidateVoicePanelProps & { applicationId: string }) {
   const { canWrite: accountCanWrite } = useAccount();
   const canWrite = accountCanWrite && !readOnly;
   const analytics = useAnalytics();
@@ -127,8 +142,8 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
     error: candidateQueryError,
     refetch: refetchCandidate,
   } = useQuery({
-    queryKey: ["voice-candidate", screeningId, resumeId],
-    queryFn: () => getCallCandidate(screeningId, resumeId),
+    queryKey: voiceQueryKeys.candidate(screeningId, applicationId),
+    queryFn: () => getCallCandidate(screeningId, applicationId),
     staleTime: 15_000,
     // Opening Phone should always reconcile with the server. Otherwise a
     // cached pre-call response can hide a call created in another surface.
@@ -142,22 +157,18 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
     },
   });
 
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: ["voice-candidate", screeningId, resumeId] });
-    queryClient.invalidateQueries({ queryKey: ["voice-candidates", screeningId] });
-  };
+  const invalidate = () => invalidateVoiceQueries(queryClient, screeningId, [applicationId]);
 
   const showError = useErrorToast();
   const callMut = useMutation({
     mutationFn: (vars: { iso?: string; phone?: string | null }) =>
-      triggerVoiceCalls(screeningId, [resumeId], vars.iso ?? null, vars.phone ?? null),
+      triggerVoiceCalls(screeningId, [applicationId], vars.iso, vars.phone),
     onSuccess: (res, vars) => {
-      invalidate();
       setScheduling(false);
       if (res.created.length) {
         analytics.track(
           vars.iso ? AnalyticsEvent.VOICE_SCREENING_SCHEDULED : AnalyticsEvent.VOICE_SCREENING_STARTED,
-          { screeningId, resumeId },
+          { screeningId, applicationId, resumeId },
         );
         toast.success(
           vars.iso
@@ -165,8 +176,9 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
             : `Calling ${candidateName ?? "candidate"}…`,
         );
       } else {
-        toast.error(`Could not start call: ${res.skipped[0]?.reason ?? "unknown"}`);
+        toast.error(res.skipped.find(item => item.application_id === applicationId)?.reason ?? "Could not start call");
       }
+      return invalidate();
     },
     onError: (e: unknown) => showError(e, e instanceof Error ? e.message : "Could not start call"),
   });
@@ -174,13 +186,14 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
   const cancelMut = useMutation({
     mutationFn: (callId: string) => cancelScheduledCall(screeningId, callId),
     onSuccess: (_data, callId) => {
-      invalidate();
       analytics.track(AnalyticsEvent.VOICE_SCREENING_CANCELLED, {
         screeningId,
+        applicationId,
         resumeId,
         callId,
       });
-      toast.success("Scheduled call cancelled");
+      toast.success("Call cancelled");
+      return invalidate();
     },
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Could not cancel"),
   });
@@ -192,10 +205,10 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
     mutationFn: (vars: { callId: string; iso: string }) =>
       rescheduleVoiceCall(screeningId, vars.callId, vars.iso),
     onSuccess: (_res, vars) => {
-      invalidate();
       setScheduling(false);
       setMovingCallId(null);
       toast.success(`Interview moved to ${new Date(vars.iso).toLocaleString()}`);
+      return invalidate();
     },
     onError: (e: unknown) =>
       // The backend 409s once the dispatcher has claimed the call. Say so
@@ -212,10 +225,11 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
     trackedVoiceCalls.current.add(latestCall.id);
     analytics.track(AnalyticsEvent.VOICE_SCREENING_COMPLETED, {
       screeningId,
+      applicationId,
       resumeId,
       callId: latestCall.id,
     });
-  }, [analytics, latestCall, resumeId, screeningId]);
+  }, [analytics, applicationId, latestCall, resumeId, screeningId]);
   const busy = callMut.isPending || cancelMut.isPending || rescheduleMut.isPending;
 
   const handleDownloadScorecard = async () => {
@@ -223,11 +237,11 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
     setDownloadingScorecard(true);
 
     try {
-      const { blob, filename } = await downloadVoiceScorecard(screeningId, resumeId);
+      const { blob, filename } = await downloadVoiceScorecard(screeningId, applicationId);
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = filename ?? `voice-scorecard-${resumeId}.pdf`;
+      anchor.download = filename ?? `voice-scorecard-${applicationId}.pdf`;
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (error) {
@@ -244,9 +258,15 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
   // candidate's resume phone; the recruiter can override it for a test call.
   const knownPhone = candidate?.candidate_phone ?? candidate?.phone_e164 ?? "";
   const phoneValue = phoneDraft ?? knownPhone;
-  const canSupplyMissingPhone = candidate?.reason_code === "no_phone";
+  const phoneOverride = phoneDraft?.trim() || undefined;
+  const missingResumeReason = candidate?.reason_code === "no_linked_resume"
+    ? candidate.reason
+    : callMut.data?.skipped.find(item => item.application_id === applicationId && item.code === "no_linked_resume")?.reason
+      ?? (resumeId === null ? "This application has no linked resume." : undefined);
+  const canSupplyPhone = candidate?.reason_code === "no_phone" || candidate?.reason_code === "invalid_phone";
   const hasSuppliedPhone = Boolean(phoneDraft?.trim());
-  const canPlaceCall = Boolean(candidate?.eligible || (canSupplyMissingPhone && hasSuppliedPhone));
+  const canPlaceCall = !missingResumeReason && Boolean(candidate?.eligible || (canSupplyPhone && hasSuppliedPhone));
+  const canScheduleCall = canPlaceCall || (!missingResumeReason && candidate?.reason_code === "outside_calling_window");
   // Phone override stays available (test calls need it) but no longer occupies
   // the panel by default: plain text + "edit" until the recruiter asks for it.
   const phoneEditor = editingPhone ? (
@@ -307,7 +327,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
   }
 
   // ── Voice round not configured ───────────────────────────────────────────
-  if (!voiceReady && !latestCall) {
+  if (!voiceReady && !latestCall && !missingResumeReason) {
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-2">
@@ -355,11 +375,11 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
   const closeScheduler = () => { setScheduling(false); setMovingCallId(null); };
 
   const confirmSchedule = () => {
-    if (!scheduleAt) return;
-    if (new Date(scheduleAt).getTime() <= Date.now()) { toast.error("Pick a time in the future"); return; }
-    const iso = new Date(scheduleAt).toISOString();
+    if (!canWrite || busy || (!movingCallId && !canScheduleCall)) return;
+    if (!isFuture(scheduleAt)) { toast.error("Pick a time in the future"); return; }
+    const iso = toScheduledAt(scheduleAt);
     if (movingCallId) rescheduleMut.mutate({ callId: movingCallId, iso });
-    else callMut.mutate({ iso, phone: phoneValue });
+    else callMut.mutate({ iso, phone: phoneOverride });
   };
 
   // These are render helpers CALLED as functions, not components rendered as
@@ -372,8 +392,8 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
   const callButtons = (recall?: boolean) => (
     <div className="flex flex-wrap items-center gap-2">
       <button
-        onClick={() => callMut.mutate({ phone: phoneValue })}
-        disabled={busy}
+        onClick={() => callMut.mutate({ phone: phoneOverride })}
+        disabled={busy || !canPlaceCall}
         className="inline-flex items-center gap-1.5 h-8 px-3 border border-[#0F0F0F] bg-[#0F0F0F] text-white text-xs font-medium rounded-lg hover:bg-[#262626] disabled:opacity-50"
       >
         <PhoneIcon />
@@ -381,7 +401,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
       </button>
       <button
         onClick={openScheduler}
-        disabled={busy}
+        disabled={busy || !canScheduleCall}
         className="h-8 px-3 border border-[#D4D4D4] text-xs font-medium text-[#404040] rounded-lg hover:bg-white disabled:opacity-50"
       >
         Schedule
@@ -402,7 +422,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
       />
       <div className="flex gap-2">
         <button onClick={closeScheduler} className="h-8 px-3 border border-[#D4D4D4] text-xs font-medium text-[#404040] rounded-lg hover:bg-white">Cancel</button>
-        <button onClick={confirmSchedule} disabled={busy} className="h-8 px-3 border border-[#0F0F0F] bg-[#0F0F0F] text-white text-xs font-medium rounded-lg hover:bg-[#262626] disabled:opacity-50">
+        <button onClick={confirmSchedule} disabled={busy || (!movingCallId && !canScheduleCall)} className="h-8 px-3 border border-[#0F0F0F] bg-[#0F0F0F] text-white text-xs font-medium rounded-lg hover:bg-[#262626] disabled:opacity-50">
           {rescheduleMut.isPending ? "Moving…" : callMut.isPending ? "Scheduling…" : "Confirm"}
         </button>
       </div>
@@ -413,6 +433,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
   if (latestCall) {
     const chip = statusBadge(latestCall.display_status);
     const scheduled = isScheduledPending(latestCall);
+    const queued = latestCall.display_status === "queued";
     const withdrew = latestCall.display_status === "withdrawn";
     // "Finished" for layout purposes: a withdrawn call has a transcript and a
     // scorecard row (qualification facts, no competency score), so it gets the
@@ -420,7 +441,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
     // dot, which would misread as a clean pass.
     const quitMidway = latestCall.display_status === "quit_midway";
     const done = latestCall.display_status === "ready" || withdrew || quitMidway;
-    const active = ACTIVE.includes(latestCall.display_status) && !scheduled;
+    const active = ACTIVE.includes(latestCall.display_status) && !queued;
     const duration = formatDuration(latestCall.duration_seconds);
 
     return (
@@ -497,7 +518,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
 
         {/* Re-call is secondary when a scorecard exists, so keep it collapsed
             until the recruiter explicitly wants to place another call. */}
-        {!readOnly && !scheduled && !active && (
+        {!readOnly && !queued && !active && (
           <Accordion
             type="single"
             collapsible
@@ -515,10 +536,19 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
                 </span>
               </AccordionTrigger>
               <AccordionContent>
-                {voiceReady ? (
+                {missingResumeReason ? (
+                  <div className="space-y-2">
+                    <p className="text-xs text-amber-700">{missingResumeReason}</p>
+                    {canWrite && callButtons(true)}
+                  </div>
+                ) : voiceReady ? (
                   scheduling
                     ? scheduler()
-                    : <div className="space-y-2">{phoneEditor}{canWrite && callButtons(true)}</div>
+                    : <div className="space-y-2">
+                        {!canPlaceCall && candidate?.reason && <p className="text-xs text-amber-700">{candidate.reason}</p>}
+                        {phoneEditor}
+                        {canWrite && callButtons(true)}
+                      </div>
                 ) : (
                   <p className="rounded-xl bg-[#F5F3EE] px-4 py-3 text-xs text-[#737373]">
                     This previous interview remains available, but the voice round must be configured before calling again.
@@ -589,16 +619,16 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
 
         {/* Moving an existing booking: the picker replaces the summary row, so
             the recruiter is never looking at the old time while editing it. */}
-        {canWrite && scheduled && scheduling && movingCallId && (
+        {canWrite && queued && scheduling && movingCallId && (
           <div className="bg-[#F5F3EE] rounded-xl px-4 py-3">{scheduler()}</div>
         )}
 
-        {scheduled && !(scheduling && movingCallId) && (
+        {queued && !(scheduling && movingCallId) && (
           <div className="flex items-center justify-between gap-2 bg-[#F5F3EE] rounded-xl px-4 py-3">
             <span className="text-xs text-[#404040]">
-              {latestCall.rescheduled_by_candidate ? "Candidate asked to be called back" : "Scheduled for"}
-              {latestCall.rescheduled_by_candidate ? ": " : " "}
-              {new Date(latestCall.scheduled_at as string).toLocaleString()}
+              {latestCall.scheduled_at
+                ? `${latestCall.rescheduled_by_candidate ? "Candidate requested a callback for" : "Scheduled for"} ${new Date(latestCall.scheduled_at).toLocaleString()}`
+                : "Waiting to place the call"}
               {latestCall.rescheduled_by_candidate && latestCall.reschedule_requested_time && (
                 <span className="text-[#737373]"> (&ldquo;{latestCall.reschedule_requested_time}&rdquo;)</span>
               )}
@@ -685,7 +715,7 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
       {!canPlaceCall && (
         <div className="space-y-1.5">
           <p className="text-xs text-amber-700">
-            {candidate?.reason ?? "This candidate cannot be called right now."}
+            {missingResumeReason ?? candidate?.reason ?? "This candidate cannot be called right now."}
           </p>
           {!readOnly && candidate?.reason_code === "outside_calling_window" && (
             <Link
@@ -698,12 +728,13 @@ export function CandidateVoicePanel({ screeningId, resumeId, candidateName, curr
           )}
         </div>
       )}
-      {(candidate?.eligible || canSupplyMissingPhone) && !readOnly && (
+      {missingResumeReason && canWrite && callButtons()}
+      {!missingResumeReason && (canScheduleCall || canSupplyPhone) && !readOnly && (
         scheduling && canWrite
           ? scheduler()
           : <div className="space-y-2">
               {phoneEditor}
-              {canWrite && canPlaceCall && callButtons(candidate?.reason_code === "recall")}
+              {canWrite && canScheduleCall && callButtons(candidate?.reason_code === "recall")}
             </div>
       )}
     </div>
