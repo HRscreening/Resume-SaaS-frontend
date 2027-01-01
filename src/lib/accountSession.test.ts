@@ -18,7 +18,7 @@ describe("assertWritable", () => {
   });
   it("throws ReadOnlyError for writes", () => {
     expect(() => assertWritable("/api/v1/screening", "POST")).toThrow(ReadOnlyError);
-    expect(() => assertWritable("/api/v1/screenings/x/voice/config", "PUT")).toThrow(ReadOnlyError);
+    expect(() => assertWritable("/api/v2/screenings/x/voice/config", "PUT")).toThrow(ReadOnlyError);
     expect(() => assertWritable("/api/v1/screenings/x", "DELETE")).toThrow(ReadOnlyError);
   });
   it("does nothing for owners", () => {

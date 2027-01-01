@@ -1,6 +1,7 @@
 import { createPendingRescore } from "@/modules/screening/utils/pendingRescore";
 import { useAuth } from "@/hooks/useAuth";
 import { useState } from 'react'
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSelectedCandidates } from "@/modules/screening/hooks/screening/custom/useSelectedCandidates"
 import { ANALYSIS_SHEET_WIDTH } from "@/modules/screening/components/Screening/AnalysisSheet";
 import {
@@ -9,6 +10,7 @@ import {
   Plus,
   Share2,
   PhoneCall,
+  CalendarClock,
   RefreshCw,
   FileText,
   Archive,
@@ -34,6 +36,11 @@ import { useScreenLimits } from "@/modules/screening/hooks/shared/useScreenLimit
 import { screenBlock, screeningErrorMessage } from "@/modules/screening/utils/batchLimit"
 import { useAccount } from "@/hooks/useAccount"
 import { AnalyticsEvent, useAnalytics } from "@/analytics";
+import { useVoiceCandidates } from "@/hooks/useVoiceCandidates";
+import { invalidateVoiceQueries } from "@/lib/voiceQueryKeys";
+import { defaultScheduleValue, isFuture, toScheduledAt } from "@/lib/scheduleTime";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/Button";
 
 import {
   getStageMeta,
@@ -84,6 +91,7 @@ const CandidateMultiSelectToolBar = ({
 }: CandidateMultiSelectToolBarProps) => {
 
   const navigate = useNavigate()
+  const queryClient = useQueryClient();
   const { user } = useAuth();
 
   const { screening_id, selectedCandidates, clearSelection, showSelectedOnly, setShowSelectedOnly } = useSelectedCandidates()
@@ -102,6 +110,7 @@ const CandidateMultiSelectToolBar = ({
   const [isResumeDownloading, setIsResumeDownloading] = useState(false)
 
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState<string | null>(null);
 
 
   function cancelMultiSelectMode() {
@@ -121,7 +130,23 @@ const CandidateMultiSelectToolBar = ({
     successMessage: "Applications restored successfully",
     errorMessage: "Failed to restore applications",
   })
-  const multiCallMutation = useMultiScoredResumeUtility(callSelectedScreenings)
+  const multiCallMutation = useMutation({
+    mutationFn: callSelectedScreenings,
+    onSuccess: (_, { screeningId, applicationIds }) => invalidateVoiceQueries(queryClient, screeningId, applicationIds),
+  });
+  const { data: voiceCandidates } = useVoiceCandidates(screening_id, canWrite && totalSelected > 0);
+  const rowsById = new Map(candidates.map(row => [row.application_id, row]));
+  const voiceRowsById = new Map(voiceCandidates?.map(row => [row.application_id, row]));
+  const missingResumes = [...selectedCandidates].flatMap(applicationId => {
+    const row = rowsById.get(applicationId);
+    const voiceRow = voiceRowsById.get(applicationId);
+    if (voiceRow?.reason_code === "no_linked_resume" || row?.resume_id === null) {
+      return [{ application_id: applicationId, reason: voiceRow?.reason_code === "no_linked_resume" ? voiceRow.reason : "This application has no linked resume." }];
+    }
+    return [];
+  });
+  const blockedIds = new Set(missingResumes.map(row => row.application_id));
+  const callableCount = totalSelected - blockedIds.size;
   const multiExportMutation = useMultiScoredResumeUtility(exportSelectedScreenings, { ...TOAST_MESSAGES.EXPORT, refresh: false })
   const multiRescoreMutation = useScoringMutation(TOAST_MESSAGES.RESCORE)
   const showError = useErrorToast()
@@ -214,37 +239,52 @@ const CandidateMultiSelectToolBar = ({
     setIsResumeDownloading(false);
   }
 
-  async function handleCall() {
+  function applicationName(applicationId: string) {
+    const row = rowsById.get(applicationId);
+    return row?.candidate_name ?? voiceRowsById.get(applicationId)?.candidate_name ?? row?.filename ?? applicationId;
+  }
 
-    if (!totalSelected) {
-      toast.error("No candidates selected for Call.");
+  async function handleCall(schedule?: string) {
+    if (!canWrite || !callableCount || multiCallMutation.isPending) return;
+    if (callableCount > 100) {
+      toast.error("Select up to 100 applications per call batch.");
+      return;
+    }
+    if (schedule !== undefined && !isFuture(schedule)) {
+      toast.error("Pick a time in the future.");
       return;
     }
 
+    const applicationIds = [...selectedCandidates].filter(id => !blockedIds.has(id));
     analytics.track(AnalyticsEvent.MULTI_SELECT_ACTION, { screeningId: screening_id, operation: "call", selectedCount: totalSelected });
     try {
-      if (selectedCandidates.size > 10) {
-        toast.error("You can only initiate calls for 10 candidates at a time");
-        return;
+      const result = await multiCallMutation.mutateAsync({
+        screeningId: screening_id,
+        applicationIds,
+        scheduledAt: schedule === undefined ? undefined : toScheduledAt(schedule),
+      });
+      const skipped = [...missingResumes, ...result.skipped];
+      if (result.created.length) {
+        toast.success(`${result.created.length} ${result.created.length === 1 ? "call" : "calls"} ${schedule ? "scheduled" : "queued"}`);
+        closeToolBar();
       }
-
-      const res = await multiCallMutation.mutateAsync({ screeningId: screening_id, resumeIds: selectedResumeIds() }, { onSuccess: closeToolBar });
-
-      if (res) {
-
-        if (res.created.length === 0) {
-          toast.error(`Failed to initiate calls for candidates`);
-        }
-        else {
-          toast.success(`Calls initiated successfully for ${res.created.length} candidates`);
-        }
-
+      if (skipped.length) {
+        toast.warning(`${skipped.length} ${skipped.length === 1 ? "application" : "applications"} skipped`, {
+          description: (
+            <ul className="max-h-40 overflow-y-auto">
+              {skipped.map(({ application_id, reason }, index) => (
+                <li key={`${application_id}:${index}`}><strong>{applicationName(application_id)}</strong> · {reason}</li>
+              ))}
+            </ul>
+          ),
+        });
+      } else if (!result.created.length) {
+        toast.error("No calls were queued.");
       }
-    }
-    catch (error) {
+      setScheduleAt(null);
+    } catch (error) {
       showError(error, screeningErrorMessage(error, "Failed to initiate calls"));
     }
-
   }
 
   async function handleShare(emails: string[], note?: string, oauthConnectionId?: string) {
@@ -417,8 +457,29 @@ const CandidateMultiSelectToolBar = ({
 
 
           {canWrite && (
-            <UtilityButton title="AI Call" dataGuide="screening_ai_call" onClick={handleCall} Icon={PhoneCall} compact={compact} isLoading={multiCallMutation.isPending}
-              disabled={!totalSelected} disabledReason={NO_RESUME_SELECTED_MESSAGE} />
+            <>
+              <UtilityButton title="AI Call" dataGuide="screening_ai_call" onClick={() => void handleCall()} Icon={PhoneCall} compact={compact} isLoading={multiCallMutation.isPending}
+                disabled={!callableCount} disabledReason={missingResumes[0]?.reason ?? "Select at least one application to call."} />
+              <UtilityButton title="Schedule calls" onClick={() => setScheduleAt(defaultScheduleValue())} Icon={CalendarClock} compact={compact}
+                disabled={!callableCount || multiCallMutation.isPending} disabledReason={missingResumes[0]?.reason ?? "Select at least one application to call."} />
+              <Dialog open={scheduleAt !== null} onOpenChange={open => { if (!open && !multiCallMutation.isPending) setScheduleAt(null); }}>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Schedule calls</DialogTitle>
+                    <DialogDescription>Choose a time for {callableCount} selected {callableCount === 1 ? "application" : "applications"}.</DialogDescription>
+                  </DialogHeader>
+                  <label className="grid gap-1">
+                    Time ({Intl.DateTimeFormat().resolvedOptions().timeZone})
+                    <input type="datetime-local" value={scheduleAt ?? ""} onChange={event => setScheduleAt(event.target.value)} className="rounded-md border px-2 py-1" />
+                  </label>
+                  <DialogFooter>
+                    <Button disabled={!callableCount || !isFuture(scheduleAt ?? "") || multiCallMutation.isPending} onClick={() => void handleCall(scheduleAt ?? "")}>
+                      {multiCallMutation.isPending ? "Scheduling…" : "Schedule"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </>
           )}
 
           {canWrite && (type === "Active" || type === "Archived") && (

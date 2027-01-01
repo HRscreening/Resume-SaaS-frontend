@@ -121,16 +121,18 @@ export interface AnalyticsEventProperties {
     recipientCount: number;
   };
 
-  voice_screening_started: { screeningId: string; resumeId: string };
-  voice_screening_scheduled: { screeningId: string; resumeId: string };
+  voice_screening_started: { screeningId: string; applicationId: string; resumeId?: string | null };
+  voice_screening_scheduled: { screeningId: string; applicationId: string; resumeId?: string | null };
   voice_screening_cancelled: {
     screeningId: string;
-    resumeId: string;
+    applicationId: string;
+    resumeId?: string | null;
     callId: string;
   };
   voice_screening_completed: {
     screeningId: string;
-    resumeId: string;
+    applicationId: string;
+    resumeId?: string | null;
     callId: string;
   };
 }

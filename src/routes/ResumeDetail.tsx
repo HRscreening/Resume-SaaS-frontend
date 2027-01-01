@@ -191,7 +191,7 @@ export default function ResumeDetail({
         </div>
 
         {/* Voice interview result (renders only when a scored call exists) */}
-        <VoiceScorePill screeningId={id} resumeId={resumeId} />
+        <VoiceScorePill screeningId={id} applicationId={data?.profile?.application_id} resumeId={resumeId} />
 
         {/* AI interview round result (renders only when a scored session exists) */}
         <InterviewScorePill

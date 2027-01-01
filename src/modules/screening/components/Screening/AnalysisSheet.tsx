@@ -576,10 +576,11 @@ const AnalysisSheet = ({ resume_id, candidate }: AnalysisSheetProps) => {
           {
             tab === "voice" && (
               <div className="px-6 py-2 space-y-5">
-                {screening_id && resume_id ? (
+                {screening_id && candidate.application_id ? (
                   <CandidateVoicePanel
                     screeningId={screening_id}
-                    resumeId={resume_id}
+                    applicationId={candidate.application_id}
+                    resumeId={resume_id || null}
                     candidateName={candidate.candidate_name ?? candidate.filename}
                   />
                 ) : (

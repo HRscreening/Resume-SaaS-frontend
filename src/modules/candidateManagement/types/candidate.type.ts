@@ -17,6 +17,7 @@ export type CandidateOverview = {
 };
 
 export type CandidateRepositoryResume = {
+    application_id?: string | null;
     resume_id: string;
     resume_url: string | null;
     screening: {

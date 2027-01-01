@@ -493,6 +493,7 @@ const AnalysisSheet = ({ resume_id }: AnalysisSheetProps) => {
               {screening_id && resume_id && resume ? (
                 <CandidateVoicePanel
                   screeningId={screening_id}
+                  applicationId={data?.profile?.application_id}
                   resumeId={resume_id}
                   candidateName={resume.candidate_name ?? resume.original_filename}
                 />

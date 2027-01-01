@@ -1,7 +1,7 @@
 import { usePendingRescore } from "@/modules/screening/hooks/shared/usePendingRescore";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useParams, } from "@tanstack/react-router";
-import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 
 import { useScreening } from "@/modules/screening/hooks/shared/useScreening"
 import { useSaveScreeningStagesMutation, useChangeCandidateStageMutation } from "@/modules/screening/hooks/screening/queries/stages.query"
@@ -26,7 +26,8 @@ import AnalysisSheetSkeleton from "@/modules/screening/components/Screening/Anal
 import CandidateMultiSelectToolBar from "@/modules/screening/components/Screening/CandidateMultiSelectToolBar";
 import { useAccount } from "@/hooks/useAccount";
 import { useGuide } from "@/guides";
-import { ApiError } from "@/lib/api";
+import { ApiError, listVoiceCalls } from "@/lib/api";
+import { voiceQueryKeys } from "@/lib/voiceQueryKeys";
 
 
 const tableOptions = ["All", "Active", "Archived", "Deleted"];
@@ -84,6 +85,26 @@ function ScreeningDetailContent({
 
 
     const candidates = data?.pages.flatMap((page) => page.items) ?? []
+    const { data: voiceCalls } = useQuery({
+        queryKey: voiceQueryKeys.calls(id),
+        queryFn: () => listVoiceCalls(id),
+        enabled: search.tab === "Screening" && candidates.length > 0,
+        staleTime: 15_000,
+        refetchInterval: query => {
+            const calls = query.state.data;
+            if (calls?.some(call => ["calling", "in_interview", "processing"].includes(call.display_status))) return 3000;
+            return calls?.some(call => call.display_status === "queued") ? 15_000 : false;
+        },
+    });
+    const previousVoiceCalls = useRef<{ screeningId: string; calls: typeof voiceCalls } | undefined>(undefined);
+    useEffect(() => {
+        const previous = previousVoiceCalls.current;
+        previousVoiceCalls.current = { screeningId: id, calls: voiceCalls };
+        if (!voiceCalls || !previous?.calls || previous.screeningId !== id || previous.calls === voiceCalls) return;
+
+        void queryClient.invalidateQueries({ queryKey: ScreeningResultsQueryKeys.screening(id) });
+        void queryClient.invalidateQueries({ queryKey: voiceQueryKeys.candidates(id) });
+    }, [id, queryClient, voiceCalls]);
     const interviewRound = data?.pages[0]?.interview_round ?? { id: null, state: "none" as const };
     const analysisOpen = search.tab === "Screening" && search.screenId != undefined;
     const requestSignature = useMemo(() => JSON.stringify([id, candidateQuery.state]), [candidateQuery.state]);

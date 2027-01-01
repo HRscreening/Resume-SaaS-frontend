@@ -3,6 +3,8 @@ import { assertWritable, setAccountRole } from "@/lib/accountSession";
 import { clearSessionHint } from "@/lib/sessionHint";
 import { createClient } from "@/lib/supabase/client";
 import { detectBillingCurrency, type BillingCurrency } from "@/lib/currency";
+import { queryClient } from "@/lib/queryClient";
+import { invalidateVoiceQueries } from "@/lib/voiceQueryKeys";
 import type {
   Profile,
   UsageResponse,
@@ -17,6 +19,7 @@ import type {
   StagesMap,
   HiringStage,
   CandidateQueryState,
+  CallListItem,
   InterviewDepth,
 } from "@/types";
 import {Screening} from "@/modules/screening/types/screening.type"
@@ -607,11 +610,11 @@ export async function downloadScorecard(
 
 export async function downloadVoiceScorecard(
   screeningId: string,
-  resumeId: string,
+  applicationId: string,
 ): Promise<{ blob: Blob; filename: string | null }> {
   const authHeaders = await getAuthHeader();
   const res = await fetch(
-    `${API_BASE}/api/v1/screenings/${encodeURIComponent(screeningId)}/voice/candidates/${encodeURIComponent(resumeId)}/scorecard/download`,
+    `${API_BASE}${voicePath(screeningId)}/candidates/${encodeURIComponent(applicationId)}/scorecard/download`,
     {
       method: "GET",
       headers: authHeaders,
@@ -812,12 +815,22 @@ export async function sumbitContactUsForm(
 }
 // ─── Voice Screening Round ─────────────────────────────────────────────────
 
+function voicePath(screeningId: string): string {
+  return `/api/v2/screenings/${encodeURIComponent(screeningId)}/voice`;
+}
+
+export async function generateVoiceConfig(
+  screeningId: string,
+): Promise<import("@/types").VoiceConfigResponse> {
+  return request(`${voicePath(screeningId)}/generate-config`, { method: "POST" });
+}
+
 export async function generateQuestionPlan(
   screeningId: string,
   depth: InterviewDepth = "screening",
 ): Promise<import("@/types").GenerateQuestionPlanResponse> {
   return request(
-    `/api/v1/screenings/${screeningId}/voice/question-plan/generate?depth=${depth}`,
+    `${voicePath(screeningId)}/question-plan/generate?depth=${depth}`,
     { method: "POST" },
   );
 }
@@ -825,14 +838,14 @@ export async function generateQuestionPlan(
 export async function getVoiceConfig(
   screeningId: string,
 ): Promise<import("@/types").VoiceConfigResponse> {
-  return request(`/api/v1/screenings/${screeningId}/voice/config`);
+  return request(`${voicePath(screeningId)}/config`);
 }
 
 export async function saveVoiceConfig(
   screeningId: string,
   config: import("@/types").VoiceConfig,
 ): Promise<import("@/types").VoiceConfigResponse> {
-  return request(`/api/v1/screenings/${screeningId}/voice/config`, {
+  return request(`${voicePath(screeningId)}/config`, {
     method: "PUT",
     body: JSON.stringify(config),
   });
@@ -879,28 +892,44 @@ export async function createInterviewInvites(
 
 export async function triggerVoiceCalls(
   screeningId: string,
-  resumeIds?: string[],
+  applicationIds: string[],
   scheduledAt?: string | null,
-  // TEMPORARY (2026-07-13): dial a UI-entered number for a single candidate.
   phoneOverride?: string | null,
 ): Promise<import("@/types").TriggerCallsResponse> {
-  // The server authoritatively validates configuration, timing, phone,
-  // permissions, active calls, duplicates and quota for both single and bulk.
-  return request(`/api/v1/screenings/${screeningId}/voice/calls`, {
+  if (!applicationIds?.length || applicationIds.some(id => !id?.trim())) {
+    throw new Error("Select at least one valid application to call.");
+  }
+  if (phoneOverride && applicationIds.length !== 1) {
+    throw new Error("A phone override requires exactly one selected application.");
+  }
+  if (scheduledAt != null) validateVoiceSchedule(scheduledAt);
+
+  return request(`${voicePath(screeningId)}/calls`, {
     method: "POST",
     body: JSON.stringify({
-      resume_ids: resumeIds ?? null,
-      scheduled_at: scheduledAt ?? null,
-      phone_override: phoneOverride ?? null,
+      application_ids: applicationIds,
+      ...(scheduledAt != null ? { scheduled_at: scheduledAt } : {}),
+      ...(phoneOverride ? { phone_override: phoneOverride } : {}),
     }),
   });
+}
+
+function validateVoiceSchedule(scheduledAt: string): void {
+  if (!/(?:Z|[+-]\d{2}:\d{2})$/.test(scheduledAt) || !(Date.parse(scheduledAt) > Date.now())) {
+    throw new Error("Pick a future time with a timezone offset.");
+  }
+}
+
+export async function listVoiceCalls(screeningId: string): Promise<CallListItem[]> {
+  const { calls } = await request<{ calls: CallListItem[] }>(`${voicePath(screeningId)}/calls`);
+  return calls;
 }
 
 export async function cancelScheduledCall(
   screeningId: string,
   callId: string,
 ): Promise<void> {
-  await request(`/api/v1/screenings/${screeningId}/voice/calls/${callId}`, {
+  await request(`${voicePath(screeningId)}/calls/${encodeURIComponent(callId)}`, {
     method: "DELETE",
   });
 }
@@ -911,7 +940,8 @@ export async function rescheduleVoiceCall(
   callId: string,
   scheduledAt: string,
 ): Promise<void> {
-  await request(`/api/v1/screenings/${screeningId}/voice/calls/${callId}/schedule`, {
+  validateVoiceSchedule(scheduledAt);
+  await request(`${voicePath(screeningId)}/calls/${encodeURIComponent(callId)}/schedule`, {
     method: "PATCH",
     body: JSON.stringify({ scheduled_at: scheduledAt }),
   });
@@ -921,17 +951,18 @@ export async function listCallCandidates(
   screeningId: string,
   offset = 0,
   limit = 100,
+  signal?: AbortSignal,
 ): Promise<import("@/types").CallCandidatesResponse> {
   const qs = new URLSearchParams({ offset: String(offset), limit: String(limit) });
-  return request(`/api/v1/screenings/${screeningId}/voice/candidates?${qs.toString()}`);
+  return request(`${voicePath(screeningId)}/candidates?${qs.toString()}`, { signal });
 }
 
 export async function getCallCandidate(
   screeningId: string,
-  resumeId: string,
+  applicationId: string,
 ): Promise<import("@/types").CallCandidateResponse> {
   return request(
-    `/api/v1/screenings/${screeningId}/voice/candidates/${encodeURIComponent(resumeId)}`,
+    `${voicePath(screeningId)}/candidates/${encodeURIComponent(applicationId)}`,
   );
 }
 
@@ -939,14 +970,14 @@ export async function getCallScorecard(
   screeningId: string,
   callId: string,
 ): Promise<import("@/types").CallScorecardDetail> {
-  return request(`/api/v1/screenings/${screeningId}/voice/calls/${callId}/scorecard`);
+  return request(`${voicePath(screeningId)}/calls/${encodeURIComponent(callId)}/scorecard`);
 }
 
 export async function getCallTranscript(
   screeningId: string,
   callId: string,
 ): Promise<import("@/types").CallTranscriptResponse> {
-  return request(`/api/v1/screenings/${screeningId}/voice/calls/${callId}/transcript`);
+  return request(`${voicePath(screeningId)}/calls/${encodeURIComponent(callId)}/transcript`);
 }
 
 export async function overrideCallScorecard(
@@ -954,17 +985,20 @@ export async function overrideCallScorecard(
   callId: string,
   body: import("@/types").ScorecardOverrideRequest,
 ): Promise<import("@/types").CallScorecardDetail> {
-  return request(`/api/v1/screenings/${screeningId}/voice/calls/${callId}/scorecard/override`, {
+  const scorecard = await request<import("@/types").CallScorecardDetail>(`${voicePath(screeningId)}/calls/${encodeURIComponent(callId)}/scorecard/override`, {
     method: "PUT",
     body: JSON.stringify(body),
   });
+  queryClient.setQueryData(["call-scorecard", screeningId, callId], scorecard);
+  await invalidateVoiceQueries(queryClient, screeningId, scorecard.application_id ? [scorecard.application_id] : undefined);
+  return scorecard;
 }
 
 export async function getCallArtifacts(
   screeningId: string,
   callId: string,
 ): Promise<import("@/types").CallArtifactsResponse> {
-  return request(`/api/v1/screenings/${screeningId}/voice/calls/${callId}/artifacts`);
+  return request(`${voicePath(screeningId)}/calls/${encodeURIComponent(callId)}/artifacts`);
 }
 
 // ─── Share candidate report ────────────────────────────────────────────────
